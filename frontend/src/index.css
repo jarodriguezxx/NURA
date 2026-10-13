@@ -1,0 +1,20 @@
+:root { font-family: system-ui, sans-serif; color: #213d38; background: #eff6f2; font-synthesis: none; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 600px; margin: 0 auto; padding: 48px 20px; }
+header { text-align: center; margin-bottom: 32px; }
+.brand { font-size: 38px; font-weight: 800; letter-spacing: 5px; }
+.brand span { color: #a8b987; font-size: 20px; }
+.card { background: white; padding: 36px; border-radius: 24px; box-shadow: 0 12px 40px #213d3810; }
+h1 { font-size: 28px; margin: 16px 0; }
+p, small, footer { line-height: 1.6; color: #536c65; }
+.tag { color: #366755; font-size: 12px; letter-spacing: 1px; font-weight: 700; }
+form { display: grid; gap: 12px; margin: 24px 0; }
+input { width: 100%; padding: 13px; border: 1px solid #a4b9ae; border-radius: 9px; font: inherit; }
+button { background: #285c4c; color: white; border: 0; border-radius: 9px; padding: 14px; font: inherit; cursor: pointer; }
+button:disabled { opacity: .65; cursor: wait; }
+:focus-visible { outline: 3px solid #b18b32; outline-offset: 3px; }
+.error { color: #a32b2b; margin: 0; }
+.checks { padding: 20px; list-style: none; background: #eff6f2; border-radius: 12px; line-height: 2; }
+footer { text-align: center; font-size: 12px; margin-top: 28px; }
+@media (max-width: 480px) { .card { padding: 24px; } main { padding-top: 24px; } }
