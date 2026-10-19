@@ -361,3 +361,9 @@ including `app.homePath`, belongs in the existing `defineAppConfig` object in
 behavior, feature flags, or framework options. Environment variables are only
 for deploy-level secrets and host settings (see `secrets`); never add a
 `process.env` fallback to configure a feature.
+
+## NURA modules
+
+Keep route entry points in app/routes/ and domain UI in app/modules/. The current / entry delegates to app/modules/autenticacion/pages/LoginPage.tsx. Patient, nutritionist and psychologist work belongs in paciente/, nutriologo/ and psicologo/. Shared UI stays in app/components/.
+
+Backend domain code belongs in server/modules/ with the same module names. Preserve discovery entry points in server/middleware/, server/plugins/, server/routes/ and actions/. The auth middleware reexports server/modules/autenticacion/auth-guard.ts unchanged. Profile modules are reserved folders documented by README files; they do not implement permissions or clinical features yet.
