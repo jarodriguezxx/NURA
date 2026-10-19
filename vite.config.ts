@@ -8,6 +8,8 @@ const agentNativePlugins = agentNative as unknown as (
 ) => any[];
 export default defineConfig({
   optimizeDeps: {
+    include: ["secure-json-parse"],
+    force: true,
     entries: [
       "app/entry.client.tsx",
       "app/root.tsx",
