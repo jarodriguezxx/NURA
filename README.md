@@ -1,55 +1,66 @@
 # NURA
 
-Plataforma de acompañamiento nutricional y psicológico. El avance actual incluye la interfaz de acceso y la infraestructura Agent-Native; los módulos por perfil están preparados para desarrollo posterior.
+Demo local de acompañamiento nutricional y psicológico con React + JavaScript, Vite y CSS/Tailwind en frontend; Python + FastAPI, Uvicorn y PyJWT en backend. Conserva el diseño del acceso y el dashboard original.
 
-## Ejecutar en Windows (PowerShell)
+Requisitos: Python 3.10+ y Node.js 22.22+ con npm. No requiere pnpm ni PostgreSQL para esta demo.
 
-Requiere Node.js 22.22.0 o superior y pnpm 10.14.0.
+## Primera ejecución en Windows (PowerShell)
+
+Terminal 1, desde la raíz del repositorio:
 
 ```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
-pnpm.cmd install
-pnpm.cmd dev
+.\.venv\Scripts\python.exe -m uvicorn main:app --reload --env-file .env --host 127.0.0.1 --port 8000
 ```
 
-Abrir la dirección indicada en la terminal (actualmente http://localhost:8080). Un solo comando inicia interfaz y servidor. La configuración de Vite incluye la corrección para secure-json-parse.
+Si Python está disponible con el lanzador py, usar py -m venv .venv. No hace falta activar el entorno.
 
-## Organización
-
-```text
-app/                           Interfaz React
-  routes/_index.tsx            Ruta / y metadatos; delega en LoginPage
-  modules/
-    autenticacion/pages/       Pantalla de acceso existente
-    paciente/                  Funcionalidades del paciente (pendiente)
-    nutriologo/                Funcionalidades del nutriólogo (pendiente)
-    psicologo/                 Funcionalidades del psicólogo (pendiente)
-  components/                  UI y layouts compartidos
-  hooks/                       Hooks compartidos
-  lib/                         Utilidades compartidas
-server/                        Backend Nitro / Agent-Native
-  modules/
-    autenticacion/             Guard de autenticación existente
-    paciente/                  Lógica del paciente (pendiente)
-    nutriologo/                Lógica del nutriólogo (pendiente)
-    psicologo/                 Lógica del psicólogo (pendiente)
-  middleware/                  Entradas de middleware descubiertas por el framework
-  plugins/                     Configuración e integración del framework
-  routes/                      Entradas HTTP y renderizado
-  db.ts                        Cliente de datos compartido
-actions/                      Operaciones de la UI y del agente
-drizzle/                      Esquemas y migraciones
-```
-
-Dentro de cada perfil, crear pages/components/hooks en la interfaz y services/repositories/schemas en el servidor conforme exista código. Los README de cada módulo indican su responsabilidad. Una carpeta por perfil no implementa autorización; cada operación deberá verificar sus permisos en el servidor.
-
-Mantener app/routes, server/routes, server/middleware, server/plugins y actions en sus ubicaciones actuales para que el framework siga descubriéndolos. No se requiere una carpeta frontend ni un backend Python adicional para ejecutar esta rama.
-
-La pantalla NURA conserva el avance original: el envío del formulario todavía no valida credenciales. La sesión local del framework es un flujo separado. Esta reorganización no implementa registro, recuperación ni módulos clínicos.
-
-## Verificación
+Terminal 2, también desde la raíz:
 
 ```powershell
-pnpm.cmd typecheck
-pnpm.cmd agent-native:doctor
+cd frontend
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+npm.cmd ci
+npm.cmd run dev
 ```
+
+Abrir http://localhost:5173. Usuario: **demo@nura.com**. Contraseña: **demo123**. Mantener las dos terminales abiertas. CORS permite exactamente localhost:5173; Vite no cambia silenciosamente de puerto. API: http://localhost:8000/health. Swagger: http://localhost:8000/docs.
+
+## Siguientes ejecuciones
+
+Backend: desde backend, .\.venv\Scripts\python.exe -m uvicorn main:app --reload --env-file .env --host 127.0.0.1 --port 8000.
+Frontend: desde frontend, npm.cmd run dev. También npm.cmd run dev desde la raíz inicia solo el frontend.
+
+macOS/Linux: crear el entorno con python3 -m venv .venv y usar .venv/bin/python; sustituir Copy-Item por cp y npm.cmd por npm.
+
+## Carpetas
+
+- frontend/src/modules/autenticacion/pages/LoginPage.jsx: acceso visual conectado a FastAPI.
+- frontend/src/modules/paciente/pages/Dashboard.jsx: Inicio, Mi perfil, Citas y Seguimiento.
+- frontend/src/modules/nutriologo y psicologo: módulos reservados.
+- frontend/src/services/api.js: peticiones HTTP compartidas.
+- backend/app/main.py: montaje de FastAPI y CORS.
+- backend/app/modules/autenticacion: rutas, validación y JWT.
+- backend/app/modules/paciente, nutriologo y psicologo: módulos reservados.
+- backend/main.py: entrada compatible con uvicorn main:app.
+
+## Alcance
+
+POST /login valida el usuario demo y entrega JWT de una hora; GET /perfil requiere JWT válido. El dashboard obtiene nombre, correo y rol reales del perfil autenticado. Citas y metas son ejemplos; todavía no hay registros clínicos, agenda persistente, cuentas de profesionales, registro, recuperación de contraseña ni IA. PostgreSQL será la siguiente integración.
+
+Sesión solo en memoria: recargar o cerrar sesión vuelve al acceso. Recordar mi correo guarda únicamente el correo en el navegador. No se guardan contraseñas ni JWT. JWT_SECRET es opcional: vacío genera una clave efímera; definir una clave privada estable en backend/.env para evitar que un reinicio invalide tokens. Las credenciales públicas son exclusivamente para demo local; no desplegar como autenticación de producción.
+
+La migración retira de la ejecución Agent-Native, Nitro, TypeScript y Drizzle. El código previo se conserva en legacy/agent-native/ para referencia; no se instala ni compila. El historial de Git también conserva la versión anterior. No se migran ni borran archivos locales de datos del antiguo framework.
+
+## Comprobaciones
+
+Desde la raíz: npm.cmd run build y npm.cmd run lint.
+Desde backend: .\.venv\Scripts\python.exe smoke_test.py.
+La prueba HTTP arranca su propia API en un puerto libre y valida health, credenciales incorrectas/correctas, perfil protegido, JWT ausente/inválido/expirado/falsificado y CORS.
+
+## Demo D3
+
+Mostrar /health; intentar contraseña incorrecta; entrar con el usuario demo; recorrer Inicio, Mi perfil, Citas y Seguimiento; mostrar /perfil protegido en Swagger; cerrar sesión. Explicar que React consume FastAPI y JWT protege el perfil, mientras PostgreSQL y los módulos clínicos quedan pendientes.
