@@ -1,3 +1,4 @@
+import BrandLogo from '../../../components/BrandLogo.jsx'
 import { IconPlant2, IconBrain, IconHeartHandshake, IconSun, IconArrowRight, IconArrowLeft } from '@tabler/icons-react'
 import '../home.css'
 
@@ -14,7 +15,7 @@ export default function HomePage({ onNavigate, registration = false }) {
       <a className="home-skip" href="#contenido">Ir al contenido</a>
       <header className="home-header">
         <a className="home-brand" href="/" onClick={onNavigate} aria-label="NURA, inicio">
-          <span className="home-mark"><IconPlant2 size={29} stroke={1.9} aria-hidden="true" /></span>
+          <BrandLogo className="home-brand-logo" decorative />
           <span>NURA</span>
         </a>
         <nav aria-label="Navegación principal" className="home-nav">
@@ -24,7 +25,7 @@ export default function HomePage({ onNavigate, registration = false }) {
       </header>
 
       {registration ? <main id="contenido" className="home-registration">
-        <span className="home-mark"><IconPlant2 size={30} aria-hidden="true" /></span>
+        <BrandLogo className="registration-brand-logo" />
         <p className="home-eyebrow">TU BIENESTAR EMPIEZA CONTIGO</p>
         <h1>Un espacio para ti,<br />muy pronto.</h1>
         <p>El registro de nuevas cuentas aún no está disponible. Estamos preparando este espacio para acompañarte.</p>

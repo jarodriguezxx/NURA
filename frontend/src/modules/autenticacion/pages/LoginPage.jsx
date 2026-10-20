@@ -1,3 +1,4 @@
+import BrandLogo from '../../../components/BrandLogo.jsx';
 import { useState } from "react";
 import { IconEye, IconEyeOff, IconLock, IconMail, IconPlant2 } from "@tabler/icons-react";
 
@@ -24,22 +25,6 @@ function Atmosphere() {
         </g>
       </svg>
     </div>
-  );
-}
-
-function Logo() {
-  return (
-    <svg width="58" height="68" viewBox="0 0 58 68" fill="none" aria-hidden>
-      <path d="M31 10C37 19 54 23 54 41C54 56 44 65 31 65V10Z" fill="#6B4E71" />
-      <path d="M28 4C25 17 4 21 4 41C4 56 14 65 28 65V4Z" fill="#3A4D39" />
-      <path
-        d="M27.4449 23.0919C22.3348 18.104 17.2246 23.0919 18.2467 27.0823C11.0925 28.0798 12.1145 35.0629 16.2026 37.0581M16.2026 37.0581C12.1145 43.0436 19.2687 48.0315 24.3788 44.0411M16.2026 37.0581C20.2907 34.0653 23.3568 36.0605 23.3568 39.0532M19.2687 28.0798C24.3788 26.0847 26.4229 30.075 24.3788 33.0677M33.5771 23.0919C38.6872 19.1016 43.7974 23.0919 41.7533 28.0798M35.6212 33.0677C33.5771 30.075 36.6432 26.0847 41.7533 28.0798C48.9075 29.0774 47.8855 35.0629 43.7974 37.0581M43.7974 37.0581C47.8855 43.0436 40.7313 47.0339 35.6212 43.0436M43.7974 37.0581C39.7093 34.0653 36.6432 36.0605 36.6432 39.0532M28.467 34.0653C25.4009 43.0436 28.467 48.0315 25.4009 53.0194L19.2687 58.0073M25.4009 50.0266L18.2467 51.0242L15.1806 54.0169M30.511 41.0484C33.5771 47.0339 31.533 51.0242 34.5991 55.0145M34.5991 55.0145L40.7313 59.0048M34.5991 55.0145V61M33.5771 50.0266L41.7533 49.029L44.8194 52.0218M28.467 52.0218V60.0024"
-        stroke="#FAF8F5"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-      <path d="M29 13C29 7 33 4 38 3" stroke="#3A4D39" strokeWidth="2.4" strokeLinecap="round" />
-    </svg>
   );
 }
 
@@ -85,7 +70,7 @@ export default function LoginPage({ onLogin }) {
       <Atmosphere />
 
       <header className="relative flex w-full max-w-[520px] flex-col items-center gap-3">
-        <Logo />
+        <BrandLogo className="login-brand-logo" />
         <p className="text-[32px] font-medium text-[#3A4D39] md:text-4xl">NURA</p>
         <p className="text-center text-sm text-[#3A4D39] md:text-base" style={{ lineHeight: 1.5 }}>
           Tu espacio seguro para nutrir mente y cuerpo libre de juicios

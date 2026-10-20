@@ -1,3 +1,4 @@
+import BrandLogo from '../../../components/BrandLogo.jsx'
 import "../dashboard.css"
 import { useState } from 'react'
 
@@ -9,7 +10,7 @@ export default function Dashboard({ profile, health, onLogout }) {
   return (
     <div className="dashboard">
       <aside className="sidebar">
-        <div><span className="brand">NURA<span>●</span></span><p>Tu bienestar, acompañado.</p></div>
+        <div><div className="dashboard-brand"><BrandLogo className="dashboard-brand-logo" decorative /><span className="brand">NURA</span></div><p>Tu bienestar, acompañado.</p></div>
         <nav aria-label="Menú principal">
           {sections.map((item, index) => (
             <button key={item} className={'nav-item ' + (section === item ? 'active' : '')}

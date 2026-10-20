@@ -68,3 +68,7 @@ Mostrar /health; intentar contraseña incorrecta; entrar con el usuario demo; re
 ## Portada pública
 
 / muestra la portada NURA. /iniciar-sesion abre el formulario existente y /mi-espacio muestra el dashboard tras validar credenciales en FastAPI. /registro informa que las nuevas cuentas aún no están disponibles; no recoge datos ni crea usuarios. La portada vive en frontend/src/modules/inicio/. La sesión sigue en memoria y se pierde al recargar.
+
+## Logo
+
+El logo original está en imagenes/Logo.png. Su copia pública está en frontend/public/brand/nura-logo.png. BrandLogo.jsx lo comparte entre portada, acceso, aviso de registro y dashboard; también se usa como icono de pestaña. La imagen original se conserva sin modificaciones.
