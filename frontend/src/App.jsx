@@ -1,16 +1,40 @@
 import { useEffect, useState } from 'react'
+import HomePage from './modules/inicio/pages/HomePage.jsx'
 import LoginPage from './modules/autenticacion/pages/LoginPage.jsx'
 import Dashboard from './modules/paciente/pages/Dashboard.jsx'
 import { request } from './services/api.js'
 
 export default function App() {
   const [session, setSession] = useState(null)
+  const [path, setPath] = useState(window.location.pathname)
+
+  useEffect(() => {
+    const syncPath = () => setPath(window.location.pathname)
+    window.addEventListener('popstate', syncPath)
+    return () => window.removeEventListener('popstate', syncPath)
+  }, [])
+
+  useEffect(() => {
+    document.title = path === '/' ? 'NURA · Nutrir mente y cuerpo' : path === '/registro' ? 'NURA · Crear cuenta' : path === '/mi-espacio' && session ? 'NURA · Mi espacio' : 'NURA · Iniciar sesión'
+  }, [path, session])
+
   useEffect(() => {
     if (!session) return
-    const remaining = session.expiresAt - Date.now()
-    const timer = setTimeout(() => setSession(null), Math.max(0, remaining))
+    const timer = setTimeout(() => setSession(null), Math.max(0, session.expiresAt - Date.now()))
     return () => clearTimeout(timer)
   }, [session])
+
+  function navigate(next, replace = false) {
+    window.history[replace ? 'replaceState' : 'pushState']({}, '', next)
+    setPath(next)
+    window.scrollTo(0, 0)
+  }
+
+  function onNavigate(event) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    navigate(event.currentTarget.getAttribute('href'))
+  }
 
   async function login(correo, password) {
     const result = await request('/login', { method: 'POST', body: JSON.stringify({ correo, password }) })
@@ -18,8 +42,19 @@ export default function App() {
       request('/perfil', { token: result.access_token }), request('/health'),
     ])
     setSession({ profile, health, expiresAt: Date.now() + result.expires_in * 1000 })
+    navigate('/mi-espacio', true)
   }
-  return session
-    ? <Dashboard health={session.health} profile={session.profile} onLogout={() => setSession(null)} />
-    : <LoginPage onLogin={login} />
+
+  function logout() {
+    setSession(null)
+    navigate('/iniciar-sesion', true)
+  }
+
+  if (path === '/' || path === '/registro') return <HomePage onNavigate={onNavigate} registration={path === '/registro'} />
+  if (path === '/mi-espacio' && session) return <Dashboard health={session.health} profile={session.profile} onLogout={logout} />
+  if (path === '/iniciar-sesion' || path === '/mi-espacio') return <>
+    <a className="login-home-link" href="/" onClick={onNavigate}>← Volver al inicio</a>
+    <LoginPage onLogin={login} />
+  </>
+  return <main className="home-registration"><h1>Página no encontrada</h1><a href="/" onClick={onNavigate}>Volver al inicio</a></main>
 }

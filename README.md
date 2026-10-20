@@ -64,3 +64,7 @@ La prueba HTTP arranca su propia API en un puerto libre y valida health, credenc
 ## Demo D3
 
 Mostrar /health; intentar contraseña incorrecta; entrar con el usuario demo; recorrer Inicio, Mi perfil, Citas y Seguimiento; mostrar /perfil protegido en Swagger; cerrar sesión. Explicar que React consume FastAPI y JWT protege el perfil, mientras PostgreSQL y los módulos clínicos quedan pendientes.
+
+## Portada pública
+
+/ muestra la portada NURA. /iniciar-sesion abre el formulario existente y /mi-espacio muestra el dashboard tras validar credenciales en FastAPI. /registro informa que las nuevas cuentas aún no están disponibles; no recoge datos ni crea usuarios. La portada vive en frontend/src/modules/inicio/. La sesión sigue en memoria y se pierde al recargar.
