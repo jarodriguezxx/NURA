@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import HomePage from './modules/inicio/pages/HomePage.jsx'
 import LoginPage from './modules/autenticacion/pages/LoginPage.jsx'
+import RegisterPage from './modules/autenticacion/pages/RegisterPage.jsx'
 import Dashboard from './modules/paciente/pages/Dashboard.jsx'
 import { request } from './services/api.js'
 
@@ -50,7 +51,8 @@ export default function App() {
     navigate('/iniciar-sesion', true)
   }
 
-  if (path === '/' || path === '/registro') return <HomePage onNavigate={onNavigate} registration={path === '/registro'} />
+  if (path === '/') return <HomePage onNavigate={onNavigate} />
+  if (path === '/registro') return <RegisterPage onNavigate={onNavigate} />
   if (path === '/mi-espacio' && session) return <Dashboard health={session.health} profile={session.profile} onLogout={logout} />
   if (path === '/iniciar-sesion' || path === '/mi-espacio') return <>
     <a className="login-home-link" href="/" onClick={onNavigate}>← Volver al inicio</a>

@@ -1,4 +1,5 @@
-import { IconPlant2, IconBrain, IconHeartHandshake, IconSun, IconArrowRight, IconArrowLeft } from '@tabler/icons-react'
+import BrandLogo from '../../../components/BrandLogo.jsx'
+import { IconPlant2, IconBrain, IconHeartHandshake, IconSun, IconArrowRight } from '@tabler/icons-react'
 import '../home.css'
 
 const benefits = [
@@ -8,13 +9,13 @@ const benefits = [
   { title: 'A tu propio ritmo', text: 'Pequeños pasos, espacio para escucharte y una relación más amable contigo.', Icon: IconSun },
 ]
 
-export default function HomePage({ onNavigate, registration = false }) {
+export default function HomePage({ onNavigate }) {
   return (
     <div className="nura-home">
       <a className="home-skip" href="#contenido">Ir al contenido</a>
       <header className="home-header">
         <a className="home-brand" href="/" onClick={onNavigate} aria-label="NURA, inicio">
-          <span className="home-mark"><IconPlant2 size={29} stroke={1.9} aria-hidden="true" /></span>
+          <BrandLogo className="home-brand-logo" decorative />
           <span>NURA</span>
         </a>
         <nav aria-label="Navegación principal" className="home-nav">
@@ -23,14 +24,7 @@ export default function HomePage({ onNavigate, registration = false }) {
         </nav>
       </header>
 
-      {registration ? <main id="contenido" className="home-registration">
-        <span className="home-mark"><IconPlant2 size={30} aria-hidden="true" /></span>
-        <p className="home-eyebrow">TU BIENESTAR EMPIEZA CONTIGO</p>
-        <h1>Un espacio para ti,<br />muy pronto.</h1>
-        <p>El registro de nuevas cuentas aún no está disponible. Estamos preparando este espacio para acompañarte.</p>
-        <a className="home-button" href="/iniciar-sesion" onClick={onNavigate}>Ya tengo acceso <IconArrowRight size={19} aria-hidden="true" /></a>
-        <a className="home-back" href="/" onClick={onNavigate}><IconArrowLeft size={17} aria-hidden="true" /> Volver al inicio</a>
-      </main> : <main id="contenido" className="home-main">
+      <main id="contenido" className="home-main">
         <section className="home-intro" aria-labelledby="home-title">
           <span className="home-badge"><IconPlant2 size={19} stroke={1.8} aria-hidden="true" />Bienestar integral · salud no pesocentrista</span>
           <h1 id="home-title">Cuidarte es<br />un acto de<br /><span>amor propio.</span></h1>
@@ -49,7 +43,7 @@ export default function HomePage({ onNavigate, registration = false }) {
           </article>)}
           <p className="home-benefits-note">Una mirada integral. Una forma más amable de cuidarte.</p>
         </section>
-      </main>}
+      </main>
 
       <footer className="home-footer"><span>NURA · Nutrir mente y cuerpo</span><span>Acompañamiento humano, bienestar compartido.</span></footer>
     </div>

@@ -1,0 +1,93 @@
+import { useState } from 'react'
+import { IconArrowLeft, IconArrowRight, IconCheck, IconEye, IconEyeOff, IconHeartHandshake, IconLeaf, IconLock, IconMail, IconUser } from '@tabler/icons-react'
+import BrandLogo from '../../../components/BrandLogo.jsx'
+import '../register.css'
+
+const initialValues = { nombre: '', correo: '', password: '', confirmacion: '' }
+
+export default function RegisterPage({ onNavigate }) {
+  const [values, setValues] = useState(initialValues)
+  const [errors, setErrors] = useState({})
+  const [visible, setVisible] = useState(false)
+  const [preview, setPreview] = useState(false)
+
+  function change(event) {
+    const { name, value } = event.target
+    setValues((previous) => ({ ...previous, [name]: value }))
+    setErrors((previous) => ({ ...previous, [name]: undefined }))
+    setPreview(false)
+  }
+
+  function submit(event) {
+    event.preventDefault()
+    const next = {}
+    if (values.nombre.trim().length < 2) next.nombre = 'Escribe tu nombre completo.'
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.correo.trim())) next.correo = 'Escribe un correo electrónico válido.'
+    if (values.password.length < 12) next.password = 'Usa al menos 12 caracteres.'
+    if (!values.confirmacion || values.confirmacion !== values.password) next.confirmacion = 'Las contraseñas deben coincidir.'
+    setErrors(next)
+    if (Object.keys(next).length) {
+      document.getElementById('register-' + Object.keys(next)[0])?.focus()
+      setPreview(false)
+      return
+    }
+    // Design preview only: no request, persistence or account creation.
+    setValues(initialValues)
+    setPreview(true)
+  }
+
+  const fields = [
+    { name: 'nombre', label: 'Nombre completo', placeholder: '¿Cómo te llamas?', Icon: IconUser, autoComplete: 'name', maxLength: 100 },
+    { name: 'correo', label: 'Correo electrónico', placeholder: 'tu.correo@ejemplo.com', Icon: IconMail, autoComplete: 'email', type: 'email', maxLength: 254 },
+    { name: 'password', label: 'Contraseña', placeholder: 'Crea una contraseña segura', Icon: IconLock, autoComplete: 'new-password', password: true, maxLength: 128 },
+    { name: 'confirmacion', label: 'Confirmar contraseña', placeholder: 'Escribe de nuevo tu contraseña', Icon: IconLock, autoComplete: 'new-password', password: true, maxLength: 128 },
+  ]
+
+  return <div className="register-page">
+    <header className="register-header">
+      <a className="register-brand" href="/" onClick={onNavigate} aria-label="NURA, inicio"><BrandLogo decorative /><span>NURA</span></a>
+      <a className="register-back" href="/" onClick={onNavigate}><IconArrowLeft size={17} aria-hidden="true" /> Volver al inicio</a>
+    </header>
+
+    <main className="register-main">
+      <section className="register-welcome" aria-labelledby="register-welcome-title">
+        <span className="register-eyebrow"><IconLeaf size={18} aria-hidden="true" /> UN NUEVO COMIENZO</span>
+        <h1 id="register-welcome-title">Tu bienestar<br />merece un<br /><em>espacio propio.</em></h1>
+        <p>Da el primer paso hacia una relación más amable con tu cuerpo y tu mente. Aquí no hay juicios, solo acompañamiento.</p>
+        <div className="register-promise"><span><IconHeartHandshake size={30} stroke={1.5} aria-hidden="true" /></span><div><strong>Acompañarte, no exigirte.</strong><p>Nutrición y psicología con una mirada humana.</p></div></div>
+        <div className="register-principles"><span><IconCheck size={16} aria-hidden="true" /> Sin juicios</span><span><IconCheck size={16} aria-hidden="true" /> A tu ritmo</span><span><IconCheck size={16} aria-hidden="true" /> Con respeto</span></div>
+      </section>
+
+      <section className="register-card" aria-labelledby="register-title">
+        <p className="register-card-eyebrow">TU BIENESTAR EMPIEZA CONTIGO</p>
+        <h2 id="register-title">Crea tu cuenta</h2>
+        <p className="register-description">Nos alegra que estés aquí. Empecemos por conocerte.</p>
+        <p className="register-preview-note">Vista previa del formulario. Por ahora no se guardan datos ni se crean cuentas.</p>
+
+        {preview && <div className="register-feedback" role="status"><IconCheck size={22} aria-hidden="true" /><div><strong>El formulario está completo.</strong><p>Esta es una vista previa: no se creó ninguna cuenta y tus datos no se guardaron.</p></div></div>}
+
+        <form onSubmit={submit} noValidate className="register-form">
+          {fields.map(({ name, label, placeholder, Icon, autoComplete, type, password, maxLength }) => <div className="register-field" key={name}>
+            <label htmlFor={'register-' + name}>{label} <span aria-hidden="true">*</span></label>
+            <div className={'register-input-wrap' + (errors[name] ? ' has-error' : '')}>
+              <Icon size={19} stroke={1.6} aria-hidden="true" />
+              <input id={'register-' + name} name={name} value={values[name]} onChange={change}
+                type={password ? (visible ? 'text' : 'password') : (type || 'text')}
+                autoComplete={autoComplete} placeholder={placeholder} maxLength={maxLength} required
+                minLength={name === 'password' ? 12 : undefined}
+                aria-invalid={Boolean(errors[name])}
+                aria-describedby={errors[name] ? name + '-error' : name === 'password' ? 'password-hint' : undefined} />
+              {name === 'password' && <button className="register-password-toggle" type="button" onClick={() => setVisible((previous) => !previous)} aria-label={visible ? 'Ocultar contraseñas' : 'Mostrar contraseñas'} aria-pressed={visible}>{visible ? <IconEyeOff size={20} /> : <IconEye size={20} />}</button>}
+            </div>
+            {errors[name] ? <p id={name + '-error'} className="register-error">{errors[name]}</p> : name === 'password' ? <p id="password-hint" className="register-hint">Al menos 12 caracteres. Puedes usar una frase fácil de recordar.</p> : null}
+          </div>)}
+
+          <button className="register-submit" type="submit">Crear cuenta <IconArrowRight size={19} aria-hidden="true" /></button>
+          <p className="register-login">¿Ya tienes una cuenta? <a href="/iniciar-sesion" onClick={onNavigate}>Inicia sesión</a></p>
+        </form>
+        <div className="register-card-footer"><IconLeaf size={16} aria-hidden="true" /><span>Tu bienestar, a tu ritmo.</span></div>
+      </section>
+    </main>
+    <footer className="register-footer">NURA · Un espacio para nutrir mente y cuerpo.</footer>
+  </div>
+}
