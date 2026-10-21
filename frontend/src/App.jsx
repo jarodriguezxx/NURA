@@ -3,6 +3,7 @@ import HomePage from './modules/inicio/pages/HomePage.jsx'
 import LoginPage from './modules/autenticacion/pages/LoginPage.jsx'
 import RegisterPage from './modules/autenticacion/pages/RegisterPage.jsx'
 import Dashboard from './modules/paciente/pages/Dashboard.jsx'
+import ProfessionalDashboard from './modules/profesional/pages/ProfessionalDashboard.jsx'
 import { request } from './services/api.js'
 
 export default function App() {
@@ -53,10 +54,12 @@ export default function App() {
 
   if (path === '/') return <HomePage onNavigate={onNavigate} />
   if (path === '/registro') return <RegisterPage onNavigate={onNavigate} />
-  if (path === '/mi-espacio' && session) return <Dashboard health={session.health} profile={session.profile} onLogout={logout} />
-  if (path === '/iniciar-sesion' || path === '/mi-espacio') return <>
-    <a className="login-home-link" href="/" onClick={onNavigate}>← Volver al inicio</a>
-    <LoginPage onLogin={login} />
-  </>
+  if (path === '/mi-espacio' && session) {
+    const professional = session.profile.rol === 'Nutrióloga' || session.profile.rol === 'Psicóloga'
+    return professional
+      ? <ProfessionalDashboard health={session.health} profile={session.profile} onLogout={logout} />
+      : <Dashboard health={session.health} profile={session.profile} onLogout={logout} />
+  }
+  if (path === '/iniciar-sesion' || path === '/mi-espacio') return <LoginPage onLogin={login} onNavigate={onNavigate} />
   return <main className="home-registration"><h1>Página no encontrada</h1><a href="/" onClick={onNavigate}>Volver al inicio</a></main>
 }

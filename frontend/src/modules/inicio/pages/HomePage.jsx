@@ -19,8 +19,8 @@ export default function HomePage({ onNavigate }) {
           <span>NURA</span>
         </a>
         <nav aria-label="Navegación principal" className="home-nav">
-          <a className="home-signin" href="/iniciar-sesion" onClick={onNavigate}>Iniciar sesión</a>
-          <a className="home-button" href="/registro" onClick={onNavigate}>Crear cuenta</a>
+          <a className="home-signin" href="/registro" onClick={onNavigate}>Crear cuenta</a>
+          <a className="home-button" href="/iniciar-sesion" onClick={onNavigate}>Iniciar sesión</a>
         </nav>
       </header>
 

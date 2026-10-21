@@ -63,6 +63,14 @@ def run():
         }
         assert call("/perfil")[0] == 401
         assert call("/perfil", token="invalido")[0] == 401
+        for correo, nombre, rol in (
+            ("nutriologa@nura.com", "Andrea Ruiz", "Nutrióloga"),
+            ("psicologa@nura.com", "Valeria Ortiz", "Psicóloga"),
+        ):
+            status, login, _ = call("/login", {"correo": correo, "password": "demo123"})
+            assert status == 200 and login["token_type"] == "bearer" and login["expires_in"] == 3600
+            status, profile, _ = call("/perfil", token=login["access_token"])
+            assert status == 200 and profile == {"nombre": nombre, "correo": correo, "rol": rol}
         expired = jwt.encode(
             {"sub": "demo@nura.com", "exp": datetime.now(timezone.utc) - timedelta(seconds=1)},
             TEST_KEY, algorithm="HS256",
@@ -82,7 +90,7 @@ def run():
         assert "Access-Control-Allow-Origin" not in call(
             "/health", headers={"Origin": "https://example.com"},
         )[2]
-        print("OK: arranque, health, login, perfil, JWT ausente/inválido/expirado/falsificado y CORS")
+        print("OK: arranque, health, logins paciente y especialistas, perfil, JWT ausente/inválido/expirado/falsificado y CORS")
     finally:
         server.terminate()
         server.wait(timeout=5)

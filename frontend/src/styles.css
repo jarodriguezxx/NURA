@@ -5,15 +5,10 @@
 body { margin: 0; min-width: 320px; }
 button { cursor: pointer; }
 button:disabled { cursor: wait; opacity: .65; }
-:focus-visible { outline: 3px solid #6b4e71; outline-offset: 3px; }
-
-.login-home-link { position: absolute; z-index: 10; top: 20px; left: 24px; color: #581e4b; text-decoration: none; font-size: 14px; padding: 10px 0; }
-.login-home-link:hover { text-decoration: underline; }
+:focus-visible { outline: 3px solid #581e4b; outline-offset: 3px; }
 
 .brand-logo { display: block; flex-shrink: 0; aspect-ratio: 1; object-fit: cover; object-position: center; border-radius: 50%; }
 .home-brand-logo { width: 74px; height: 74px; }
 .login-brand-logo, .registration-brand-logo { width: 132px; height: 132px; }
-.dashboard-brand { display: flex; align-items: center; gap: 12px; }
-.dashboard-brand-logo { width: 68px; height: 68px; }
 @media (max-width: 760px) { .home-brand-logo { width: 48px; height: 48px; } .login-brand-logo { width: 110px; height: 110px; } }
 @media (max-width: 390px) { .home-brand-logo { width: 40px; height: 40px; } }
