@@ -68,3 +68,9 @@ Mostrar /health; intentar contraseña incorrecta; entrar con el usuario demo; re
 ## Portada pública
 
 / muestra la portada NURA. /iniciar-sesion abre el formulario existente y /mi-espacio muestra el dashboard tras validar credenciales en FastAPI. /registro informa que las nuevas cuentas aún no están disponibles; no recoge datos ni crea usuarios. La portada vive en frontend/src/modules/inicio/. La sesión sigue en memoria y se pierde al recargar.
+
+## Docker
+1. Copiar env example a env
+2. Añadir usuario y contraseña al docker-compose
+3. ejecutar "docker compose up -d"
+4. ejecutar "fastapi dev app/main.py --port ____" en cada carpeta de microservicio

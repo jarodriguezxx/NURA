@@ -19,3 +19,4 @@ data/
 /package-lock.json
 /frontend-old-cache/
 /frontend-case-migration/
+pgdata/
