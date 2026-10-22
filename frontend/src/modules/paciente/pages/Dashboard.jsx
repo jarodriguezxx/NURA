@@ -9,6 +9,7 @@ import {
   IconLeaf,
   IconMoon,
   IconPlant2,
+  IconPlus,
   IconSchool,
   IconStar,
   IconSun,
@@ -17,6 +18,8 @@ import {
   IconUsersGroup,
 } from '@tabler/icons-react'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
+import PatientAgenda from '../agenda/PatientAgenda.jsx'
+import { createExampleAppointments } from '../agenda/agendaModel.js'
 
 const sections = [
   { name: 'Inicio', icon: IconHome2 },
@@ -40,12 +43,19 @@ const footerClass = 'mt-7 text-center text-xs text-[#796B77]'
 
 export default function Dashboard({ profile, health, onLogout }) {
   const [section, setSection] = useState('Inicio')
+  const [appointments, setAppointments] = useState(createExampleAppointments)
+  const [agendaDialog, setAgendaDialog] = useState(null)
   const name = profile.nombre.split(' ')[0]
   return (
     <DashboardLayout
       subtitle="Tu bienestar, acompañado."
       tag="MI ESPACIO DE BIENESTAR"
-      status={`React activo · ${health.backend} conectado · Perfil autorizado con JWT`}
+      status={section === 'Mis citas' ? null : `React activo · ${health.backend} conectado · Perfil autorizado con JWT`}
+      headerActions={section === 'Mis citas' && (
+        <button className="agenda-primary" onClick={() => setAgendaDialog({ kind: 'book' })}>
+          <IconPlus size={20} aria-hidden="true" /> Agendar cita
+        </button>
+      )}
       title={section === 'Inicio' ? <>Hola, <em className="font-normal not-italic text-[#7A426E]">{name}.</em></> : section}
       description={
         section === 'Inicio'
@@ -54,7 +64,7 @@ export default function Dashboard({ profile, health, onLogout }) {
       }
       sections={sections}
       active={section}
-      onSelect={setSection}
+      onSelect={(next) => { setAgendaDialog(null); setSection(next) }}
       profile={profile}
       onLogout={onLogout}
     >
@@ -126,15 +136,7 @@ export default function Dashboard({ profile, health, onLogout }) {
         </section>
       )}
       {section === 'Mis citas' && (
-        <section className={cardClass + ' max-w-[650px]'}>
-          <span className={pillClass}>Próxima cita · Ejemplo</span>
-          <h2 className="mt-4 font-serif text-[28px] font-semibold text-[#581E4B]">Consulta de nutrición</h2>
-          <p className="mt-2 leading-relaxed text-[#766C72]">Jueves a las 10:00 · Modalidad en línea</p>
-          <p className="leading-relaxed text-[#766C72]">Dra. Andrea Ruiz</p>
-          <small className="mt-2 block leading-relaxed text-[#766C72]">
-            Esta cita es ilustrativa. La reserva de citas todavía no está habilitada.
-          </small>
-        </section>
+        <PatientAgenda appointments={appointments} onChange={setAppointments} dialog={agendaDialog} onDialog={setAgendaDialog} />
       )}
       {section === 'Cursos' && (
         <>

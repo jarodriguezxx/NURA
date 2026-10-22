@@ -2,7 +2,7 @@ import BrandLogo from './BrandLogo.jsx'
 
 const headingClass = 'font-serif text-3xl font-semibold leading-tight text-[#581E4B] lg:text-[44px]'
 
-export default function DashboardLayout({ subtitle, tag, sections, active, onSelect, profile, onLogout, status, title, description, children }) {
+export default function DashboardLayout({ subtitle, tag, sections, active, onSelect, profile, onLogout, status, title, description, headerActions, children }) {
   const initials = profile.nombre
     .split(' ')
     .map((word) => word[0])
@@ -65,9 +65,14 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
             Datos de ejemplo · Demo D3
           </span>
         </div>
-        <p className="mt-2 text-sm text-[#766C72]">{status}</p>
-        <h1 className={headingClass + ' mt-5'}>{title}</h1>
-        <p className="mb-8 mt-2 text-sm leading-relaxed text-[#766C72]">{description}</p>
+        {status && <p className="mt-2 text-sm text-[#766C72]">{status}</p>}
+        <div className="mb-8 mt-5 flex flex-wrap items-center justify-between gap-5">
+          <div>
+            <h1 className={headingClass}>{title}</h1>
+            <p className="mt-2 text-sm leading-relaxed text-[#766C72]">{description}</p>
+          </div>
+          {headerActions}
+        </div>
         {children}
       </main>
     </div>

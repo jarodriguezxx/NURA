@@ -69,6 +69,12 @@ Mostrar /health; intentar contraseña incorrecta; entrar con el usuario demo; re
 
 / muestra la portada NURA. /iniciar-sesion abre el formulario existente y /mi-espacio muestra el dashboard tras validar credenciales en FastAPI. /registro muestra el diseño de Crear cuenta: nombre, correo, contraseña y confirmación. Valida campos solo en el navegador y muestra un aviso de vista previa; no envía datos, no guarda información y no crea usuarios. La portada vive en frontend/src/modules/inicio/. La sesión sigue en memoria y se pierde al recargar.
 
+## Agenda del paciente (prototipo local)
+
+Entra con `demo@nura.com / demo123` y selecciona **Mis citas**. La agenda ofrece calendario mensual, vista de lista, detalle, solicitud, reprogramación y cancelación de citas de ejemplo, con los colores de nutrición y psicología. Los horarios disponibles son ilustrativos; se impiden reservas locales en la misma hora y fechas pasadas o de fin de semana.
+
+Los cambios se mantienen al navegar entre secciones de la cuenta, pero se reinician al cerrar sesión o recargar. No hay reservas, avisos ni modificaciones de disponibilidad en el servidor. La confirmación de citas, persistencia y validación de concurrencia requieren integrar el backend y la base de datos.
+
 ## Logo
 
 El logo original está en imagenes/Logo.png. Su copia pública está en frontend/public/brand/nura-logo.png. BrandLogo.jsx lo comparte entre portada, acceso, aviso de registro y dashboard; también se usa como icono de pestaña. La imagen original se conserva sin modificaciones.
