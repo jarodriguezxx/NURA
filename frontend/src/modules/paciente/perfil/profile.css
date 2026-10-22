@@ -1,0 +1,68 @@
+.patient-profile { color: #40373c; }
+.profile-columns { display: grid; grid-template-columns: minmax(230px, .72fr) minmax(0, 1.7fr); gap: 22px; align-items: start; }
+.profile-card { min-width: 0; padding: 26px; border: 1px solid #ece4e7; border-radius: 26px; background: white; }
+.profile-identity { display: flex; flex-direction: column; align-items: center; text-align: center; padding-block: 32px; }
+.profile-avatar { display: grid; width: 92px; height: 92px; place-items: center; border: 5px solid #fbf7fa; border-radius: 50%; background: #eee1ea; color: #71305f; font-family: Georgia, serif; font-size: 31px; }
+.profile-identity h2 { margin: 18px 0 10px; overflow-wrap: anywhere; font-family: Georgia, serif; font-size: 26px; line-height: 1.2; font-weight: 500; color: #581e4b; }
+.profile-role { display: inline-block; border-radius: 30px; padding: 5px 13px; background: #edf2df; color: #617223; font-size: 11px; font-weight: 600; }
+.profile-email { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin: 17px 0 0; overflow-wrap: anywhere; color: #766c72; font-size: 12px; }
+.profile-email svg { flex-shrink: 0; }
+.profile-identity-divider { width: 100%; margin: 25px 0; border-top: 1px solid #ece4e7; }
+.profile-leaf { color: #617223; }
+.profile-identity-message { margin: 13px 0 0; font-family: Georgia, serif; font-size: 21px; line-height: 1.4; color: #581e4b; }
+.profile-muted { margin: 14px 0 0; color: #766c72; font-size: 13px; line-height: 1.8; }
+.profile-identity .profile-primary { width: 100%; margin-top: 25px; }
+.profile-primary, .profile-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 12px 20px; border: 1px solid #581e4b; border-radius: 13px; background: #581e4b; color: white; font-size: 13px; font-weight: 600; }
+.profile-primary:hover { background: #71305f; }
+.profile-secondary { background: white; border-color: #d6cdd3; color: #581e4b; }
+.profile-secondary:hover { background: #fcfaf2; }
+.profile-editing-label { display: inline-flex; gap: 8px; align-items: center; margin-top: 25px; color: #766c72; font-size: 12px; }
+.profile-sections { display: grid; gap: 20px; min-width: 0; }
+.profile-section-heading { display: flex; align-items: center; gap: 13px; }
+.profile-section-icon { display: grid; width: 42px; height: 42px; flex-shrink: 0; place-items: center; border-radius: 13px; background: #eff2e5; color: #617223; }
+.profile-eyebrow { color: #617223; font-size: 10px; font-weight: 600; letter-spacing: .12em; }
+.profile-section-heading h2 { margin: 4px 0 0; color: #581e4b; font-family: Georgia, serif; font-size: 23px; line-height: 1.2; font-weight: 500; }
+.profile-data, .profile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 24px; }
+.profile-data dt { margin-bottom: 8px; color: #766c72; font-size: 11px; }
+.profile-data dd { margin: 0; overflow-wrap: anywhere; font-size: 13px; font-weight: 500; }
+.profile-account-note { display: flex; align-items: start; gap: 8px; border-top: 1px solid #ece4e7; padding-top: 18px; margin: 22px 0 0; color: #766c72; font-size: 11px; line-height: 1.6; }
+.profile-account-note svg { flex-shrink: 0; }
+.profile-empty-goals { display: flex; gap: 13px; align-items: start; margin-top: 20px; border-radius: 16px; background: #fcfaf2; padding: 18px; color: #617223; }
+.profile-empty-goals svg { flex-shrink: 0; }
+.profile-empty-goals strong { font-size: 13px; color: #66515f; font-weight: 500; }
+.profile-empty-goals p { margin: 7px 0 0; color: #766c72; font-size: 12px; line-height: 1.7; }
+.profile-goals-list { display: grid; gap: 10px; margin-top: 20px; padding: 0; list-style: none; }
+.profile-goals-list li { display: flex; gap: 10px; align-items: start; padding: 12px 14px; border-radius: 12px; background: #f7f8ef; color: #53651c; font-size: 13px; line-height: 1.6; }
+.profile-goals-list svg { flex-shrink: 0; margin-top: 2px; }
+.profile-goals-list span { overflow-wrap: anywhere; }
+.profile-preview { display: flex; align-items: center; gap: 12px; border: 1px solid #ece4e7; border-radius: 15px; margin-top: 20px; padding: 16px; background: #fdfafb; }
+.profile-preview-avatar { display: grid; width: 42px; height: 42px; flex-shrink: 0; place-items: center; border-radius: 50%; background: #eee1ea; color: #7a426e; }
+.profile-preview small { display: block; margin-bottom: 5px; color: #766c72; font-size: 10px; line-height: 1.5; }
+.profile-preview strong { display: block; overflow-wrap: anywhere; color: #581e4b; font-size: 13px; font-weight: 500; }
+.profile-notice { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; border-radius: 13px; padding: 12px 16px; background: #eef3e9; color: #3e623a; font-size: 13px; }
+.profile-notice > svg { flex-shrink: 0; }
+.profile-notice span { flex: 1; }
+.profile-notice button { display: grid; min-width: 36px; min-height: 36px; place-items: center; }
+.profile-demo-note { margin: 20px 0 0; font-size: 11px; line-height: 1.8; color: #766c72; }
+.profile-fields label, .profile-label { display: block; margin-bottom: 8px; font-size: 12px; font-weight: 600; }
+.profile-label { margin-top: 20px; }
+.profile-fields input, .patient-profile textarea, .patient-profile input[type=text] { width: 100%; min-width: 0; min-height: 48px; padding: 11px 12px; border: 1px solid #d6cdd3; border-radius: 12px; background: #fffefd; font: inherit; font-size: 13px; }
+.patient-profile textarea { resize: vertical; line-height: 1.8; }
+.profile-fields input[readonly] { color: #766c72; background: #f6f3f4; }
+.profile-fields input:focus, .patient-profile textarea:focus, .patient-profile input[type=text]:focus { border-color: #7a426e; }
+.patient-profile [aria-invalid=true] { border-color: #a02c41; }
+.profile-field-help { margin: 9px 0 0; color: #766c72; font-size: 11px; line-height: 1.7; }
+.profile-error { margin: 8px 0 0; color: #a02c41; font-size: 12px; line-height: 1.6; }
+.profile-goal-suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.profile-goal-suggestions button { min-height: 40px; padding: 8px 12px; border: 1px solid #d6cdd3; border-radius: 24px; color: #66515f; font-size: 11px; }
+.profile-goal-suggestions button[aria-pressed=true] { border-color: #9ba96a; background: #edf2df; color: #53651c; }
+.profile-privacy-option { display: flex; align-items: start; gap: 12px; margin-top: 22px; cursor: pointer; }
+.profile-privacy-option input { width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; accent-color: #581e4b; }
+.profile-privacy-option strong { display: block; font-size: 13px; font-weight: 500; }
+.profile-privacy-option small { display: block; margin-top: 6px; color: #766c72; font-size: 11px; line-height: 1.7; }
+.profile-optional { color: #766c72; font-weight: 400; }
+.profile-save-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; border-radius: 17px; background: #f0eaed; padding: 18px; }
+.profile-save-bar p { color: #76616f; font-size: 12px; }
+.profile-save-bar > div { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 1150px) { .profile-columns { grid-template-columns: minmax(0, 1fr); } .profile-identity { padding: 26px; } .profile-identity .profile-primary { width: auto; min-width: 190px; } .profile-identity-divider { width: min(100%, 360px); } }
+@media (max-width: 600px) { .profile-card { padding: 22px; } .profile-data, .profile-fields { grid-template-columns: minmax(0, 1fr); gap: 18px; } .profile-section-heading h2 { font-size: 21px; } .profile-save-bar > div { width: 100%; } .profile-save-bar button { flex: 1; } .profile-notice { align-items: start; } }

@@ -75,6 +75,12 @@ Entra con `demo@nura.com / demo123` y selecciona **Mis citas**. La agenda ofrece
 
 Los cambios se mantienen al navegar entre secciones de la cuenta, pero se reinician al cerrar sesión o recargar. No hay reservas, avisos ni modificaciones de disponibilidad en el servidor. La confirmación de citas, persistencia y validación de concurrencia requieren integrar el backend y la base de datos.
 
+## Perfil del paciente (prototipo local)
+
+En **Mi perfil**, el paciente puede editar su nombre de presentación, hasta cinco metas de bienestar y una preferencia de pseudónimo. Guardar actualiza la vista, el saludo y el avatar de la sesión; Cancelar descarta el borrador. Correo y rol conservan los datos autenticados y no se pueden editar.
+
+Los cambios solo viven en memoria y se reinician al cerrar sesión o recargar. La preferencia de privacidad es una vista previa: no modifica publicaciones ni permisos reales. La persistencia del perfil y la aplicación de permisos quedan pendientes del backend.
+
 ## Logo
 
 El logo original está en imagenes/Logo.png. Su copia pública está en frontend/public/brand/nura-logo.png. BrandLogo.jsx lo comparte entre portada, acceso, aviso de registro y dashboard; también se usa como icono de pestaña. La imagen original se conserva sin modificaciones.

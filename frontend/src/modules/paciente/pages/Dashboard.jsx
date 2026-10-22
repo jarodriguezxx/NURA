@@ -19,6 +19,7 @@ import {
 } from '@tabler/icons-react'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import PatientAgenda from '../agenda/PatientAgenda.jsx'
+import PatientProfile from '../perfil/PatientProfile.jsx'
 import { createExampleAppointments } from '../agenda/agendaModel.js'
 
 const sections = [
@@ -45,12 +46,14 @@ export default function Dashboard({ profile, health, onLogout }) {
   const [section, setSection] = useState('Inicio')
   const [appointments, setAppointments] = useState(createExampleAppointments)
   const [agendaDialog, setAgendaDialog] = useState(null)
-  const name = profile.nombre.split(' ')[0]
+  const [patientDetails, setPatientDetails] = useState(() => ({ nombre: profile.nombre, pseudonym: '', usePseudonym: true, goals: [] }))
+  const displayedProfile = { ...profile, nombre: patientDetails.nombre }
+  const name = patientDetails.nombre.split(' ')[0]
   return (
     <DashboardLayout
       subtitle="Tu bienestar, acompañado."
       tag="MI ESPACIO DE BIENESTAR"
-      status={section === 'Mis citas' ? null : `React activo · ${health.backend} conectado · Perfil autorizado con JWT`}
+      status={['Mis citas', 'Mi perfil'].includes(section) ? null : `React activo · ${health.backend} conectado · Perfil autorizado con JWT`}
       headerActions={section === 'Mis citas' && (
         <button className="agenda-primary" onClick={() => setAgendaDialog({ kind: 'book' })}>
           <IconPlus size={20} aria-hidden="true" /> Agendar cita
@@ -60,12 +63,12 @@ export default function Dashboard({ profile, health, onLogout }) {
       description={
         section === 'Inicio'
           ? 'Cada pequeño paso cuenta. Este es tu espacio para cuidar de ti.'
-          : 'Tu acompañamiento, en un solo lugar.'
+          : section === 'Mi perfil' ? 'Tu espacio, tus metas y tu manera de cuidarte.' : 'Tu acompañamiento, en un solo lugar.'
       }
       sections={sections}
       active={section}
       onSelect={(next) => { setAgendaDialog(null); setSection(next) }}
-      profile={profile}
+      profile={displayedProfile}
       onLogout={onLogout}
     >
       {section === 'Inicio' && (
@@ -213,20 +216,7 @@ export default function Dashboard({ profile, health, onLogout }) {
         </>
       )}
       {section === 'Mi perfil' && (
-        <section className={cardClass + ' max-w-[650px]'}>
-          <h2 className="font-serif text-[28px] font-semibold text-[#581E4B]">Datos de tu cuenta</h2>
-          <dl>
-            <dt className="mt-5 text-[13px] font-semibold text-[#766C72]">Nombre</dt>
-            <dd className="mt-1.5 font-semibold break-words">{profile.nombre}</dd>
-            <dt className="mt-5 text-[13px] font-semibold text-[#766C72]">Correo electrónico</dt>
-            <dd className="mt-1.5 font-semibold break-words">{profile.correo}</dd>
-            <dt className="mt-5 text-[13px] font-semibold text-[#766C72]">Rol</dt>
-            <dd className="mt-1.5 font-semibold break-words">{profile.rol}</dd>
-          </dl>
-          <p className="mt-3 text-sm leading-relaxed text-[#766C72]">
-            Estos datos provienen de tu perfil autenticado.
-          </p>
-        </section>
+        <PatientProfile account={profile} details={patientDetails} onSave={setPatientDetails} />
       )}
       <footer className={footerClass}>NURA · Acompañamiento nutricional y psicológico</footer>
     </DashboardLayout>
