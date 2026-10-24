@@ -19,12 +19,14 @@ import {
 } from '@tabler/icons-react'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import PatientAgenda from '../agenda/PatientAgenda.jsx'
+import HungerEmotionsDiary from './HungerEmotionsDiary.jsx'
 import PatientProfile from '../perfil/PatientProfile.jsx'
 import { createExampleAppointments } from '../agenda/agendaModel.js'
 
 const sections = [
   { name: 'Inicio', icon: IconHome2 },
   { name: 'Mi seguimiento', icon: IconChartLine },
+  { name: 'Mi diario', icon: IconHeart },
   { name: 'Mis citas', icon: IconCalendarEvent },
   { name: 'Cursos', icon: IconSchool },
   { name: 'Comunidad', icon: IconUsersGroup },
@@ -136,8 +138,10 @@ export default function Dashboard({ profile, health, onLogout }) {
           <small className="mt-2 block leading-relaxed text-[#766C72]">
             El avance es ilustrativo; todavía no se guardan registros.
           </small>
+          <button className={actionClass} onClick={() => setSection('Mi diario')}>Abrir mi diario de alimentación y emociones <IconArrowRight size={16} /></button>
         </section>
       )}
+      {section === 'Mi diario' && <HungerEmotionsDiary onBack={() => setSection('Mi seguimiento')} />}
       {section === 'Mis citas' && (
         <PatientAgenda appointments={appointments} onChange={setAppointments} dialog={agendaDialog} onDialog={setAgendaDialog} />
       )}
