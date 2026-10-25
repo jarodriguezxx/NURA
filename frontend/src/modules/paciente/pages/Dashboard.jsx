@@ -129,17 +129,108 @@ export default function Dashboard({ profile, health, onLogout }) {
         </>
       )}
       {section === 'Mi seguimiento' && (
-        <section className={cardClass + ' max-w-[650px]'}>
-          <span className={pillClass}>En progreso · Ejemplo</span>
-          <h2 className="mt-4 font-serif text-[28px] font-semibold text-[#581E4B]">Registro de bienestar</h2>
-          <p className="mt-2 leading-relaxed text-[#766C72]">Meta semanal: completar tu registro durante 5 días.</p>
-          <progress aria-label="Progreso de ejemplo" value="3" max="5" className="h-2.5 w-full accent-[#581E4B]" />
-          <p className="mt-2 leading-relaxed text-[#766C72]">3 de 5 días · 60 %</p>
-          <small className="mt-2 block leading-relaxed text-[#766C72]">
-            El avance es ilustrativo; todavía no se guardan registros.
-          </small>
-          <button className={actionClass} onClick={() => setSection('Mi diario')}>Abrir mi diario de alimentación y emociones <IconArrowRight size={16} /></button>
-        </section>
+        <div className="space-y-6">
+          <section aria-labelledby="plan-title" className="relative overflow-hidden rounded-[30px] bg-[#F1ECEF] p-6 sm:p-8">
+            <div className="relative z-10 max-w-2xl">
+              <span className={pillClass}>Mi plan · Vista de ejemplo</span>
+              <h2 id="plan-title" className="mt-4 font-serif text-3xl font-semibold leading-tight text-[#581E4B] sm:text-4xl">Mi plan de acompañamiento</h2>
+              <p className="mt-3 max-w-xl text-sm leading-6 text-[#6F636B]">Un camino pensado para ti, con pequeños pasos que cuidan tu relación con la alimentación y contigo.</p>
+              <div className="mt-6 border-l-2 border-[#7A426E]/40 pl-4">
+                <p className={eyebrowClass}>MI OBJETIVO PERSONAL</p>
+                <p className="mt-2 font-serif text-xl leading-relaxed text-[#40373C]">Escuchar mi cuerpo y vivir mis comidas con más calma.</p>
+              </div>
+            </div>
+            <IconPlant2 size={180} stroke={1} className="pointer-events-none absolute -bottom-8 -right-8 text-[#7A426E]/10" aria-hidden="true" />
+          </section>
+
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="min-w-0 space-y-6">
+              <section aria-labelledby="recommendations-title">
+                <p className={eyebrowClass}>A TU RITMO</p>
+                <h3 id="recommendations-title" className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">Esta semana, empieza por ti</h3>
+                <p className="mt-2 text-sm leading-6 text-[#766C72]">Ideas ilustrativas de cómo se verá tu acompañamiento.</p>
+                <div className="mt-5 grid gap-4 md:grid-cols-3">
+                  {[
+                    { title: 'Alimentación', icon: IconLeaf, subtitle: 'Una pausa para escucharte', text: 'Antes de una comida, dedica un momento a reconocer cómo te sientes.', tone: 'bg-[#EAF0D8] text-[#617223]' },
+                    { title: 'Emociones', icon: IconHeart, subtitle: 'Dale espacio a lo que sientes', text: 'Ponle nombre a una emoción de tu día, sin intentar calificarla.', tone: 'bg-[#F2E9EF] text-[#7A426E]' },
+                    { title: 'Descanso', icon: IconMoon, subtitle: 'Un cierre amable para tu día', text: 'Imagina un pequeño ritual de calma que te gustaría disfrutar por la noche.', tone: 'bg-[#EEEAF5] text-[#706080]' },
+                  ].map(({ title, icon: Icon, subtitle, text, tone }) => (
+                    <article key={title} className="rounded-[24px] border border-[#ECE4E7] bg-white p-5">
+                      <span className={'inline-flex size-10 items-center justify-center rounded-xl ' + tone}><Icon size={20} stroke={1.5} aria-hidden="true" /></span>
+                      <p className="mt-4 text-xs font-semibold text-[#796B77]">{title}</p>
+                      <h4 className="mt-2 font-serif text-lg font-semibold leading-snug text-[#40373C]">{subtitle}</h4>
+                      <p className="mt-3 text-sm leading-6 text-[#766C72]">{text}</p>
+                    </article>
+                  ))}
+                </div>
+              </section>
+
+              <section aria-labelledby="goals-title" className={cardClass}>
+                <div className="flex items-center gap-3">
+                  <span className={miniIconClass}><IconTarget size={20} aria-hidden="true" /></span>
+                  <h3 id="goals-title" className="font-serif text-2xl font-semibold text-[#581E4B]">Pequeñas metas, a mi ritmo</h3>
+                </div>
+                <p className="mt-3 text-sm leading-6 text-[#766C72]">No necesitas hacerlo todo. Cada momento de atención cuenta.</p>
+                <ul className="mt-5 divide-y divide-[#ECE4E7]">
+                  {[
+                    ['01', 'Comer con más calma', 'Elegir una comida para disfrutar sin prisa.'],
+                    ['02', 'Reconocer mis señales de hambre', 'Observar qué me dice mi cuerpo antes de comer.'],
+                    ['03', 'Hablarme con amabilidad', 'Encontrar una frase de apoyo para un día difícil.'],
+                  ].map(([number, title, text]) => (
+                    <li key={number} className="flex items-start gap-4 py-4">
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#F5F4EA] text-xs font-semibold text-[#617223]">{number}</span>
+                      <div><h4 className="text-sm font-semibold text-[#40373C]">{title}</h4><p className="mt-1 text-sm leading-6 text-[#766C72]">{text}</p></div>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs leading-5 text-[#827780]">Metas de ejemplo · El avance todavía no se registra.</p>
+              </section>
+
+              <section className="rounded-[28px] bg-[#EAF0D8] p-6 sm:p-7">
+                <IconHeart size={24} stroke={1.5} className="text-[#617223]" aria-hidden="true" />
+                <h3 className="mt-3 font-serif text-2xl font-semibold text-[#40373C]">Un momento para conectar contigo</h3>
+                <p className="mt-3 max-w-xl text-sm leading-6 text-[#526020]">Tu diario es un espacio para observar cómo te sientes antes y después de comer, sin juicios.</p>
+                <button type="button" className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#581E4B] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#7A426E] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#581E4B]" onClick={() => setSection('Mi diario')}>
+                  Abrir mi diario <IconArrowRight size={17} aria-hidden="true" />
+                </button>
+                <p className="mt-3 text-xs leading-5 text-[#526020]">Puedes explorar el diseño; tus respuestas todavía no se guardan.</p>
+              </section>
+            </div>
+
+            <aside className="space-y-5" aria-label="Equipo y próxima revisión de ejemplo">
+              <section className={cardClass}>
+                <p className={eyebrowClass}>NO ESTÁS SOLA</p>
+                <h3 className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">Tu equipo te acompaña</h3>
+                <div className="mt-5 space-y-5">
+                  {[
+                    { initials: 'AR', name: 'Dra. Andrea Ruiz', role: 'Nutrición', color: 'bg-[#EAF0D8] text-[#617223]' },
+                    { initials: 'LM', name: 'Lic. Laura Méndez', role: 'Psicología', color: 'bg-[#F2E9EF] text-[#7A426E]' },
+                  ].map(({ initials, name: professionalName, role, color }) => (
+                    <div key={role} className="flex items-center gap-3">
+                      <span aria-hidden="true" className={'flex size-11 shrink-0 items-center justify-center rounded-full text-xs font-semibold ' + color}>{initials}</span>
+                      <div><h4 className="text-sm font-semibold text-[#40373C]">{professionalName}</h4><p className="mt-1 text-xs text-[#766C72]">{role}</p></div>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-5 border-t border-[#ECE4E7] pt-4 text-xs leading-5 text-[#827780]">Profesionales de ejemplo para esta vista de diseño.</p>
+              </section>
+
+              <section className={cardClass}>
+                <span className={miniIconClass}><IconCalendarEvent size={20} aria-hidden="true" /></span>
+                <h3 className="mt-4 font-serif text-xl font-semibold text-[#581E4B]">Próxima revisión</h3>
+                <p className="mt-3 text-lg font-semibold text-[#40373C]">Jueves · 10:00</p>
+                <p className="mt-2 text-sm leading-6 text-[#766C72]">Un espacio para conversar sobre cómo te has sentido y ajustar tus próximos pasos.</p>
+                <span className={pillClass + ' mt-4'}>En línea · Fecha de ejemplo</span>
+              </section>
+
+              <div className="px-3 py-2">
+                <IconPlant2 size={25} stroke={1.5} className="text-[#7A426E]" aria-hidden="true" />
+                <p className="mt-3 font-serif text-lg italic leading-relaxed text-[#7A426E]">“Tu proceso no tiene que ser perfecto para ser valioso.”</p>
+              </div>
+            </aside>
+          </div>
+          <p className="text-center text-xs leading-5 text-[#827780]">Vista de diseño con datos de ejemplo. El plan, las metas y las recomendaciones no se guardan ni representan indicaciones clínicas personalizadas.</p>
+        </div>
       )}
       {section === 'Mi diario' && <HungerEmotionsDiary onBack={() => setSection('Mi seguimiento')} />}
       {section === 'Mis citas' && (
