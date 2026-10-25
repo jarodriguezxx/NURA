@@ -10,17 +10,20 @@ import {
   IconMoon,
   IconPlant2,
   IconPlus,
-  IconSchool,
-  IconStar,
-  IconSun,
   IconTarget,
   IconUser,
   IconUsersGroup,
 } from '@tabler/icons-react'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import PatientAgenda from '../agenda/PatientAgenda.jsx'
+import CommunityFeed from '../comunidad/CommunityFeed.jsx'
+import { crearPublicacionesEjemplo } from '../comunidad/comunidadModel.js'
+import DiaryHistory from '../diario/DiaryHistory.jsx'
+import { crearEntradasEjemplo } from '../diario/diarioModel.js'
 import HungerEmotionsDiary from './HungerEmotionsDiary.jsx'
 import PatientProfile from '../perfil/PatientProfile.jsx'
+import MisCohoras from '../programas/MisCohoras.jsx'
+import { crearEventosEjemplo } from '../programas/programasModel.js'
 import { createExampleAppointments } from '../agenda/agendaModel.js'
 
 const sections = [
@@ -28,7 +31,7 @@ const sections = [
   { name: 'Mi seguimiento', icon: IconChartLine },
   { name: 'Mi diario', icon: IconHeart },
   { name: 'Mis citas', icon: IconCalendarEvent },
-  { name: 'Cursos', icon: IconSchool },
+  { name: 'Mi cohorte', icon: IconPlant2 },
   { name: 'Comunidad', icon: IconUsersGroup },
   { name: 'Mi perfil', icon: IconUser },
 ]
@@ -39,15 +42,64 @@ const pillClass = 'inline-block rounded-full bg-[#EAF0D8] px-3 py-1.5 text-[11px
 const cardIconClass = 'flex size-11 items-center justify-center rounded-[14px] bg-[#ECEFDF] text-[#617223]'
 const miniIconClass = 'flex size-10 items-center justify-center rounded-[12px] bg-[#ECEFDF] text-[#617223]'
 const cardTitleClass = 'mt-5 font-serif text-[19px] font-bold leading-[1.25] text-[#40373C]'
-const miniTitleClass = 'mt-4 font-serif text-[17px] font-bold leading-[1.25] text-[#40373C]'
 const actionClass = 'inline-flex items-center gap-2 pt-3 text-[13px] font-semibold text-[#581E4B] hover:underline'
 const demoNoteClass = 'mt-5 text-[11px] leading-relaxed text-[#766C72]'
 const footerClass = 'mt-7 text-center text-xs text-[#796B77]'
+
+function DiaryHome({ entries, onRegister, onHistory }) {
+  const hoy = new Date()
+  const keyOf = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  const registroHoy = entries.some(entry => entry.fecha.startsWith(keyOf(hoy)))
+  return (
+    <>
+      <section className="relative overflow-hidden rounded-[30px] bg-[#F1ECEF] p-6 sm:p-8">
+        <div className="relative z-10 max-w-2xl">
+          <span className={pillClass}>Mi diario · Vista de ejemplo</span>
+          <h2 className="mt-4 font-serif text-3xl font-semibold leading-tight text-[#581E4B] sm:text-4xl">Escuchar mi día, un momento a la vez.</h2>
+          <p className="mt-3 max-w-xl text-sm leading-6 text-[#6F636B]">
+            Registra cómo te sientes antes, durante y después de comer. Sin conteos, sin juicios: solo la amabilidad de observarte.
+          </p>
+        </div>
+        <IconHeart size={160} stroke={1} className="pointer-events-none absolute -bottom-6 -right-6 text-[#7A426E]/10" aria-hidden />
+      </section>
+      <div className="mt-5 grid gap-5 md:grid-cols-2">
+        <article className={cardClass}>
+          <span className={cardIconClass} aria-hidden="true"><IconHeart size={20} stroke={1.5} /></span>
+          <h3 className={cardTitleClass}>Registrar un momento</h3>
+          <p className="mt-2 text-sm leading-relaxed text-[#766C72]">
+            Un registro amable en 3 pasos: contexto, cómo llegaste y cómo te sentiste después.
+          </p>
+          <button className={actionClass} onClick={onRegister}>
+            Comenzar mi registro <IconArrowRight size={16} aria-hidden="true" />
+          </button>
+        </article>
+        <article className={cardClass}>
+          <span className={cardIconClass} aria-hidden="true"><IconChartLine size={20} stroke={1.5} /></span>
+          <h3 className={cardTitleClass}>Mi historial</h3>
+          <p className="mt-2 text-sm leading-relaxed text-[#766C72]">
+            {entries.length} {entries.length === 1 ? 'registro de ejemplo' : 'registros de ejemplo'} en tu historial.
+            {registroHoy ? ' Ya registraste hoy; por ahora, tómate el día con calma.' : ' Si te apetece, hoy puede ser un buen momento para escribir.'}
+          </p>
+          <button className={actionClass} onClick={onHistory}>
+            Ver mi historial <IconArrowRight size={16} aria-hidden="true" />
+          </button>
+        </article>
+      </div>
+      <p className={demoNoteClass}>
+        El registro y el historial son prototipos locales: los cambios duran mientras navegas tu cuenta y se reinician al cerrar sesión o recargar.
+      </p>
+    </>
+  )
+}
 
 export default function Dashboard({ profile, health, onLogout }) {
   const [section, setSection] = useState('Inicio')
   const [appointments, setAppointments] = useState(createExampleAppointments)
   const [agendaDialog, setAgendaDialog] = useState(null)
+  const [diaryView, setDiaryView] = useState('inicio')
+  const [entries, setEntries] = useState(crearEntradasEjemplo)
+  const [publicaciones, setPublicaciones] = useState(crearPublicacionesEjemplo)
+  const [eventos, setEventos] = useState(crearEventosEjemplo)
   const [patientDetails, setPatientDetails] = useState(() => ({ nombre: profile.nombre, pseudonym: '', usePseudonym: true, goals: [] }))
   const displayedProfile = { ...profile, nombre: patientDetails.nombre }
   const name = patientDetails.nombre.split(' ')[0]
@@ -69,7 +121,7 @@ export default function Dashboard({ profile, health, onLogout }) {
       }
       sections={sections}
       active={section}
-      onSelect={(next) => { setAgendaDialog(null); setSection(next) }}
+      onSelect={(next) => { setAgendaDialog(null); setDiaryView('inicio'); setSection(next) }}
       profile={displayedProfile}
       onLogout={onLogout}
     >
@@ -232,83 +284,36 @@ export default function Dashboard({ profile, health, onLogout }) {
           <p className="text-center text-xs leading-5 text-[#827780]">Vista de diseño con datos de ejemplo. El plan, las metas y las recomendaciones no se guardan ni representan indicaciones clínicas personalizadas.</p>
         </div>
       )}
-      {section === 'Mi diario' && <HungerEmotionsDiary onBack={() => setSection('Mi seguimiento')} />}
+      {section === 'Mi diario' && (
+        diaryView === 'registro'
+          ? <HungerEmotionsDiary
+              onBack={() => setDiaryView('inicio')}
+              onSaved={entrada => setEntries(previous => [entrada, ...previous])}
+              onViewHistory={() => setDiaryView('historial')}
+            />
+          : diaryView === 'historial'
+            ? <DiaryHistory entries={entries} onBack={() => setDiaryView('inicio')} onNew={() => setDiaryView('registro')} />
+            : <DiaryHome entries={entries} onRegister={() => setDiaryView('registro')} onHistory={() => setDiaryView('historial')} />
+      )}
       {section === 'Mis citas' && (
         <PatientAgenda appointments={appointments} onChange={setAppointments} dialog={agendaDialog} onDialog={setAgendaDialog} />
       )}
-      {section === 'Cursos' && (
-        <>
-          <section className={cardClass + ' max-w-[650px]'}>
-            <span className={pillClass}>Próximamente · Ejemplo</span>
-            <h2 className="mt-4 font-serif text-[28px] font-semibold text-[#581E4B]">Cursos de bienestar</h2>
-            <p className="mt-2 leading-relaxed text-[#766C72]">
-              Cursos cortos para nutrir mente y cuerpo, sin prisa y a tu ritmo.
-            </p>
-          </section>
-          <div className="mt-5 grid gap-5 lg:grid-cols-3">
-            <article className={cardClass}>
-              <span className={miniIconClass} aria-hidden="true"><IconLeaf size={18} stroke={1.5} /></span>
-              <h3 className={miniTitleClass}>Alimentación consciente</h3>
-              <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">
-                Aprende a escuchar las señales de tu cuerpo sin cuentas ni culpas.
-              </p>
-            </article>
-            <article className={cardClass}>
-              <span className={miniIconClass} aria-hidden="true"><IconMoon size={18} stroke={1.5} /></span>
-              <h3 className={miniTitleClass}>Higiene del sueño</h3>
-              <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">
-                Rutinas amables para descansar mejor y cuidar tu energía.
-              </p>
-            </article>
-            <article className={cardClass}>
-              <span className={miniIconClass} aria-hidden="true"><IconHeart size={18} stroke={1.5} /></span>
-              <h3 className={miniTitleClass}>Autocompasión sin espejos</h3>
-              <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">
-                Prácticas diarias para tratarte con la misma amabilidad que a los demás.
-              </p>
-            </article>
-          </div>
-          <p className={demoNoteClass}>
-            Los cursos todavía no están habilitados en esta demo; los títulos y descripciones son ilustrativos.
-          </p>
-        </>
+      {section === 'Mi cohorte' && (
+        <MisCohoras
+          events={eventos}
+          onChangeEvents={setEventos}
+          onAgendar={() => { setSection('Mis citas'); setAgendaDialog({ kind: 'book' }) }}
+        />
       )}
       {section === 'Comunidad' && (
-        <>
-          <section className={cardClass + ' max-w-[650px]'}>
-            <span className={pillClass}>Próximamente · Ejemplo</span>
-            <h2 className="mt-4 font-serif text-[28px] font-semibold text-[#581E4B]">Comunidad NURA</h2>
-            <p className="mt-2 leading-relaxed text-[#766C72]">
-              Un espacio de acompañamiento entre personas que también aprenden a cuidarse.
-            </p>
-          </section>
-          <div className="mt-5 grid gap-5 lg:grid-cols-3">
-            <article className={cardClass}>
-              <span className={miniIconClass} aria-hidden="true"><IconUsersGroup size={18} stroke={1.5} /></span>
-              <h3 className={miniTitleClass}>Círculos de conversación</h3>
-              <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">
-                Encuentros pequeños en línea para compartir tu camino sin juicios.
-              </p>
-            </article>
-            <article className={cardClass}>
-              <span className={miniIconClass} aria-hidden="true"><IconSun size={18} stroke={1.5} /></span>
-              <h3 className={miniTitleClass}>Retos amables del mes</h3>
-              <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">
-                Pequeñas invitaciones de bienestar para hacer en comunidad.
-              </p>
-            </article>
-            <article className={cardClass}>
-              <span className={miniIconClass} aria-hidden="true"><IconStar size={18} stroke={1.5} /></span>
-              <h3 className={miniTitleClass}>Historias que inspiran</h3>
-              <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">
-                Testimonios de personas que avanzan paso a paso hacia su bienestar.
-              </p>
-            </article>
-          </div>
-          <p className={demoNoteClass}>
-            La comunidad todavía no está habilitada en esta demo; los espacios son ilustrativos.
-          </p>
-        </>
+        <CommunityFeed
+          publications={publicaciones}
+          onChange={setPublicaciones}
+          author={{
+            nombre: displayedProfile.nombre,
+            aliasReferido: patientDetails.usePseudonym ? patientDetails.pseudonym || displayedProfile.nombre : displayedProfile.nombre,
+          }}
+        />
       )}
       {section === 'Mi perfil' && (
         <PatientProfile account={profile} details={patientDetails} onSave={setPatientDetails} />

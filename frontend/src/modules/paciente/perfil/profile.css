@@ -64,5 +64,25 @@
 .profile-save-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; border-radius: 17px; background: #f0eaed; padding: 18px; }
 .profile-save-bar p { color: #76616f; font-size: 12px; }
 .profile-save-bar > div { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.profile-linked-accounts, .profile-alert-list { display: grid; gap: 12px; margin-top: 20px; }
+
+.profile-linked-account { display: flex; gap: 14px; align-items: center; border: 1px solid #ece4e7; border-radius: 15px; padding: 16px; background: #fdfafb; }
+
+.profile-linked-logo { display: grid; width: 42px; height: 42px; flex-shrink: 0; place-items: center; border-radius: 13px; background: #eff2e5; color: #617223; }
+
+.profile-linked-account strong { display: block; font-size: 13px; font-weight: 500; }
+
+.profile-linked-account small { display: block; margin-top: 5px; color: #766c72; font-size: 11px; line-height: 1.7; }
+
+.profile-linked-account > div { min-width: 0; flex: 1; }
+
+.profile-linked-status { flex-shrink: 0; border-radius: 30px; padding: 5px 12px; background: #f0eaed; color: #76616f; font-size: 10px; font-weight: 600; }
+
+.profile-linked-cta { width: 100%; margin-top: 18px; cursor: not-allowed; opacity: .6; }
+
+.patient-profile select { width: 100%; min-height: 48px; padding: 11px 12px; border: 1px solid #d6cdd3; border-radius: 12px; background: #fffefd; font: inherit; font-size: 13px; }
+
+.patient-profile select:focus { border-color: #7a426e; }
 @media (max-width: 1150px) { .profile-columns { grid-template-columns: minmax(0, 1fr); } .profile-identity { padding: 26px; } .profile-identity .profile-primary { width: auto; min-width: 190px; } .profile-identity-divider { width: min(100%, 360px); } }
 @media (max-width: 600px) { .profile-card { padding: 22px; } .profile-data, .profile-fields { grid-template-columns: minmax(0, 1fr); gap: 18px; } .profile-section-heading h2 { font-size: 21px; } .profile-save-bar > div { width: 100%; } .profile-save-bar button { flex: 1; } .profile-notice { align-items: start; } }

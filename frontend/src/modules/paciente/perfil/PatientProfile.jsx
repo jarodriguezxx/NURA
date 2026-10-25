@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { IconCheck, IconHeart, IconLeaf, IconLock, IconMail, IconPencil, IconShieldCheck, IconTarget, IconUser, IconX } from '@tabler/icons-react'
+import { IconBell, IconBrandGoogle, IconCheck, IconHeart, IconLeaf, IconLock, IconMail, IconPencil, IconShieldCheck, IconTarget, IconUser, IconX } from '@tabler/icons-react'
 import './profile.css'
 
 const suggestedGoals = ['Comer con más calma', 'Cuidar mi descanso', 'Conocer mis emociones']
@@ -8,6 +8,8 @@ export default function PatientProfile({ account, details, onSave }) {
   const [draft, setDraft] = useState(null)
   const [errors, setErrors] = useState({})
   const [notice, setNotice] = useState('')
+  const [alerts, setAlerts] = useState({ diario: true, citas: true, cohorte: true, comunidad: false, cursos: false })
+  const [alertaFrecuencia, setAlertaFrecuencia] = useState('Resumen diario')
   const nameInput = useRef(null)
   const editing = draft !== null
   const shownName = (draft?.nombre || details.nombre).trim() || account.nombre
@@ -110,6 +112,52 @@ export default function PatientProfile({ account, details, onSave }) {
             </> : <p className="profile-muted">{details.usePseudonym ? 'Prefieres presentarte con un pseudónimo en la comunidad.' : 'Prefieres presentarte con tu nombre en la comunidad.'}</p>}
             <div className="profile-preview"><span className="profile-preview-avatar" aria-hidden="true"><IconUser size={22} stroke={1.5} /></span><div><small>Vista previa de tu nombre en comunidad</small><strong>{usesAlias ? alias.trim() || 'Pseudónimo sin definir' : shownName}</strong></div></div>
             <p className="profile-field-help">Esta preferencia es de ejemplo: todavía no cambia la visibilidad de publicaciones ni los permisos de acceso.</p>
+          </section>
+
+          <section className="profile-card" aria-labelledby="profile-accounts-title">
+            <div className="profile-section-heading"><span className="profile-section-icon"><IconBrandGoogle size={21} stroke={1.5} aria-hidden="true" /></span><div><span className="profile-eyebrow">TUS CONEXIONES</span><h2 id="profile-accounts-title">Cuentas conectadas</h2></div></div>
+            <p className="profile-muted">Reserva tu espacio rápido con cuentas que ya usas. Aquí decides si NURA puede leer tu nombre y tu correo, nada más.</p>
+            <div className="profile-linked-accounts">
+              <div className="profile-linked-account">
+                <span className="profile-linked-logo" aria-hidden="true"><IconBrandGoogle size={19} /></span>
+                <div><strong>Google</strong><small>Ocupa tu cuenta de Google para entrar sin recordar otra contraseña.</small></div>
+                <span className="profile-linked-status">Próximamente</span>
+              </div>
+              <div className="profile-linked-account">
+                <span className="profile-linked-logo" aria-hidden="true"><IconMail size={19} /></span>
+                <div><strong>Correo y calendario</strong><small>Sincronizaría tus citas con tu calendario personal.</small></div>
+                <span className="profile-linked-status">Próximamente</span>
+              </div>
+            </div>
+            <button type="button" disabled title="Solo diseño: el registro por Google se implementará después"
+              className="profile-primary profile-linked-cta"><IconBrandGoogle size={18} aria-hidden="true" />Conectar con Google · Próximamente</button>
+            <p className="profile-field-help">Vista de ejemplo: ninguna cuenta está conectada ni se solicita permiso todavía. La conexión con Google (OAuth) llega con el backend.</p>
+          </section>
+
+          <section className="profile-card" aria-labelledby="profile-notifications-title">
+            <div className="profile-section-heading"><span className="profile-section-icon"><IconBell size={21} stroke={1.5} aria-hidden="true" /></span><div><span className="profile-eyebrow">A TU RITMO</span><h2 id="profile-notifications-title">Notificaciones y preferencias</h2></div></div>
+            <p className="profile-muted">Acompañamientos amables para que nada se te pierda. Tú eliges cuántos y cada cuándo.</p>
+            <div className="profile-alert-list">
+              {[
+                ['diario', 'Recordatorio amable para mi diario', 'Un empujoncito para registrar un momento del día, si lo quieres.'],
+                ['citas', 'Avisos de mis próximas citas', 'Recordar el día y una hora antes de cada consulta.'],
+                ['cohorte', 'Novedades de mi cohorte y eventos', 'Talleres, pláticas y encuentros del programa.'],
+                ['comunidad', 'Mensajes de la comunidad', 'Respuestas a tus publicaciones o comentarios en el muro.'],
+                ['cursos', 'Lecciones de mi curso', 'Un aviso cuando se libere una nueva lección.'],
+              ].map(([clave, titulo, descripcion]) => (
+                <label key={clave} className="profile-privacy-option">
+                  <input type="checkbox" checked={alerts[clave]} onChange={event => setAlerts(previous => ({ ...previous, [clave]: event.target.checked }))} />
+                  <span><strong>{titulo}</strong><small>{descripcion}</small></span>
+                </label>
+              ))}
+            </div>
+            <label className="profile-label" htmlFor="patient-alerts-frequency">¿Cada cuándo quieres enterarte?</label>
+            <select id="patient-alerts-frequency" value={alertaFrecuencia} onChange={event => setAlertaFrecuencia(event.target.value)}>
+              <option>Inmediato</option>
+              <option>Resumen diario</option>
+              <option>Resumen semanal</option>
+            </select>
+            <p className="profile-field-help">Preferencias de ejemplo: todavía no se envían notificaciones reales. Quedan listas para conectar con el backend.</p>
           </section>
 
           {editing && <div className="profile-save-bar"><p>Guarda lo que te haga sentir a gusto.</p><div><button type="button" className="profile-secondary" onClick={cancel}>Cancelar</button><button className="profile-primary" type="submit"><IconCheck size={18} aria-hidden="true" />Guardar cambios</button></div></div>}

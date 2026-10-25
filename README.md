@@ -55,6 +55,10 @@ Sesión solo en memoria: recargar o cerrar sesión vuelve al acceso. Recordar mi
 
 La migración retira de la ejecución Agent-Native, Nitro, TypeScript y Drizzle. El código previo se conserva en legacy/agent-native/ para referencia; no se instala ni compila. El historial de Git también conserva la versión anterior. No se migran ni borran archivos locales de datos del antiguo framework.
 
+## Ejecución del perfil: cuentas conectadas y notificaciones
+
+En **Mi perfil** hay dos secciones nuevas de diseño: **Cuentas conectadas**, con tarjetas para Google y correo/calendario marcadas "Próximamente" (OAuth RF-02), y **Notificaciones y preferencias**, con toggles de recordatorios (diario, citas, cohorte, comunidad, cursos) y frecuencia. Las preferencias son de ejemplo: no se envían notificaciones ni se conecta ninguna autorización real.
+
 ## Comprobaciones
 
 Desde la raíz: npm.cmd run build y npm.cmd run lint.
@@ -75,11 +79,36 @@ Entra con `demo@nura.com / demo123` y selecciona **Mis citas**. La agenda ofrece
 
 Los cambios se mantienen al navegar entre secciones de la cuenta, pero se reinician al cerrar sesión o recargar. No hay reservas, avisos ni modificaciones de disponibilidad en el servidor. La confirmación de citas, persistencia y validación de concurrencia requieren integrar el backend y la base de datos.
 
+## Comunidad de cohorte (prototipo local)
+
+En **Comunidad** está el muro privado de la cohorte activa (RF-15): publicaciones de ejemplo con etiquetas, botón de apoyo, comentarios en línea y detalle de cada publicación. El paciente puede escribir y editar sus propias publicaciones (11) y reportar contenido solo como vista deshabilitada (RF-16). En **Testimonios** hay historias publicadas de ejemplo y un formulario de envío que marca el flujo de revisión previa de las especialistas (RF-17). Todo es de ejemplo: los cambios duran mientras navega la cuenta y se reinician al cerrar sesión o recargar; el muro real, los traslapes de moderación y la revisión de testimonios llegan con el backend.
+
+## Mi cohorte: programa unificado (prototipo local)
+
+La sección **Mi cohorte** unifica cohorte y cursos en un solo concepto: cada cohorte (8 a 10 integrantes por 4 semanas, RF-09) integra sus propios cursos, talleres y ritmo. Un paciente puede participar en varias cohortes a la vez, y cada tarjeta muestra el avance de la cohorte, el progreso de lecciones por curso y el próximo encuentro. Al abrirla se ven las actividades de la semana, el detalle de cada curso con reproductor de ejemplo y lecciones con estados ilustrativos (RF-10), y los eventos propios de esa cohorte con vista de detalle de participantes e inscripción de ejemplo (RF-11). El tablero **Mi equipo** mantiene la disponibilidad de la nutrióloga y la psicóloga (13, RF-07); "Agendar con ella" abre el flujo existente de Mis citas. El control real de cupos, la agenda sincronizada y la reproducción de video quedan pendientes del backend.
+
 ## Perfil del paciente (prototipo local)
 
 En **Mi perfil**, el paciente puede editar su nombre de presentación, hasta cinco metas de bienestar y una preferencia de pseudónimo. Guardar actualiza la vista, el saludo y el avatar de la sesión; Cancelar descarta el borrador. Correo y rol conservan los datos autenticados y no se pueden editar.
 
 Los cambios solo viven en memoria y se reinician al cerrar sesión o recargar. La preferencia de privacidad es una vista previa: no modifica publicaciones ni permisos reales. La persistencia del perfil y la aplicación de permisos quedan pendientes del backend.
+
+## Diario del paciente (prototipo local)
+
+En **Mi diario** el paciente registra su alimentación y emociones en 3 pasos (contexto y alimento; antes y durante la comida; después de comer), con barra de progreso, opción de visibilidad (privada o compartir con la cohorte, RF-04/RF-05) y una pantalla de cierre amable. **Mi historial** muestra los registros por fecha con detalle completo. El guardado es de ejemplo: los cambios duran mientras navega la cuenta y se reinician al cerrar sesión o recargar. El compartir en el muro de cohorte y la edición/eliminación de registros quedan pendientes para la comunidad y el backend.
+
+## Panel profesional (prototipo local)
+
+La vista profesional funciona con credenciales demo (mismo usuario de la API) y subvistas de diseño:
+
+- **Agenda y Citas (30–31):** confirmación y rechazo de citas en memoria, y editor de disponibilidad por franja y modalidad (RF-07/RF-08 solo en diseño).
+- **Pacientes y expedientes (23–28):** lista navegable; el expediente abre con resumen, diario autorizado (25), notas nutricionales y psicológicas fechadas y firmadas (RF-12) con resguardo por rol (RBAC, RF-03), y panel interdisciplinario con notas compartidas (RF-13).
+- **Resumen con IA (29):** generación de un clic, edición del borrador y aprobación previa antes de guardarlo (RF-14, ISO/IEC 42001 en diseño).
+- **Administración (32–37):** pestañas de "Cohortes y cursos" (con asignación cruzada: cada cohorte integra los cursos de su programa, y un curso puede servir a varias cohortes) y "Eventos" con formularios de crear/editar; las listas se actualizan en la sesión, sin persistencia real.
+- **Estadísticas por cohorte:** pestañas por cohorte con 6 métricas del grupo (participación, asistencia a citas y talleres, diario, cursos integrados y avance del programa), avance de lecciones por curso y una nota de observación; los valores son ilustrativos y se calcularán en el backend.
+- **Comunidad (38–39):** cola de moderación con mantener/ocultar/eliminar (RF-16) y revisión de testimonios antes de publicarlos (RF-17).
+
+Los cambios del panel profesional viven en la sesión activa y se restablecen al cerrar sesión o recargar. Agenda real, traslapes, base de datos y IA quedan para el backend.
 
 ## Logo
 
