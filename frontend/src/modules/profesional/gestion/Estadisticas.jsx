@@ -90,7 +90,7 @@ export default function Estadisticas({ cohortes, cursos, estadisticas }) {
         {stats.nota && (
           <p className="mt-5 flex items-start gap-2 rounded-[14px] bg-[#EEF3E9] p-4 text-[13px] leading-relaxed text-[#3E623A]">
             <span aria-hidden="true">🌿</span>
-            <span>Observación con cariño: {stats.nota}</span>
+            <span>Observación: {stats.nota}</span>
           </p>
         )}
       </section>

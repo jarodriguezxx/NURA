@@ -10,8 +10,11 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
     .join('')
     .toUpperCase()
   return (
-    <div className="flex min-h-screen flex-col bg-[#FCFAF2] text-[#40373C] lg:flex-row">
-      <aside className="flex w-full flex-col gap-5 border-b border-[#ECE4E7] bg-white p-5 lg:w-[250px] lg:shrink-0 lg:gap-8 lg:border-b-0 lg:border-r lg:p-8 lg:pr-6">
+    /* 1. Cambio aquí: agregamos h-screen y overflow-hidden en el contenedor principal */
+    <div className="flex min-h-screen lg:h-screen lg:overflow-hidden flex-col bg-[#FCFAF2] text-[#40373C] lg:flex-row">
+      
+      {/* 2. Cambio aquí: agregamos lg:h-screen y lg:overflow-y-auto en el aside (sidebar) */}
+      <aside className="flex w-full flex-col gap-5 border-b border-[#ECE4E7] bg-white p-5 lg:w-[250px] lg:h-screen lg:overflow-y-auto lg:shrink-0 lg:gap-8 lg:border-b-0 lg:border-r lg:p-8 lg:pr-6">
         <div>
           <div className="flex items-center gap-3">
             <BrandLogo className="h-[56px] w-[56px] lg:h-[64px] lg:w-[64px]" decorative />
@@ -58,7 +61,9 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
           </button>
         </div>
       </aside>
-      <main className="mx-auto w-full min-w-0 max-w-[1200px] flex-1 px-5 py-7 lg:px-10 lg:py-12">
+
+      {/* 3. Cambio aquí: agregamos lg:h-screen y lg:overflow-y-auto en la etiqueta main */}
+      <main className="mx-auto w-full min-w-0 max-w-[1200px] flex-1 px-5 py-7 lg:h-screen lg:overflow-y-auto lg:px-10 lg:py-12">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-xs font-semibold tracking-[0.11em] text-[#617223]">{tag}</span>
           <span className="rounded-full border border-[#D6CDD3] px-3 py-1.5 text-[11px] text-[#766C72]">
