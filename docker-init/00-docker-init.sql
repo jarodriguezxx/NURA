@@ -1,4 +1,4 @@
--- Crear primero todas las bases de datos 
+-- Crear primero todas las bases de datos
 CREATE DATABASE auth_db;
 CREATE DATABASE patients_db;
 CREATE DATABASE diary_db;
