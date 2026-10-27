@@ -61,7 +61,7 @@ export default function LoginPage({ onLogin, onNavigate }) {
         <p className="login-card-eyebrow">TU BIENESTAR TE ESPERA</p>
         <h2 id="login-title">Inicia sesión</h2>
         <p className="login-description">Nos alegra verte de nuevo. Retoma tu espacio cuando quieras.</p>
-        <p className="login-demo-note">Demo local: demo@nura.com · demo123</p>
+        <p className="login-demo-note">Usa el correo y la contraseña de tu cuenta NURA.</p>
 
         {error && (
           <div id="login-error" className="login-alert" role="alert">
@@ -140,7 +140,7 @@ export default function LoginPage({ onLogin, onNavigate }) {
             <a className="login-forgot" href="#recuperar">¿Olvidaste tu contraseña?</a>
           </div>
 
-          <button className="login-submit" type="submit">
+          <button className="login-submit" type="submit" disabled={busy}>
             {busy ? 'Verificando…' : <>Iniciar sesión <IconArrowRight size={19} aria-hidden="true" /></>}
           </button>
           <p className="login-register">¿Aún no tienes cuenta? <a href="/registro" onClick={onNavigate}>Crea tu cuenta</a></p>

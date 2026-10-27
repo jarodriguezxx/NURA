@@ -87,6 +87,8 @@ ALTER TABLE ONLY public.usuario
 -- Name: idx_usuario_correo; Type: INDEX; Schema: public; Owner: admin
 --
 
+CREATE UNIQUE INDEX usuario_correo_lower_key ON public.usuario (lower(correo));
+
 CREATE INDEX idx_usuario_correo ON public.usuario USING btree (correo);
 
 

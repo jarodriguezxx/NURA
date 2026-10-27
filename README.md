@@ -2,7 +2,7 @@
 
 Demo local de acompañamiento nutricional y psicológico con React + JavaScript, Vite y CSS/Tailwind en frontend; Python + FastAPI, Uvicorn y PyJWT en backend. Conserva el diseño del acceso y el dashboard original.
 
-Requisitos: Python 3.10+ y Node.js 22.22+ con npm. No requiere pnpm ni PostgreSQL para esta demo.
+Requisitos: Python 3.10+ y Node.js 22.22+ con npm. No requiere pnpm. El registro y acceso reales requieren PostgreSQL; AUTH_MODE=demo permite ejecutar solo las cuentas de ejemplo.
 
 ## Primera ejecución en Windows (PowerShell)
 
@@ -27,7 +27,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Abrir http://localhost:5173. Usuario: **demo@nura.com**. Contraseña: **demo123**. Mantener las dos terminales abiertas. CORS permite exactamente localhost:5173; Vite no cambia silenciosamente de puerto. API: http://localhost:8000/health. Swagger: http://localhost:8000/docs.
+Abrir http://localhost:5173 y crear una cuenta. Solo con AUTH_MODE=demo se habilitan las cuentas de ejemplo (demo@nura.com / demo123). Mantener las dos terminales abiertas. CORS permite exactamente localhost:5173; Vite no cambia silenciosamente de puerto. API: http://localhost:8000/health. Swagger: http://localhost:8000/docs.
 
 ## Siguientes ejecuciones
 
@@ -49,7 +49,7 @@ macOS/Linux: crear el entorno con python3 -m venv .venv y usar .venv/bin/python;
 
 ## Alcance
 
-POST /login valida el usuario demo y entrega JWT de una hora; GET /perfil requiere JWT válido. El dashboard obtiene nombre, correo y rol reales del perfil autenticado. Citas y metas son ejemplos; todavía no hay registros clínicos, agenda persistente, cuentas de profesionales, registro, recuperación de contraseña ni IA. PostgreSQL será la siguiente integración.
+POST /registro guarda pacientes en PostgreSQL con contraseñas Argon2id. POST /login valida sus credenciales y entrega JWT de una hora; GET /perfil requiere JWT válido y consulta el usuario guardado. Las cuentas profesionales deben existir previamente en la base; el registro público no asigna esos roles. Citas, metas y datos clínicos de los paneles siguen siendo ejemplos; recuperación de contraseña e IA real están pendientes.
 
 Sesión solo en memoria: recargar o cerrar sesión vuelve al acceso. Recordar mi correo guarda únicamente el correo en el navegador. No se guardan contraseñas ni JWT. JWT_SECRET es opcional: vacío genera una clave efímera; definir una clave privada estable en backend/.env para evitar que un reinicio invalide tokens. Las credenciales públicas son exclusivamente para demo local; no desplegar como autenticación de producción.
 
@@ -115,10 +115,7 @@ Los cambios del panel profesional viven en la sesión activa y se restablecen al
 El logo original está en imagenes/Logo.png. Su copia pública está en frontend/public/brand/nura-logo.png. BrandLogo.jsx lo comparte entre portada, acceso, aviso de registro y dashboard; también se usa como icono de pestaña. La imagen original se conserva sin modificaciones.
 
 ## Docker
-1. Copiar env example a env
-2. Añadir usuario y contraseña al docker-compose
-3. ejecutar "docker compose up -d"
-4. ejecutar "fastapi dev app/main.py --port ____" en cada carpeta de microservicio
+Configurar las credenciales privadas como variables de entorno; no escribirlas en docker-compose.yaml. Seguir las instrucciones de PostgreSQL y autenticación persistente que aparecen abajo. El backend activo se ejecuta desde backend/main.py, no desde los servicios vacíos.
 ## PostgreSQL local con Docker
 
 La base local usa `127.0.0.1:5433` para evitar conflictos con PostgreSQL instalado en Windows. Docker Desktop debe estar iniciado. En PowerShell, desde la raiz del proyecto:
@@ -132,4 +129,20 @@ docker compose ps
 
 Los scripts UTF-8 de `docker-init/` crean las cinco bases y sus tablas solo cuando el volumen esta vacio. El propietario de las tablas de estos scripts es `admin`. No borrar el volumen para actualizar una base existente. Cambiar las variables de entorno no cambia la contrasena de una base ya inicializada.
 
-Los archivos `.env` de cada servicio deben usar `DB_HOST=127.0.0.1`, `DB_PORT=5433`, `DB_USER=admin`, la contrasena local y el nombre de su base. No subir `.env` ni credenciales a Git. Los servicios son una estructura inicial: el registro y el login de la aplicacion aun no persisten usuarios en PostgreSQL. Cada computadora mantiene su propio volumen y sus propios datos.
+Los archivos `.env` de cada servicio deben usar `DB_HOST=127.0.0.1`, `DB_PORT=5433`, `DB_USER=admin`, la contrasena local y el nombre de su base. No subir `.env` ni credenciales a Git. Los servicios separados son una estructura inicial; el backend activo ya persiste registro y login como se describe abajo. Cada computadora mantiene su propio volumen y sus propios datos.
+
+## Registro e inicio de sesion con PostgreSQL
+
+El backend activo (`backend/main.py`) usa PostgreSQL por defecto (`AUTH_MODE=postgres`). Configurar `backend/.env` desde `backend/.env.example`, con las credenciales privadas de la base ya creada. Instalar de nuevo `backend/requirements.txt` y reiniciar Uvicorn con `--env-file .env`. Las carpetas `*_service` siguen siendo estructuras iniciales; el acceso persistente esta integrado en `backend/app/modules/autenticacion`.
+
+`POST /registro` crea una cuenta de paciente en `auth_db.public.usuario`; valida nombre, correo y contrasena de 12 a 128 caracteres. Guarda un hash Argon2id, nunca la contrasena original. No admite elegir roles profesionales desde el formulario publico. `POST /login` consulta PostgreSQL y emite un JWT; `GET /perfil` resuelve el usuario y su rol desde la misma base. El frontend conserva la sesion en memoria: recargar requiere volver a iniciar sesion, pero la cuenta permanece guardada. Los datos de citas, diario y demas paneles siguen siendo ejemplos.
+
+Para instalaciones existentes, aplicar una vez el indice de correos sin distincion de mayusculas (no borra registros):
+
+```powershell
+Get-Content -Raw backend/migrations/001_usuario_correo_normalizado.sql | docker exec -i NURApostgres psql -U admin -d auth_db -v ON_ERROR_STOP=1
+```
+
+Los volumenes nuevos ya incluyen ese indice. Si hay correos duplicados anteriores, la migracion falla y se deben revisar antes de continuar; no elimina usuarios. Para abrir las cuentas de ejemplo antiguas, usar explicitamente `AUTH_MODE=demo`; ese modo deshabilita el registro y no consulta PostgreSQL. En modo PostgreSQL no existe acceso alternativo con `demo123`.
+
+Pruebas: `backend/.venv/Scripts/python.exe backend/smoke_test.py` comprueba el modo demo. `backend/postgres_smoke_test.py` requiere una base aislada cuyo `DB_NAME` comience por `nura_auth_test_` y las variables de conexion configuradas; crea y modifica exclusivamente datos sinteticos de esa base.

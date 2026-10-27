@@ -22,7 +22,7 @@ def run():
     server = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "main:app", "--port", str(port)],
         cwd=Path(__file__).parent,
-        env={**os.environ, "JWT_SECRET": TEST_KEY},
+        env={**os.environ, "JWT_SECRET": TEST_KEY, "AUTH_MODE": "demo"},
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
 

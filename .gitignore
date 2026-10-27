@@ -20,3 +20,4 @@ data/
 /frontend-old-cache/
 /frontend-case-migration/
 pgdata/
+/backend.env

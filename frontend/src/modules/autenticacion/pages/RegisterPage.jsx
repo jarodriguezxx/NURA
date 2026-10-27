@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { IconArrowLeft, IconArrowRight, IconCheck, IconEye, IconEyeOff, IconHeartHandshake, IconLeaf, IconLock, IconMail, IconUser } from '@tabler/icons-react'
+import { request } from '../../../services/api.js'
 import BrandLogo from '../../../components/BrandLogo.jsx'
 import '../register.css'
 
@@ -10,16 +11,21 @@ export default function RegisterPage({ onNavigate }) {
   const [errors, setErrors] = useState({})
   const [visible, setVisible] = useState(false)
   const [preview, setPreview] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState('')
 
   function change(event) {
     const { name, value } = event.target
     setValues((previous) => ({ ...previous, [name]: value }))
     setErrors((previous) => ({ ...previous, [name]: undefined }))
     setPreview(false)
+    setFailure('')
   }
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault()
+    if (busy) return
+    setFailure('')
     const next = {}
     if (values.nombre.trim().length < 2) next.nombre = 'Escribe tu nombre completo.'
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.correo.trim())) next.correo = 'Escribe un correo electrónico válido.'
@@ -31,14 +37,21 @@ export default function RegisterPage({ onNavigate }) {
       setPreview(false)
       return
     }
-    // Design preview only: no request, persistence or account creation.
-    setValues(initialValues)
-    setPreview(true)
+    setBusy(true)
+    try {
+      await request('/registro', { method: 'POST', body: JSON.stringify({ nombre: values.nombre.trim(), correo: values.correo.trim(), password: values.password }) })
+      setValues(initialValues)
+      setPreview(true)
+    } catch (error) {
+      setFailure(error.message)
+    } finally {
+      setBusy(false)
+    }
   }
 
   const fields = [
     { name: 'nombre', label: 'Nombre completo', placeholder: '¿Cómo te llamas?', Icon: IconUser, autoComplete: 'name', maxLength: 100 },
-    { name: 'correo', label: 'Correo electrónico', placeholder: 'tu.correo@ejemplo.com', Icon: IconMail, autoComplete: 'email', type: 'email', maxLength: 254 },
+    { name: 'correo', label: 'Correo electrónico', placeholder: 'tu.correo@ejemplo.com', Icon: IconMail, autoComplete: 'email', type: 'email', maxLength: 100 },
     { name: 'password', label: 'Contraseña', placeholder: 'Crea una contraseña segura', Icon: IconLock, autoComplete: 'new-password', password: true, maxLength: 128 },
     { name: 'confirmacion', label: 'Confirmar contraseña', placeholder: 'Escribe de nuevo tu contraseña', Icon: IconLock, autoComplete: 'new-password', password: true, maxLength: 128 },
   ]
@@ -62,18 +75,19 @@ export default function RegisterPage({ onNavigate }) {
         <p className="register-card-eyebrow">TU BIENESTAR EMPIEZA CONTIGO</p>
         <h2 id="register-title">Crea tu cuenta</h2>
         <p className="register-description">Nos alegra que estés aquí. Empecemos por conocerte.</p>
-        <p className="register-preview-note">Vista previa del formulario. Por ahora no se guardan datos ni se crean cuentas.</p>
+        <p className="register-preview-note">Crearás una cuenta de paciente para acceder a tu espacio.</p>
 
-        {preview && <div className="register-feedback" role="status"><IconCheck size={22} aria-hidden="true" /><div><strong>El formulario está completo.</strong><p>Esta es una vista previa: no se creó ninguna cuenta y tus datos no se guardaron.</p></div></div>}
+        {preview && <div className="register-feedback" role="status"><IconCheck size={22} aria-hidden="true" /><div><strong>Tu cuenta está lista.</strong><p>Ya puedes iniciar sesión con tu correo y contraseña.</p></div></div>}
 
-        <form onSubmit={submit} noValidate className="register-form">
+        {failure && <p className="register-error" role="alert">{failure}</p>}
+        <form onSubmit={submit} noValidate className="register-form" aria-busy={busy}>
           {fields.map(({ name, label, placeholder, Icon, autoComplete, type, password, maxLength }) => <div className="register-field" key={name}>
             <label htmlFor={'register-' + name}>{label} <span aria-hidden="true">*</span></label>
             <div className={'register-input-wrap' + (errors[name] ? ' has-error' : '')}>
               <Icon size={19} stroke={1.6} aria-hidden="true" />
               <input id={'register-' + name} name={name} value={values[name]} onChange={change}
                 type={password ? (visible ? 'text' : 'password') : (type || 'text')}
-                autoComplete={autoComplete} placeholder={placeholder} maxLength={maxLength} required
+                autoComplete={autoComplete} placeholder={placeholder} maxLength={maxLength} required disabled={busy}
                 minLength={name === 'password' ? 12 : undefined}
                 aria-invalid={Boolean(errors[name])}
                 aria-describedby={errors[name] ? name + '-error' : name === 'password' ? 'password-hint' : undefined} />
@@ -82,7 +96,7 @@ export default function RegisterPage({ onNavigate }) {
             {errors[name] ? <p id={name + '-error'} className="register-error">{errors[name]}</p> : name === 'password' ? <p id="password-hint" className="register-hint">Al menos 12 caracteres. Puedes usar una frase fácil de recordar.</p> : null}
           </div>)}
 
-          <button className="register-submit" type="submit">Crear cuenta <IconArrowRight size={19} aria-hidden="true" /></button>
+          <button className="register-submit" type="submit" disabled={busy || preview}>{busy ? 'Creando cuenta…' : preview ? 'Cuenta creada' : 'Crear cuenta'} <IconArrowRight size={19} aria-hidden="true" /></button>
           <p className="register-login">¿Ya tienes una cuenta? <a href="/iniciar-sesion" onClick={onNavigate}>Inicia sesión</a></p>
         </form>
         <div className="register-card-footer"><IconLeaf size={16} aria-hidden="true" /><span>Tu bienestar, a tu ritmo.</span></div>
