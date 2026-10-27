@@ -113,3 +113,23 @@ Los cambios del panel profesional viven en la sesión activa y se restablecen al
 ## Logo
 
 El logo original está en imagenes/Logo.png. Su copia pública está en frontend/public/brand/nura-logo.png. BrandLogo.jsx lo comparte entre portada, acceso, aviso de registro y dashboard; también se usa como icono de pestaña. La imagen original se conserva sin modificaciones.
+
+## Docker
+1. Copiar env example a env
+2. Añadir usuario y contraseña al docker-compose
+3. ejecutar "docker compose up -d"
+4. ejecutar "fastapi dev app/main.py --port ____" en cada carpeta de microservicio
+## PostgreSQL local con Docker
+
+La base local usa `127.0.0.1:5433` para evitar conflictos con PostgreSQL instalado en Windows. Docker Desktop debe estar iniciado. En PowerShell, desde la raiz del proyecto:
+
+```powershell
+$env:POSTGRES_USER = "admin"
+$env:POSTGRES_PASSWORD = Read-Host "Contrasena de PostgreSQL"
+docker compose up -d postgres
+docker compose ps
+```
+
+Los scripts UTF-8 de `docker-init/` crean las cinco bases y sus tablas solo cuando el volumen esta vacio. El propietario de las tablas de estos scripts es `admin`. No borrar el volumen para actualizar una base existente. Cambiar las variables de entorno no cambia la contrasena de una base ya inicializada.
+
+Los archivos `.env` de cada servicio deben usar `DB_HOST=127.0.0.1`, `DB_PORT=5433`, `DB_USER=admin`, la contrasena local y el nombre de su base. No subir `.env` ni credenciales a Git. Los servicios son una estructura inicial: el registro y el login de la aplicacion aun no persisten usuarios en PostgreSQL. Cada computadora mantiene su propio volumen y sus propios datos.

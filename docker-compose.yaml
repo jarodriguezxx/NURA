@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgres:latest
+    container_name: NURApostgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      # Este montaje inyecta los scripts SQL para que se ejecuten en el primer arranque
+      - ./docker-init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - nura-network
+
+volumes:
+  pgdata:
+
+networks:
+  nura-network:
+    driver: bridge
