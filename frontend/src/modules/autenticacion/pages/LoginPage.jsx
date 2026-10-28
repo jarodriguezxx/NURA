@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { IconAlertCircle, IconArrowLeft, IconArrowRight, IconCheck, IconEye, IconEyeOff, IconHeartHandshake, IconLeaf, IconLock, IconMail } from '@tabler/icons-react'
+import GoogleSignIn from '../components/GoogleSignIn.jsx'
 import BrandLogo from '../../../components/BrandLogo.jsx'
 import '../login.css'
 
-export default function LoginPage({ onLogin, onNavigate }) {
+export default function LoginPage({ onLogin, onNavigate, onGoogleSession }) {
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -72,6 +73,8 @@ export default function LoginPage({ onLogin, onNavigate }) {
             </div>
           </div>
         )}
+
+        <GoogleSignIn onSession={onGoogleSession} onBusyChange={setBusy} disabled={busy} />
 
         <form className="login-form" onSubmit={submit}>
           <div className="login-field">

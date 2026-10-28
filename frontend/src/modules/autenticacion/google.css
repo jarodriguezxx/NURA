@@ -1,0 +1,9 @@
+.google-access { margin: 1.4rem 0; }
+.google-separator { display: flex; align-items: center; gap: .8rem; color: #766c72; font-size: .8rem; margin-bottom: 1rem; }
+.google-separator::before, .google-separator::after { content: ''; height: 1px; background: #e7dfe2; flex: 1; }
+.google-official-button { display: flex; justify-content: center; min-height: 44px; }
+.google-official-button[hidden] { display: none; }
+.google-placeholder { width: 100%; min-height: 44px; border: 1px solid #d7ced3; border-radius: 24px; background: #fff; color: #655b62; display: flex; gap: .7rem; align-items: center; justify-content: center; font: inherit; font-weight: 600; cursor: default; }
+.google-help { color: #766c72; font-size: .76rem; line-height: 1.6; text-align: center; margin: .7rem 0 0; }
+.google-error { color: #8a2743; font-size: .82rem; line-height: 1.5; margin-top: .75rem; }
+.google-error button { background: transparent; border: 0; color: #581e4b; padding: .4rem 0; font: inherit; text-decoration: underline; cursor: pointer; }

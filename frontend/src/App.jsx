@@ -40,6 +40,10 @@ export default function App() {
 
   async function login(correo, password) {
     const result = await request('/login', { method: 'POST', body: JSON.stringify({ correo, password }) })
+    await completeSession(result)
+  }
+
+  async function completeSession(result) {
     const [profile, health] = await Promise.all([
       request('/perfil', { token: result.access_token }), request('/health'),
     ])
@@ -53,13 +57,13 @@ export default function App() {
   }
 
   if (path === '/') return <HomePage onNavigate={onNavigate} />
-  if (path === '/registro') return <RegisterPage onNavigate={onNavigate} />
+  if (path === '/registro') return <RegisterPage onNavigate={onNavigate} onGoogleSession={completeSession} />
   if (path === '/mi-espacio' && session) {
     const professional = session.profile.rol === 'Nutrióloga' || session.profile.rol === 'Psicóloga'
     return professional
       ? <ProfessionalDashboard health={session.health} profile={session.profile} onLogout={logout} />
       : <Dashboard health={session.health} profile={session.profile} onLogout={logout} />
   }
-  if (path === '/iniciar-sesion' || path === '/mi-espacio') return <LoginPage onLogin={login} onNavigate={onNavigate} />
+  if (path === '/iniciar-sesion' || path === '/mi-espacio') return <LoginPage onLogin={login} onNavigate={onNavigate} onGoogleSession={completeSession} />
   return <main className="home-registration"><h1>Página no encontrada</h1><a href="/" onClick={onNavigate}>Volver al inicio</a></main>
 }

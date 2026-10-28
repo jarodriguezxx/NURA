@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { IconArrowLeft, IconArrowRight, IconCheck, IconEye, IconEyeOff, IconHeartHandshake, IconLeaf, IconLock, IconMail, IconUser } from '@tabler/icons-react'
 import { request } from '../../../services/api.js'
+import GoogleSignIn from '../components/GoogleSignIn.jsx'
 import BrandLogo from '../../../components/BrandLogo.jsx'
 import '../register.css'
 
 const initialValues = { nombre: '', correo: '', password: '', confirmacion: '' }
 
-export default function RegisterPage({ onNavigate }) {
+export default function RegisterPage({ onNavigate, onGoogleSession }) {
   const [values, setValues] = useState(initialValues)
   const [errors, setErrors] = useState({})
   const [visible, setVisible] = useState(false)
@@ -78,6 +79,8 @@ export default function RegisterPage({ onNavigate }) {
         <p className="register-preview-note">Crearás una cuenta de paciente para acceder a tu espacio.</p>
 
         {preview && <div className="register-feedback" role="status"><IconCheck size={22} aria-hidden="true" /><div><strong>Tu cuenta está lista.</strong><p>Ya puedes iniciar sesión con tu correo y contraseña.</p></div></div>}
+
+        <GoogleSignIn onSession={onGoogleSession} onBusyChange={setBusy} disabled={busy} />
 
         {failure && <p className="register-error" role="alert">{failure}</p>}
         <form onSubmit={submit} noValidate className="register-form" aria-busy={busy}>
