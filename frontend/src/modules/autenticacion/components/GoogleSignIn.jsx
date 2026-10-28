@@ -57,7 +57,6 @@ export default function GoogleSignIn({ onSession, onBusyChange, disabled = false
           nonce: challenge.nonce,
           ux_mode: 'popup',
           auto_select: false,
-          use_fedcm_for_button: true,
           callback: async ({ credential }) => {
             if (!active || pending.current || callbacks.current.disabled) return
             if (!credential) { setError('No se completó el acceso con Google. Intenta de nuevo.'); return }
