@@ -17,7 +17,7 @@ button:disabled { cursor: wait; opacity: .65; }
 .app-skip-link { position: fixed; top: 12px; left: 12px; z-index: 10000; transform: translateY(-180%); padding: 12px 18px; border-radius: 10px; background: #581e4b; color: #fff; font-weight: 600; text-decoration: underline; }
 .app-skip-link:focus { transform: translateY(0); outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 5px #581e4b; }
 .login-input-wrap:focus-within, .register-input-wrap:focus-within { outline: 3px solid #581e4b; outline-offset: 3px; border-color: #581e4b; }
-.login-alert:focus, .register-error:focus, .register-feedback:focus, main:focus, h1[tabindex="-1"]:focus, #diary-step-title:focus, #diary-done-title:focus { outline: 3px solid #581e4b; outline-offset: 4px; }
+.login-alert:focus, .register-error:focus, .register-feedback:focus, main:focus-visible, h1[tabindex="-1"]:focus-visible, #diary-step-title:focus-visible, #diary-done-title:focus-visible { outline: 3px solid #581e4b; outline-offset: 4px; }
 .login-field-error { color: #a02c41; font-size: .8rem; line-height: 1.5; margin: -10px 0 0; }
 .login-hint { color: #55434f; font-size: .8rem; line-height: 1.6; }
 .login-forgot { background: transparent; border: 0; padding: 0; text-align: left; }
@@ -28,3 +28,6 @@ button:disabled { cursor: wait; opacity: .65; }
   :focus-visible, .login-input-wrap:focus-within, .register-input-wrap:focus-within { outline-color: Highlight; }
   .login-remember-box { appearance: auto; }
 }
+
+/* Pointer clicks on focusable landmarks must not frame the page background. */
+main:focus:not(:focus-visible), h1[tabindex="-1"]:focus:not(:focus-visible), #diary-step-title:focus:not(:focus-visible), #diary-done-title:focus:not(:focus-visible) { outline: none; }
