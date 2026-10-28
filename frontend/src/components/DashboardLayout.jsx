@@ -1,8 +1,15 @@
+import { useEffect, useRef } from 'react'
 import BrandLogo from './BrandLogo.jsx'
 
 const headingClass = 'font-serif text-3xl font-semibold leading-tight text-[#581E4B] lg:text-[44px]'
 
 export default function DashboardLayout({ subtitle, tag, sections, active, onSelect, profile, onLogout, status, title, description, headerActions, children }) {
+  const heading = useRef(null)
+  const previousSection = useRef(active)
+  useEffect(() => {
+    if (previousSection.current !== active) heading.current?.focus()
+    previousSection.current = active
+  }, [active])
   const initials = profile.nombre
     .split(' ')
     .map((word) => word[0])
@@ -22,6 +29,7 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
         <nav aria-label="Menú principal" className="grid grid-cols-2 gap-2 lg:grid-cols-1">
           {sections.map(({ name, icon: Icon }) => (
             <button
+              type="button"
               key={name}
               className={
                 'flex min-h-12 items-center gap-3.5 rounded-[12px] px-3 text-left text-sm ' +
@@ -58,7 +66,7 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
           </button>
         </div>
       </aside>
-      <main className="mx-auto w-full min-w-0 max-w-[1200px] flex-1 px-5 py-7 lg:px-10 lg:py-12">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1200px] flex-1 px-5 py-7 lg:px-10 lg:py-12">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-xs font-semibold tracking-[0.11em] text-[#617223]">{tag}</span>
           <span className="rounded-full border border-[#D6CDD3] px-3 py-1.5 text-[11px] text-[#766C72]">
@@ -68,7 +76,7 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
         {status && <p className="mt-2 text-sm text-[#766C72]">{status}</p>}
         <div className="mb-8 mt-5 flex flex-wrap items-center justify-between gap-5">
           <div>
-            <h1 className={headingClass}>{title}</h1>
+            <h1 ref={heading} tabIndex={-1} className={headingClass}>{title}</h1>
             <p className="mt-2 text-sm leading-relaxed text-[#766C72]">{description}</p>
           </div>
           {headerActions}

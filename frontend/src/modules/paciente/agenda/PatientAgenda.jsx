@@ -35,8 +35,23 @@ function Modal({ title, children, onClose }) {
   const ref = useRef(null)
   useEffect(() => {
     const element = ref.current
+    const opener = document.activeElement
     element.showModal()
-    return () => element.close()
+    function keepFocus(event) {
+      if (event.key !== 'Tab') return
+      const controls = [...element.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+        .filter(control => control.getClientRects().length)
+      const first = controls[0]
+      const last = controls[controls.length - 1]
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
+    }
+    element.addEventListener('keydown', keepFocus)
+    return () => {
+      element.removeEventListener('keydown', keepFocus)
+      element.close()
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+    }
   }, [])
   return <dialog ref={ref} className="agenda-dialog" aria-labelledby="agenda-dialog-title" onCancel={onClose}
     onClick={event => { if (event.target === event.currentTarget) onClose() }}>

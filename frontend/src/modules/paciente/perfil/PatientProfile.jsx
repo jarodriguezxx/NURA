@@ -105,7 +105,7 @@ export default function PatientProfile({ account, details, onSave }) {
           <section className="profile-card" aria-labelledby="profile-privacy-title">
             <div className="profile-section-heading"><span className="profile-section-icon"><IconShieldCheck size={21} stroke={1.5} aria-hidden="true" /></span><div><span className="profile-eyebrow">TU ESPACIO</span><h2 id="profile-privacy-title">Privacidad y pseudónimo</h2></div></div>
             {editing ? <>
-              <label className="profile-privacy-option"><input type="checkbox" checked={draft.usePseudonym} onChange={event => change('usePseudonym', event.target.checked)} /><span><strong>Usar un pseudónimo en la comunidad</strong><small>Una forma de elegir cómo quieres presentarte.</small></span></label>
+              <label htmlFor="patient-use-alias" className="profile-privacy-option"><input id="patient-use-alias" type="checkbox" checked={draft.usePseudonym} onChange={event => change('usePseudonym', event.target.checked)} /><span><strong>Usar un pseudónimo en la comunidad</strong><small>Una forma de elegir cómo quieres presentarte.</small></span></label>
               <label className="profile-label" htmlFor="patient-alias">Pseudónimo <span className="profile-optional">(opcional)</span></label>
               <input id="patient-alias" type="text" maxLength={32} placeholder="Elige un nombre con el que te sientas a gusto" value={draft.pseudonym} onChange={event => change('pseudonym', event.target.value)} aria-invalid={Boolean(errors.pseudonym)} aria-describedby={errors.pseudonym ? 'patient-alias-error' : undefined} />
               {errors.pseudonym && <p id="patient-alias-error" className="profile-error">{errors.pseudonym}</p>}
@@ -145,8 +145,8 @@ export default function PatientProfile({ account, details, onSave }) {
                 ['comunidad', 'Mensajes de la comunidad', 'Respuestas a tus publicaciones o comentarios en el muro.'],
                 ['cursos', 'Lecciones de mi curso', 'Un aviso cuando se libere una nueva lección.'],
               ].map(([clave, titulo, descripcion]) => (
-                <label key={clave} className="profile-privacy-option">
-                  <input type="checkbox" checked={alerts[clave]} onChange={event => setAlerts(previous => ({ ...previous, [clave]: event.target.checked }))} />
+                <label key={clave} htmlFor={'patient-alert-' + clave} className="profile-privacy-option">
+                  <input id={'patient-alert-' + clave} type="checkbox" checked={alerts[clave]} onChange={event => setAlerts(previous => ({ ...previous, [clave]: event.target.checked }))} />
                   <span><strong>{titulo}</strong><small>{descripcion}</small></span>
                 </label>
               ))}

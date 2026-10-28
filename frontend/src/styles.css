@@ -12,3 +12,19 @@ button:disabled { cursor: wait; opacity: .65; }
 .login-brand-logo, .registration-brand-logo { width: 132px; height: 132px; }
 @media (max-width: 760px) { .home-brand-logo { width: 48px; height: 48px; } .login-brand-logo { width: 110px; height: 110px; } }
 @media (max-width: 390px) { .home-brand-logo { width: 40px; height: 40px; } }
+
+/* Shared keyboard access. Programmatic targets remain out of the normal tab order. */
+.app-skip-link { position: fixed; top: 12px; left: 12px; z-index: 10000; transform: translateY(-180%); padding: 12px 18px; border-radius: 10px; background: #581e4b; color: #fff; font-weight: 600; text-decoration: underline; }
+.app-skip-link:focus { transform: translateY(0); outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 5px #581e4b; }
+.login-input-wrap:focus-within, .register-input-wrap:focus-within { outline: 3px solid #581e4b; outline-offset: 3px; border-color: #581e4b; }
+.login-alert:focus, .register-error:focus, .register-feedback:focus, main:focus, h1[tabindex="-1"]:focus, #diary-step-title:focus, #diary-done-title:focus { outline: 3px solid #581e4b; outline-offset: 4px; }
+.login-field-error { color: #a02c41; font-size: .8rem; line-height: 1.5; margin: -10px 0 0; }
+.login-hint { color: #55434f; font-size: .8rem; line-height: 1.6; }
+.login-forgot { background: transparent; border: 0; padding: 0; text-align: left; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+@media (forced-colors: active) {
+  :focus-visible, .login-input-wrap:focus-within, .register-input-wrap:focus-within { outline-color: Highlight; }
+  .login-remember-box { appearance: auto; }
+}
