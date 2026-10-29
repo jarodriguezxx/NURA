@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { IconBrandGoogle } from '@tabler/icons-react'
 import { request } from '../../../services/api.js'
 import '../google.css'
+import { createGoogleCoordinator } from '../googleCoordinator.js'
 
 let sdkPromise
 function loadGoogle() {
@@ -29,6 +30,17 @@ function loadGoogle() {
   return sdkPromise
 }
 
+// Preserve the coordinator during Vite hot updates as well as React remounts.
+const hotData = import.meta.hot?.data
+const coordinator = hotData?.googleCoordinator ?? createGoogleCoordinator(async () => {
+  const config = await request('/auth/google/config')
+  if (!config.enabled) return { config }
+  const google = await loadGoogle()
+  const challenge = await request('/auth/google/challenge', { method: 'POST', credentials: 'include' })
+  return { config, google, challenge }
+})
+if (hotData) hotData.googleCoordinator = coordinator
+
 export default function GoogleSignIn({ onSession, onBusyChange, disabled = false, linkToken, password }) {
   const container = useRef(null)
   const callbacks = useRef({ onSession, onBusyChange, disabled, linkToken, password })
@@ -41,23 +53,12 @@ export default function GoogleSignIn({ onSession, onBusyChange, disabled = false
   useEffect(() => {
     let active = true
     let timer
+    let detach
     setStatus('loading')
     setError('')
     async function prepare() {
       try {
-        const config = await request('/auth/google/config')
-        if (!active) return
-        if (!config.enabled) { setStatus('unavailable'); return }
-        const google = await loadGoogle()
-        if (!active) return
-        const challenge = await request('/auth/google/challenge', { method: 'POST', credentials: 'include' })
-        if (!active) return
-        google.initialize({
-          client_id: config.client_id,
-          nonce: challenge.nonce,
-          ux_mode: 'popup',
-          auto_select: false,
-          callback: async ({ credential }) => {
+        const binding = await coordinator.attach(container.current, async ({ credential }) => {
             if (!active || pending.current || callbacks.current.disabled) return
             if (!credential) { setError('No se completó el acceso con Google. Intenta de nuevo.'); return }
             pending.current = true
@@ -70,25 +71,29 @@ export default function GoogleSignIn({ onSession, onBusyChange, disabled = false
                 method: 'POST', credentials: 'include', token: callbacks.current.linkToken,
                 body: JSON.stringify(linking ? { credential, password: callbacks.current.password } : { credential }),
               })
+              coordinator.consume()
               if (active) await callbacks.current.onSession(session)
             } catch (failure) {
-              if (active) { setError(failure.message); setStatus('error') }
+              if (active) { setError(failure.message); setStatus(coordinator.needsRefresh() ? 'refresh' : 'error') }
             } finally {
               pending.current = false
               callbacks.current.onBusyChange?.(false)
             }
-          },
-        })
-        container.current.replaceChildren()
-        google.renderButton(container.current, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', locale: 'es', width: Math.min(360, Math.max(200, container.current.parentElement.clientWidth - 4)) })
+        }, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', locale: 'es', width: Math.min(360, Math.max(200, container.current.parentElement.clientWidth - 4)) })
+        if (!active) { binding.detach?.(); return }
+        detach = binding.detach
+        if (binding.unavailable) { setStatus('unavailable'); return }
+        if (binding.refresh) { setStatus('refresh'); return }
         setStatus('ready')
-        timer = setTimeout(() => { if (active && !pending.current) setAttempt(value => value + 1) }, challenge.expires_in * 1000 - 15000)
+        timer = setTimeout(() => {
+          if (active && !pending.current) setStatus('refresh')
+        }, Math.max(0, binding.expiresAt - Date.now()))
       } catch (failure) {
-        if (active) { setError(failure.message); setStatus('error') }
+        if (active) { setError(failure.message); setStatus(coordinator.needsRefresh() ? 'refresh' : 'error') }
       }
     }
     prepare()
-    return () => { active = false; clearTimeout(timer) }
+    return () => { active = false; clearTimeout(timer); detach?.() }
   }, [attempt])
 
   return <div className="google-access" aria-busy={status === 'busy'}>
@@ -99,6 +104,8 @@ export default function GoogleSignIn({ onSession, onBusyChange, disabled = false
       {status === 'loading' ? 'Preparando Google…' : status === 'busy' ? 'Verificando con Google…' : 'Continuar con Google'}
     </button>}
     {status === 'unavailable' && <p className="google-help">El acceso con Google aún no está disponible. Puedes usar tu correo y contraseña.</p>}
-    {error && <div role="alert" className="google-error"><p>{error}</p><button type="button" onClick={() => setAttempt(value => value + 1)} disabled={disabled}>Volver a intentar Google</button></div>}
+    {status === 'refresh' && <p role="status" className="google-help">Este intento de Google terminó o venció. Actualiza la página para iniciar uno nuevo.</p>}
+    {status === 'refresh' && <button type="button" onClick={() => window.location.reload()}>Actualizar para usar Google</button>}
+    {error && <div role="alert" className="google-error"><p>{error}</p><button type="button" onClick={() => coordinator.needsRefresh() ? window.location.reload() : setAttempt(value => value + 1)} disabled={disabled}>Volver a intentar Google</button></div>}
   </div>
 }

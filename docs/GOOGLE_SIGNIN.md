@@ -60,3 +60,8 @@ Vite configura los encabezados locales Referrer-Policy=no-referrer-when-downgrad
 El acceso con Google abre directamente Inicio del panel en /mi-espacio, con el rol guardado en PostgreSQL. La vinculacion permanece en PostgreSQL; el JWT sigue solo en memoria del navegador. No se incluye desvinculacion ni cambio de correo.
 GET /auth/google/link consulta el estado con JWT. POST /auth/google/link recibe credential y password, exige JWT y origen autorizado. La contrasena solo se envia al backend NURA.
 Pruebas adicionales: vinculacion, preservacion de cuenta/rol/contraseña, acceso posterior con Google, repeticion del desafio, sesion ausente o vencida, contrasena incorrecta, correo diferente, origen ajeno e identidad ocupada. Se ejecutan exclusivamente en una base temporal nura_auth_test_*.
+
+## Mensajes de consola y ciclo de Google
+GIS se inicializa una sola vez por documento. Registro, acceso y vinculacion comparten el desafio vigente; las respuestas tardias de una pantalla desmontada se descartan. Un desafio usado o vencido requiere actualizar la pagina; nunca se reutiliza para otro acceso ni se elimina su validacion del servidor. Cerrar sesion abre un documento nuevo sin conservar JWT.
+La cabecera local sigue siendo Cross-Origin-Opener-Policy: same-origin-allow-popups. Los avisos emitidos por ventanas de Google no se silencian ni justifican desactivar protecciones. React DevTools es un aviso de desarrollo. ERR_BLOCKED_BY_CLIENT en play.google.com/log corresponde al registro de Google bloqueado por el navegador o una extension, y es distinto de un fallo de /auth/google.
+Pruebas del coordinador: node --test frontend/tests/googleCoordinator.test.js desde la raiz.

@@ -64,7 +64,7 @@ export default function App() {
 
   function logout() {
     setSession(null)
-    navigate('/iniciar-sesion', true)
+    window.location.replace('/iniciar-sesion')
   }
 
   let page
