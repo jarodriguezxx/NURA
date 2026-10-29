@@ -80,7 +80,6 @@ export default function RegisterPage({ onNavigate, onGoogleSession }) {
         <p className="register-card-eyebrow">TU BIENESTAR EMPIEZA CONTIGO</p>
         <h2 id="register-title">Crea tu cuenta</h2>
         <p className="register-description">Nos alegra que estés aquí. Empecemos por conocerte.</p>
-        <p className="register-preview-note">Crearás una cuenta de paciente para acceder a tu espacio.</p>
 
         {preview && <div ref={resultRef} tabIndex={-1} className="register-feedback" role="status" aria-atomic="true"><IconCheck size={22} aria-hidden="true" /><div><strong>Tu cuenta está lista.</strong><p>Ya puedes iniciar sesión con tu correo y contraseña.</p></div></div>}
 

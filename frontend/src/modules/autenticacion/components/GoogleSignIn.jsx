@@ -98,6 +98,5 @@ export default function GoogleSignIn({ onSession, onBusyChange, disabled = false
     </button>}
     {status === 'unavailable' && <p className="google-help">El acceso con Google aún no está disponible. Puedes usar tu correo y contraseña.</p>}
     {error && <div role="alert" className="google-error"><p>{error}</p><button type="button" onClick={() => setAttempt(value => value + 1)} disabled={disabled}>Volver a intentar Google</button></div>}
-    {status === 'ready' && <p className="google-help">Si es tu primera vez, se creará una cuenta de paciente. Puedes cerrar la ventana de Google para cancelar.</p>}
   </div>
 }
