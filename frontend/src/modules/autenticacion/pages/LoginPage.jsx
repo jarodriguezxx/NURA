@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { IconAlertCircle, IconArrowLeft, IconArrowRight, IconCheck, IconEye, IconEyeOff, IconHeartHandshake, IconLeaf, IconLock, IconMail } from '@tabler/icons-react'
 import BrandLogo from '../../../components/BrandLogo.jsx'
 import '../login.css'
+import FloatingBubbles from '../../../components/FloatingBubbles.jsx'
 
 export default function LoginPage({ onLogin, onNavigate }) {
   const [showPassword, setShowPassword] = useState(false)
@@ -36,6 +37,7 @@ export default function LoginPage({ onLogin, onNavigate }) {
   const wrapClass = 'login-input-wrap' + (error ? ' has-error' : '')
 
   return <div className="login-page">
+    <FloatingBubbles />
     <header className="login-header">
       <a className="login-brand" href="/" onClick={onNavigate} aria-label="NURA, inicio"><BrandLogo decorative /><span>NURA</span></a>
       <a className="login-back" href="/" onClick={onNavigate}><IconArrowLeft size={17} aria-hidden="true" /> Volver al inicio</a>

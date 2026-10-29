@@ -1,4 +1,4 @@
-.register-page { --register-plum: #581e4b; --register-olive: #617223; min-height: 100vh; background: #fcfaf2; color: #40373c; }
+.register-page { --register-plum: #581e4b; --register-olive: #617223; min-height: 100vh; color: #40373c; }
 .register-header { max-width: 1440px; padding: 20px clamp(24px, 5vw, 76px); margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .register-brand { display: flex; align-items: center; gap: 14px; text-decoration: none; font: bold 30px Georgia, serif; color: var(--register-plum); }
 .register-brand .brand-logo { width: 64px; height: 64px; }
@@ -47,3 +47,8 @@
 .register-footer { text-align: center; padding: 0 24px 28px; color: #8a7b86; font-size: 11px; line-height: 1.6; }
 @media (max-width: 850px) { .register-main { gap: 36px; padding-inline: 26px; } .register-card { padding: 28px 24px 22px; } .register-welcome > p { font-size: 16px; } .register-principles { gap: 12px; } }
 @media (max-width: 680px) { .register-header { padding: 14px 22px; } .register-brand { font-size: 25px; gap: 10px; } .register-brand .brand-logo { width: 48px; height: 48px; } .register-back { font-size: 12px; } .register-main { grid-template-columns: 1fr; max-width: 520px; margin-top: 0; padding: 12px 22px 20px; gap: 24px; } .register-welcome { padding: 12px 0 0; } .register-welcome h1 { font-size: 43px; margin: 18px 0; } .register-welcome h1 br { display: none; } .register-welcome h1 em::before { content: ' '; } .register-welcome > p { font-size: 14px; line-height: 1.7; } .register-promise { margin: 20px 0 16px; } .register-promise > span { width: 46px; height: 46px; border-radius: 14px; } .register-promise strong { font-size: 17px; } .register-promise p { font-size: 12px; } .register-eyebrow { font-size: 10px; } .register-card h2 { font-size: 32px; } .register-card { border-radius: 24px; } }
+
+.register-page {
+  position: relative;
+  isolation: isolate;
+}
