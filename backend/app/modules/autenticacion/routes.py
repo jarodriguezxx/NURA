@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials
-from .schemas import LoginRequest, RegisterRequest, GoogleLoginRequest
+from .schemas import LoginRequest, RegisterRequest, GoogleLoginRequest, GoogleLinkRequest
 from .service import authenticated_profile, create_session, register_user, security
 
 router = APIRouter(tags=["Autenticación"])
@@ -37,3 +37,15 @@ def google_challenge(request: Request, response: Response):
 def google_login(datos: GoogleLoginRequest, request: Request, response: Response):
     from .google_service import google_session
     return google_session(request, response, datos.credential)
+
+
+@router.get("/auth/google/link")
+def google_link_status(response: Response, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    from .google_service import link_status
+    return link_status(credentials, response)
+
+
+@router.post("/auth/google/link")
+def google_link(datos: GoogleLinkRequest, request: Request, response: Response, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    from .google_service import google_session
+    return google_session(request, response, datos.credential, credentials, datos.password)

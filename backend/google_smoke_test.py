@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.modules.autenticacion.database import connection
 from app.modules.autenticacion import google_service as service
-from app.modules.autenticacion.service import HASHER
+from app.modules.autenticacion.service import HASHER, SECRET_KEY
 
 CLIENT_ID = "nura-test.apps.googleusercontent.com"
 ORIGIN = "http://localhost:5173"
@@ -88,6 +88,54 @@ class GoogleLoginTests(unittest.TestCase):
             self.assertIsNone(conn.execute("SELECT 1 FROM public.cuenta_social WHERE sujeto_proveedor=%s", (self.subject,)).fetchone())
         response = self.client.post("/login", json={"correo": self.email, "password": "password-de-prueba-123"})
         self.assertEqual(response.status_code, 200)
+
+    def local_account(self, role="Paciente"):
+        password = "password-de-prueba-123"
+        with connection() as conn:
+            row = conn.execute("INSERT INTO public.usuario(nombre,correo,contrasena,tipo) VALUES (%s,%s,%s,%s) RETURNING id_usuario", ("Cuenta conservada", self.email, HASHER.hash(password), role)).fetchone()
+        result = self.client.post("/login", json={"correo": self.email, "password": password})
+        self.assertEqual(result.status_code, 200)
+        return row["id_usuario"], password, {"Authorization": "Bearer " + result.json()["access_token"]}
+
+    def test_link_preserves_account_password_and_role(self):
+        user_id, password, headers = self.local_account("Nutrióloga")
+        self.assertFalse(self.client.get("/auth/google/link", headers=headers).json()["linked"])
+        nonce = self.challenge()
+        signed = self.token(nonce)
+        cookie = self.client.cookies.get(service.COOKIE)
+        result = self.client.post("/auth/google/link", headers=headers, json={"credential": signed, "password": password})
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertTrue(self.client.get("/auth/google/link", headers=headers).json()["linked"])
+        self.client.cookies.set(service.COOKIE, cookie, domain="localhost.local", path=service.COOKIE_PATH)
+        self.assertEqual(self.client.post("/auth/google/link", headers=headers, json={"credential": signed, "password": password}).status_code, 401)
+        result = self.login(self.challenge())
+        self.assertEqual(result.status_code, 200)
+        profile = self.client.get("/perfil", headers={"Authorization": "Bearer " + result.json()["access_token"]}).json()
+        self.assertEqual(profile, {"nombre": "Cuenta conservada", "correo": self.email, "rol": "Nutrióloga"})
+        self.assertEqual(self.client.post("/login", json={"correo": self.email, "password": password}).status_code, 200)
+        with connection() as conn:
+            self.assertEqual(conn.execute("SELECT id_usuario FROM public.cuenta_social WHERE sujeto_proveedor=%s", (self.subject,)).fetchone()["id_usuario"], user_id)
+
+    def test_link_rejects_missing_expired_session_password_and_other_email(self):
+        _, password, headers = self.local_account()
+        self.assertEqual(self.client.get("/auth/google/link").status_code, 401)
+        nonce = self.challenge()
+        payload = {"credential": self.token(nonce), "password": password}
+        self.assertEqual(self.client.post("/auth/google/link", json=payload).status_code, 401)
+        expired = jwt.encode({"sub": "1", "exp": int(time.time())-60}, SECRET_KEY, algorithm="HS256")
+        self.assertEqual(self.client.post("/auth/google/link", headers={"Authorization": "Bearer "+expired}, json=payload).status_code, 401)
+        self.assertEqual(self.client.post("/auth/google/link", headers=headers, json={**payload, "password": "incorrecta"}).status_code, 401)
+        self.assertEqual(self.client.post("/auth/google/link", headers=headers, json={"credential": self.token(nonce, email="otra@gmail.com"), "password": password}).status_code, 409)
+        self.assertEqual(self.client.post("/auth/google/link", headers={**headers, "Origin": "https://attacker.invalid"}, json=payload).status_code, 403)
+        self.assertFalse(self.client.get("/auth/google/link", headers=headers).json()["linked"])
+
+    def test_link_rejects_identity_owned_by_another_account(self):
+        self.assertEqual(self.login(self.challenge()).status_code, 200)
+        self.email = secrets.token_hex(12)+"@gmail.com"
+        _, password, headers = self.local_account()
+        result = self.client.post("/auth/google/link", headers=headers, json={"credential": self.token(self.challenge()), "password": password})
+        self.assertEqual(result.status_code, 409)
+        self.assertFalse(self.client.get("/auth/google/link", headers=headers).json()["linked"])
 
     def test_invalid_claims_and_signatures_create_no_users(self):
         for changes in ({"aud": "other-client"}, {"iss": "https://attacker.invalid"},

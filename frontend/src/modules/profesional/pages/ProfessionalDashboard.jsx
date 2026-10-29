@@ -11,6 +11,7 @@ import {
   IconShieldCheck,
   IconUser,
 } from '@tabler/icons-react'
+import GoogleAccountLink from '../../autenticacion/components/GoogleAccountLink.jsx'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import ProfessionalAgenda from '../agenda/ProfessionalAgenda.jsx'
 import ExpedientePaciente from '../expediente/ExpedientePaciente.jsx'
@@ -42,7 +43,7 @@ const demoNoteClass = 'mt-5 text-[11px] leading-relaxed text-[#766C72]'
 const footerClass = 'mt-7 text-center text-xs text-[#796B77]'
 const noteLabelClass = 'text-[10px] font-semibold tracking-[0.12em] text-[#617223]'
 
-export default function ProfessionalDashboard({ profile, health, onLogout }) {
+export default function ProfessionalDashboard({ profile, health, onLogout, token }) {
   const [section, setSection] = useState('Inicio')
   const [citas, setCitas] = useState(crearAgendaEjemplo)
   const [disponibilidad, setDisponibilidad] = useState(crearDisponibilidadEjemplo)
@@ -191,6 +192,7 @@ export default function ProfessionalDashboard({ profile, health, onLogout }) {
             <dt className={noteLabelClass + ' mt-5'}>ROL</dt>
             <dd className="mt-1.5 font-semibold break-words">{profile.rol}</dd>
           </dl>
+          <GoogleAccountLink token={token} email={profile.correo} />
           <p className="mt-3 text-sm leading-relaxed text-[#766C72]">
             Estos datos provienen de tu perfil autenticado. La configuración profesional y el panel
             interdisciplinario compartido están como siguiente integración.

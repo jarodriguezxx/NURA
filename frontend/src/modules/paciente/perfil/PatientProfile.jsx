@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { IconBell, IconBrandGoogle, IconCheck, IconHeart, IconLeaf, IconLock, IconMail, IconPencil, IconShieldCheck, IconTarget, IconUser, IconX } from '@tabler/icons-react'
 import './profile.css'
+import GoogleAccountLink from '../../autenticacion/components/GoogleAccountLink.jsx'
 
 const suggestedGoals = ['Comer con más calma', 'Cuidar mi descanso', 'Conocer mis emociones']
 
-export default function PatientProfile({ account, details, onSave }) {
+export default function PatientProfile({ account, details, onSave, token }) {
   const [draft, setDraft] = useState(null)
   const [errors, setErrors] = useState({})
   const [notice, setNotice] = useState('')
@@ -116,22 +117,13 @@ export default function PatientProfile({ account, details, onSave }) {
 
           <section className="profile-card" aria-labelledby="profile-accounts-title">
             <div className="profile-section-heading"><span className="profile-section-icon"><IconBrandGoogle size={21} stroke={1.5} aria-hidden="true" /></span><div><span className="profile-eyebrow">TUS CONEXIONES</span><h2 id="profile-accounts-title">Cuentas conectadas</h2></div></div>
-            <p className="profile-muted">Reserva tu espacio rápido con cuentas que ya usas. Aquí decides si NURA puede leer tu nombre y tu correo, nada más.</p>
-            <div className="profile-linked-accounts">
-              <div className="profile-linked-account">
-                <span className="profile-linked-logo" aria-hidden="true"><IconBrandGoogle size={19} /></span>
-                <div><strong>Google</strong><small>Ocupa tu cuenta de Google para entrar sin recordar otra contraseña.</small></div>
-                <span className="profile-linked-status">Próximamente</span>
-              </div>
-              <div className="profile-linked-account">
-                <span className="profile-linked-logo" aria-hidden="true"><IconMail size={19} /></span>
-                <div><strong>Correo y calendario</strong><small>Sincronizaría tus citas con tu calendario personal.</small></div>
-                <span className="profile-linked-status">Próximamente</span>
-              </div>
+            <p className="profile-muted">Conecta Google para entrar con el mismo correo de tu cuenta NURA.</p>
+            <GoogleAccountLink token={token} email={account.correo} />
+            <div className="profile-linked-account">
+              <span className="profile-linked-logo" aria-hidden="true"><IconMail size={19} /></span>
+              <div><strong>Correo y calendario</strong><small>Sincronizar tus citas con tu calendario personal.</small></div>
+              <span className="profile-linked-status">Próximamente</span>
             </div>
-            <button type="button" disabled title="Solo diseño: el registro por Google se implementará después"
-              className="profile-primary profile-linked-cta"><IconBrandGoogle size={18} aria-hidden="true" />Conectar con Google · Próximamente</button>
-            <p className="profile-field-help">Vista de ejemplo: ninguna cuenta está conectada ni se solicita permiso todavía. La conexión con Google (OAuth) llega con el backend.</p>
           </section>
 
           <section className="profile-card" aria-labelledby="profile-notifications-title">

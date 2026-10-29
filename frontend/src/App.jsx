@@ -58,7 +58,7 @@ export default function App() {
     const [profile, health] = await Promise.all([
       request('/perfil', { token: result.access_token }), request('/health'),
     ])
-    setSession({ profile, health, expiresAt: Date.now() + result.expires_in * 1000 })
+    setSession({ profile, health, token: result.access_token, expiresAt: Date.now() + result.expires_in * 1000 })
     navigate('/mi-espacio', true)
   }
 
@@ -73,8 +73,8 @@ export default function App() {
   else if (path === '/mi-espacio' && session) {
     const professional = session.profile.rol === 'Nutrióloga' || session.profile.rol === 'Psicóloga'
     page = professional
-      ? <ProfessionalDashboard health={session.health} profile={session.profile} onLogout={logout} />
-      : <Dashboard health={session.health} profile={session.profile} onLogout={logout} />
+      ? <ProfessionalDashboard health={session.health} profile={session.profile} token={session.token} onLogout={logout} />
+      : <Dashboard health={session.health} profile={session.profile} token={session.token} onLogout={logout} />
   } else if (path === '/iniciar-sesion' || path === '/mi-espacio') page = <LoginPage onLogin={login} onNavigate={onNavigate} onGoogleSession={completeSession} />
   else page = <main id="main-content" tabIndex={-1} className="home-registration"><h1 tabIndex={-1}>Página no encontrada</h1><a href="/" onClick={onNavigate}>Volver al inicio</a></main>
   return <>

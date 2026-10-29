@@ -83,6 +83,15 @@ def authenticated_profile(credentials: HTTPAuthorizationCredentials | None):
     if _demo_mode():
         from .demo import authenticated_profile as demo_profile
         return demo_profile(credentials)
+    user_id = authenticated_user_id(credentials)
+    with connection() as conn:
+        row = conn.execute("SELECT nombre, correo, tipo FROM public.usuario WHERE id_usuario = %s", (user_id,)).fetchone()
+    if row is None:
+        raise HTTPException(401, "Sesión inválida o expirada", headers={"WWW-Authenticate": "Bearer"})
+    return _public(row)
+
+
+def authenticated_user_id(credentials):
     try:
         if credentials is None:
             raise jwt.InvalidTokenError()
@@ -93,8 +102,4 @@ def authenticated_profile(credentials: HTTPAuthorizationCredentials | None):
             raise ValueError()
     except (jwt.InvalidTokenError, ValueError, TypeError, OverflowError):
         raise HTTPException(401, "Sesión inválida o expirada", headers={"WWW-Authenticate": "Bearer"}) from None
-    with connection() as conn:
-        row = conn.execute("SELECT nombre, correo, tipo FROM public.usuario WHERE id_usuario = %s", (user_id,)).fetchone()
-    if row is None:
-        raise HTTPException(401, "Sesión inválida o expirada", headers={"WWW-Authenticate": "Bearer"})
-    return _public(row)
+    return user_id

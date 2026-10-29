@@ -10,7 +10,8 @@ from google.oauth2 import id_token
 from psycopg.errors import UniqueViolation
 from pydantic import EmailStr, TypeAdapter, ValidationError
 from .database import connection
-from .service import HASHER, _demo_mode, _public, issue_session
+from .service import HASHER, _demo_mode, _public, issue_session, authenticated_user_id
+from argon2.exceptions import VerificationError, InvalidHashError
 
 COOKIE = "nura_google_nonce"
 COOKIE_PATH = "/auth/google"
@@ -84,9 +85,10 @@ def verified_claims(credential, nonce):
     return {"subject": subject, "email": email, "name": name or "Paciente"}
 
 
-def google_session(request: Request, response: Response, credential):
+def google_session(request: Request, response: Response, credential, credentials=None, password=None):
     require_enabled()
     require_origin(request)
+    user_id = authenticated_user_id(credentials) if password is not None else None
     nonce = request.cookies.get(COOKIE, "")
     if not nonce or len(nonce) > 128:
         raise HTTPException(401, "La solicitud de Google venció. Pulsa el botón e intenta de nuevo.")
@@ -97,9 +99,28 @@ def google_session(request: Request, response: Response, credential):
     identity = verified_claims(credential, nonce)
     try:
         with connection() as conn:
+            if user_id is not None:
+                account = conn.execute("SELECT id_usuario,nombre,correo,tipo,contrasena FROM public.usuario WHERE id_usuario=%s FOR UPDATE", (user_id,)).fetchone()
+                if account is None:
+                    raise HTTPException(401, "La sesión ya no está disponible. Inicia sesión nuevamente.")
+                try:
+                    HASHER.verify(account["contrasena"], password)
+                except (VerificationError, InvalidHashError):
+                    raise HTTPException(401, "La contraseña de NURA no es correcta.") from None
+                if account["correo"].strip().lower() != identity["email"]:
+                    raise HTTPException(409, "Elige la cuenta de Google con el mismo correo de tu cuenta NURA.")
+                _public(account)
             consumed = conn.execute("DELETE FROM public.google_login_nonce WHERE nonce_hash=%s AND expires_at > now() RETURNING nonce_hash", (_digest(nonce),)).fetchone()
             if not consumed:
                 raise HTTPException(401, "La solicitud de Google ya fue utilizada. Intenta de nuevo.")
+            if user_id is not None:
+                existing_link = conn.execute("SELECT id_usuario,sujeto_proveedor FROM public.cuenta_social WHERE proveedor='google' AND (id_usuario=%s OR sujeto_proveedor=%s)", (user_id, identity["subject"])).fetchall()
+                if any(link["id_usuario"] != user_id or link["sujeto_proveedor"] != identity["subject"] for link in existing_link):
+                    raise HTTPException(409, "Esta cuenta ya tiene otra vinculación con Google. No se modificó ninguna cuenta.")
+                conn.execute("INSERT INTO public.cuenta_social (id_usuario,proveedor,sujeto_proveedor) VALUES (%s,'google',%s) ON CONFLICT (id_usuario,proveedor) DO NOTHING", (user_id, identity["subject"]))
+                response.delete_cookie(COOKIE, path=COOKIE_PATH, secure=request.url.scheme == "https", httponly=True, samesite="strict")
+                response.headers["Cache-Control"] = "no-store"
+                return {"linked": True}
             row = conn.execute(
                 "SELECT u.id_usuario, u.nombre, u.correo, u.tipo FROM public.cuenta_social s JOIN public.usuario u ON u.id_usuario=s.id_usuario WHERE s.proveedor='google' AND s.sujeto_proveedor=%s",
                 (identity["subject"],),
@@ -107,7 +128,7 @@ def google_session(request: Request, response: Response, credential):
             if row is None:
                 existing = conn.execute("SELECT 1 FROM public.usuario WHERE lower(correo)=%s", (identity["email"],)).fetchone()
                 if existing:
-                    raise HTTPException(409, "Ese correo ya tiene una cuenta NURA. Inicia sesión con tu contraseña; la vinculación con Google requiere un paso adicional y todavía no está disponible.")
+                    raise HTTPException(409, "Ese correo ya tiene una cuenta NURA. Inicia sesión con tu contraseña y vincula Google desde tu perfil, en Cuentas conectadas.")
                 # Google-only accounts have no usable local password; keep the existing NOT NULL schema.
                 password_hash = HASHER.hash(secrets.token_urlsafe(64))
                 row = conn.execute(
@@ -121,3 +142,14 @@ def google_session(request: Request, response: Response, credential):
     response.delete_cookie(COOKIE, path=COOKIE_PATH, secure=request.url.scheme == "https", httponly=True, samesite="strict")
     response.headers["Cache-Control"] = "no-store"
     return issue_session(row["id_usuario"])
+
+
+def link_status(credentials, response):
+    require_enabled()
+    user_id = authenticated_user_id(credentials)
+    with connection() as conn:
+        if not conn.execute("SELECT 1 FROM public.usuario WHERE id_usuario=%s", (user_id,)).fetchone():
+            raise HTTPException(401, "Sesión inválida o expirada")
+        linked = conn.execute("SELECT 1 FROM public.cuenta_social WHERE id_usuario=%s AND proveedor='google'", (user_id,)).fetchone()
+    response.headers["Cache-Control"] = "no-store"
+    return {"linked": bool(linked)}

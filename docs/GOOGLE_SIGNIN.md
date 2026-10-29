@@ -39,7 +39,7 @@ Reiniciar el backend para que cargue GOOGLE_CLIENT_ID. Abrir NURA en http://loca
 - Cada intento usa una cookie HttpOnly SameSite=Strict y un nonce de cinco minutos, consumido una sola vez en PostgreSQL. Las operaciones de Google exigen el origen autorizado. Usar HTTPS en despliegues para que la cookie sea Secure.
 - Una identidad Google nueva crea una cuenta Paciente y una fila en cuenta_social, usando el sub estable de Google. No almacena tokens de Google ni contrasenas de Google. La columna local de contrasena contiene un hash aleatorio que nadie conoce, para conservar el esquema existente.
 - Los accesos posteriores usan proveedor/sub. No reemplazan el correo, nombre ni rol de NURA con datos nuevos de Google.
-- Si el correo ya pertenece a una cuenta NURA sin esa identidad Google vinculada, se rechaza la vinculacion automatica. El usuario debe entrar con su contrasena. Vincular cuentas desde una sesion autenticada es trabajo posterior.
+- Si el correo ya pertenece a una cuenta NURA sin esa identidad Google vinculada, se rechaza la vinculacion automatica. El usuario debe entrar con su contrasena. Desde Mi perfil (pacientes) o Perfil (especialistas), Cuentas conectadas permite vincular Google confirmando la contrasena actual de NURA y eligiendo el mismo correo. No cambia nombre, correo, rol ni contrasena. Requiere JWT valido, desafio de un solo uso y token Google verificado. Una identidad ya vinculada a otra cuenta se rechaza.
 - Para altas se admiten correos verificados de Gmail o administrados por Google Workspace. Los correos externos sin hd deben usar el registro con contrasena, porque Google no garantiza su propiedad actual.
 - Gmail/Workspace no se considera permiso de especialista: el registro publico siempre crea pacientes.
 
@@ -50,3 +50,13 @@ Instalar backend/requirements-dev.txt para las pruebas. google_smoke_test.py exi
 Comprobar Google real despues de configurar el cliente: cuenta nueva, segundo acceso sin duplicados, cancelacion, correo local ya registrado y logout. La prueba con cuentas reales queda pendiente hasta contar con ese ID y consentimiento. El acceso normal por correo y contrasena sigue disponible.
 
 Vite configura los encabezados locales Referrer-Policy=no-referrer-when-downgrade y Cross-Origin-Opener-Policy=same-origin-allow-popups para el acceso emergente. En despliegues HTTPS configurar los encabezados equivalentes en el servidor de frontend segun la guia oficial; estos encabezados de Vite solo afectan el servidor de desarrollo.
+
+## Vincular una cuenta existente
+1. Iniciar sesion con el correo y contrasena de NURA.
+2. Abrir Mi perfil (pacientes) o Perfil (especialistas), en Google.
+3. Confirmar la contrasena actual y pulsar Continuar para vincular Google.
+4. Elegir en el boton oficial la cuenta Google con el mismo correo.
+5. Esperar la confirmacion de vinculacion. Despues se puede cerrar sesion y entrar con Google.
+El acceso con Google abre directamente Inicio del panel en /mi-espacio, con el rol guardado en PostgreSQL. La vinculacion permanece en PostgreSQL; el JWT sigue solo en memoria del navegador. No se incluye desvinculacion ni cambio de correo.
+GET /auth/google/link consulta el estado con JWT. POST /auth/google/link recibe credential y password, exige JWT y origen autorizado. La contrasena solo se envia al backend NURA.
+Pruebas adicionales: vinculacion, preservacion de cuenta/rol/contraseña, acceso posterior con Google, repeticion del desafio, sesion ausente o vencida, contrasena incorrecta, correo diferente, origen ajeno e identidad ocupada. Se ejecutan exclusivamente en una base temporal nura_auth_test_*.

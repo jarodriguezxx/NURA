@@ -29,14 +29,14 @@ function loadGoogle() {
   return sdkPromise
 }
 
-export default function GoogleSignIn({ onSession, onBusyChange, disabled = false }) {
+export default function GoogleSignIn({ onSession, onBusyChange, disabled = false, linkToken, password }) {
   const container = useRef(null)
-  const callbacks = useRef({ onSession, onBusyChange, disabled })
+  const callbacks = useRef({ onSession, onBusyChange, disabled, linkToken, password })
   const pending = useRef(false)
   const [status, setStatus] = useState('loading')
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
-  callbacks.current = { onSession, onBusyChange, disabled }
+  callbacks.current = { onSession, onBusyChange, disabled, linkToken, password }
 
   useEffect(() => {
     let active = true
@@ -65,8 +65,10 @@ export default function GoogleSignIn({ onSession, onBusyChange, disabled = false
             setStatus('busy')
             setError('')
             try {
-              const session = await request('/auth/google', {
-                method: 'POST', credentials: 'include', body: JSON.stringify({ credential }),
+              const linking = Boolean(callbacks.current.linkToken)
+              const session = await request(linking ? '/auth/google/link' : '/auth/google', {
+                method: 'POST', credentials: 'include', token: callbacks.current.linkToken,
+                body: JSON.stringify(linking ? { credential, password: callbacks.current.password } : { credential }),
               })
               if (active) await callbacks.current.onSession(session)
             } catch (failure) {
@@ -78,7 +80,7 @@ export default function GoogleSignIn({ onSession, onBusyChange, disabled = false
           },
         })
         container.current.replaceChildren()
-        google.renderButton(container.current, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', locale: 'es', width: Math.min(360, container.current.clientWidth || 300) })
+        google.renderButton(container.current, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', locale: 'es', width: Math.min(360, Math.max(200, container.current.parentElement.clientWidth - 4)) })
         setStatus('ready')
         timer = setTimeout(() => { if (active && !pending.current) setAttempt(value => value + 1) }, challenge.expires_in * 1000 - 15000)
       } catch (failure) {

@@ -92,7 +92,7 @@ function DiaryHome({ entries, onRegister, onHistory }) {
   )
 }
 
-export default function Dashboard({ profile, health, onLogout }) {
+export default function Dashboard({ profile, health, onLogout, token }) {
   const [section, setSection] = useState('Inicio')
   const [appointments, setAppointments] = useState(createExampleAppointments)
   const [agendaDialog, setAgendaDialog] = useState(null)
@@ -316,7 +316,7 @@ export default function Dashboard({ profile, health, onLogout }) {
         />
       )}
       {section === 'Mi perfil' && (
-        <PatientProfile account={profile} details={patientDetails} onSave={setPatientDetails} />
+        <PatientProfile token={token} account={profile} details={patientDetails} onSave={setPatientDetails} />
       )}
       <footer className={footerClass}>NURA · Acompañamiento nutricional y psicológico</footer>
     </DashboardLayout>
