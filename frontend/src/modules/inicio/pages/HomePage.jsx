@@ -1,6 +1,7 @@
 import BrandLogo from '../../../components/BrandLogo.jsx'
 import { IconPlant2, IconBrain, IconHeartHandshake, IconSun, IconArrowRight } from '@tabler/icons-react'
 import '../home.css'
+import FloatingBubbles from '../../../components/FloatingBubbles.jsx'
 
 const benefits = [
   { title: 'Alimentación consciente', text: 'Aprende a escuchar a tu cuerpo sin cuentas, sin culpa y sin restricción.', Icon: IconPlant2 },
@@ -12,6 +13,7 @@ const benefits = [
 export default function HomePage({ onNavigate }) {
   return (
     <div className="nura-home">
+      <FloatingBubbles />
       <a className="home-skip" href="#contenido">Ir al contenido</a>
       <header className="home-header">
         <a className="home-brand" href="/" onClick={onNavigate} aria-label="NURA, inicio">

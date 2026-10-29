@@ -80,14 +80,16 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
         {status && <p className="mt-2 text-sm text-[#766C72] dark:text-[#A89CA2]">{status}</p>}
 
         <div className="mb-8 mt-5 flex flex-wrap items-center justify-between gap-5">
-          <div>
+          <div key={active} className="enter-title">
             <h1 className={headingClass}>{title}</h1>
             <p className="mt-2 text-sm leading-relaxed text-[#766C72] dark:text-[#A89CA2]">{description}</p>
           </div>
           {headerActions}
         </div>
 
-        {children}
+        <div key={active} className="enter-content">
+         {children}
+        </div>
       </main>
     </div>
   )

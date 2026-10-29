@@ -13,14 +13,52 @@ button:disabled { cursor: wait; opacity: .65; }
 @media (max-width: 760px) { .home-brand-logo { width: 48px; height: 48px; } .login-brand-logo { width: 110px; height: 110px; } }
 @media (max-width: 390px) { .home-brand-logo { width: 40px; height: 40px; } }
 
-/* Transición suave para el modo oscuro */
-body {
-  background-color: #FCFAF2;
-  color: #40373C;
-  transition: background-color 0.3s ease, color 0.3s ease;
+/* modo oscuro */
+body {background-color: #FCFAF2;color: #40373C; transition: background-color 0.3s ease, color 0.3s ease;
 }
 
-.dark body {
-  background-color: #1C181B;
-  color: #E6DFE3;
+.dark body {background-color: #1C181B; color: #E6DFE3;}
+
+.nura-home {position: relative; isolation: isolate;}
+
+/* burbujitas */
+@keyframes bubble-a {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(60px, -50px) scale(1.1); }
 }
+@keyframes bubble-b {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-70px, 40px) scale(0.92); }
+}
+@keyframes bubble-c {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(50px, -60px) scale(1.08); }
+}
+
+.bubble-a { animation: bubble-a 16s ease-in-out infinite; }
+.bubble-b { animation: bubble-b 20s ease-in-out infinite; }
+.bubble-c { animation: bubble-c 18s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble-a, .bubble-b, .bubble-c { animation: none; }
+}
+
+.home-footer {background-color: #ECE4E7; position: relative; z-index: 1;}
+
+/* animacion al iniciar */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.enter-title { animation: fade-up 300ms ease-out both;}
+
+.enter-content > * {animation: fade-up 350ms ease-out both;}
+.enter-content > *:nth-child(1) { animation-delay: 120ms; }
+.enter-content > *:nth-child(2) { animation-delay: 200ms; }
+.enter-content > *:nth-child(3) { animation-delay: 280ms; }
+.enter-content > *:nth-child(n+4) { animation-delay: 360ms; }
+
+@media (prefers-reduced-motion: reduce) { .enter-title, .enter-content > * { animation: none; }}
+
+.enter-content > footer { animation: none; }

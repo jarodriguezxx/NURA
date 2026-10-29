@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { IconArrowLeft, IconArrowRight, IconCheck, IconEye, IconEyeOff, IconHeartHandshake, IconLeaf, IconLock, IconMail, IconUser } from '@tabler/icons-react'
 import BrandLogo from '../../../components/BrandLogo.jsx'
 import '../register.css'
+import FloatingBubbles from '../../../components/FloatingBubbles.jsx'
 
 const initialValues = { nombre: '', correo: '', password: '', confirmacion: '' }
 
@@ -44,6 +45,7 @@ export default function RegisterPage({ onNavigate }) {
   ]
 
   return <div className="register-page">
+    <FloatingBubbles />
     <header className="register-header">
       <a className="register-brand" href="/" onClick={onNavigate} aria-label="NURA, inicio"><BrandLogo decorative /><span>NURA</span></a>
       <a className="register-back" href="/" onClick={onNavigate}><IconArrowLeft size={17} aria-hidden="true" /> Volver al inicio</a>

@@ -22,7 +22,7 @@ export default function ThemeToggle() {
       className="flex items-center gap-2 rounded-xl border border-[#D6CDD3] bg-white px-3 py-1.5 text-xs font-semibold text-[#581E4B] transition-all duration-200 hover:bg-[#FCFAF2] dark:border-[#52444C] dark:bg-[#362D32] dark:text-[#F1E6EE] dark:hover:bg-[#40353B]"
       title="Cambiar tema"
     >
-      {darkMode ? '☀️ Modo Claro' : '🌙 Modo Oscuro'}
+      {darkMode ? '𖤓˚࿔' : '⏾⋆.˚'}
     </button>
   )
 }
