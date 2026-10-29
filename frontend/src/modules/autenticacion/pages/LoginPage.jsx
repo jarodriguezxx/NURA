@@ -1,13 +1,21 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { IconAlertCircle, IconArrowLeft, IconArrowRight, IconCheck, IconEye, IconEyeOff, IconHeartHandshake, IconLeaf, IconLock, IconMail } from '@tabler/icons-react'
+import GoogleSignIn from '../components/GoogleSignIn.jsx'
 import BrandLogo from '../../../components/BrandLogo.jsx'
 import '../login.css'
 import FloatingBubbles from '../../../components/FloatingBubbles.jsx'
 
-export default function LoginPage({ onLogin, onNavigate }) {
+export default function LoginPage({ onLogin, onNavigate, onGoogleSession }) {
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
+  const errorRef = useRef(null)
+  const [recoveryNotice, setRecoveryNotice] = useState(false)
+
+  useEffect(() => {
+    if (error) errorRef.current?.focus()
+  }, [error])
   const [remember, setRemember] = useState(() => {
     try { return Boolean(localStorage.getItem('nura.correo')) } catch { return false }
   })
@@ -19,8 +27,16 @@ export default function LoginPage({ onLogin, onNavigate }) {
     event.preventDefault()
     if (busy) return
     const password = new FormData(event.currentTarget).get('password')
-    setBusy(true)
+    const next = {}
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim())) next.correo = 'Escribe un correo electrónico válido.'
+    if (!password) next.password = 'Escribe tu contraseña.'
+    setFieldErrors(next)
     setError('')
+    if (Object.keys(next).length) {
+      requestAnimationFrame(() => document.getElementById('login-' + Object.keys(next)[0])?.focus())
+      return
+    }
+    setBusy(true)
     try {
       await onLogin(correo, password)
       try {
@@ -34,8 +50,6 @@ export default function LoginPage({ onLogin, onNavigate }) {
     }
   }
 
-  const wrapClass = 'login-input-wrap' + (error ? ' has-error' : '')
-
   return <div className="login-page">
     <FloatingBubbles />
     <header className="login-header">
@@ -43,10 +57,10 @@ export default function LoginPage({ onLogin, onNavigate }) {
       <a className="login-back" href="/" onClick={onNavigate}><IconArrowLeft size={17} aria-hidden="true" /> Volver al inicio</a>
     </header>
 
-    <main className="login-main">
+    <main id="main-content" tabIndex={-1} className="login-main">
       <section className="login-welcome" aria-labelledby="login-welcome-title">
         <span className="login-eyebrow"><IconLeaf size={18} aria-hidden="true" /> TU ESPACIO, SIEMPRE CONTIGO</span>
-        <h1 id="login-welcome-title">De vuelta<br />a tu<br /><em>espacio seguro.</em></h1>
+        <h1 id="login-welcome-title" tabIndex={-1}>De vuelta<br />a tu<br /><em>espacio seguro.</em></h1>
         <p>Tu bienestar no expira: aquí te esperan tus citas, tu registro de bienestar y un acompañamiento humano, sin juicios.</p>
         <div className="login-promise">
           <span><IconHeartHandshake size={30} stroke={1.5} aria-hidden="true" /></span>
@@ -66,7 +80,7 @@ export default function LoginPage({ onLogin, onNavigate }) {
         <p className="login-demo-note">Usa el correo y la contraseña de tu cuenta NURA.</p>
 
         {error && (
-          <div id="login-error" className="login-alert" role="alert">
+          <div id="login-error" ref={errorRef} tabIndex={-1} className="login-alert" role="alert" aria-atomic="true">
             <IconAlertCircle size={20} stroke={1.6} aria-hidden="true" />
             <div>
               <strong>No pudimos entrar a tu espacio.</strong>
@@ -75,10 +89,13 @@ export default function LoginPage({ onLogin, onNavigate }) {
           </div>
         )}
 
-        <form className="login-form" onSubmit={submit}>
+        <GoogleSignIn onSession={onGoogleSession} onBusyChange={setBusy} disabled={busy} />
+
+        <p className="sr-only" role="status" aria-atomic="true">{busy ? 'Verificando el acceso. Espera un momento.' : ''}</p>
+        <form className="login-form" onSubmit={submit} noValidate aria-busy={busy}>
           <div className="login-field">
             <label htmlFor="login-correo">Correo electrónico</label>
-            <div className={wrapClass}>
+            <div className={'login-input-wrap' + (fieldErrors.correo ? ' has-error' : '')}>
               <IconMail size={19} stroke={1.6} aria-hidden="true" />
               <input
                 id="login-correo"
@@ -89,16 +106,18 @@ export default function LoginPage({ onLogin, onNavigate }) {
                 required
                 placeholder="tu.correo@ejemplo.com"
                 autoComplete="email"
-                aria-invalid={Boolean(error)}
-                aria-describedby={error ? 'login-error' : undefined}
-                onChange={(event) => { setCorreo(event.target.value); setError('') }}
+                aria-invalid={Boolean(fieldErrors.correo)}
+                aria-describedby={fieldErrors.correo ? 'login-correo-error' : undefined}
+                onChange={(event) => { setCorreo(event.target.value); setError(''); setFieldErrors(previous => ({ ...previous, correo: undefined })) }}
               />
             </div>
           </div>
 
+          {fieldErrors.correo && <p id="login-correo-error" className="login-field-error">{fieldErrors.correo}</p>}
+
           <div className="login-field">
             <label htmlFor="login-password">Contraseña</label>
-            <div className={wrapClass}>
+            <div className={'login-input-wrap' + (fieldErrors.password ? ' has-error' : '')}>
               <IconLock size={19} stroke={1.6} aria-hidden="true" />
               <input
                 id="login-password"
@@ -108,9 +127,9 @@ export default function LoginPage({ onLogin, onNavigate }) {
                 required
                 placeholder="Escribe tu contraseña"
                 autoComplete="current-password"
-                aria-invalid={Boolean(error)}
-                aria-describedby={error ? 'login-error' : undefined}
-                onChange={() => setError('')}
+                aria-invalid={Boolean(fieldErrors.password)}
+                aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
+                onChange={() => { setError(''); setFieldErrors(previous => ({ ...previous, password: undefined })) }}
               />
               <button
                 className="login-password-toggle"
@@ -118,15 +137,18 @@ export default function LoginPage({ onLogin, onNavigate }) {
                 onClick={() => setShowPassword((previous) => !previous)}
                 aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                 aria-pressed={showPassword}
+                aria-controls="login-password"
               >
-                {showPassword ? <IconEyeOff size={20} /> : <IconEye size={20} />}
+                {showPassword ? <IconEyeOff size={20} aria-hidden="true" /> : <IconEye size={20} aria-hidden="true" />}
               </button>
             </div>
           </div>
 
+          {fieldErrors.password && <p id="login-password-error" className="login-field-error">{fieldErrors.password}</p>}
+
           <div className="login-row">
             <label className="login-remember" htmlFor="login-remember">
-              <span className="login-remember-slot" aria-hidden="true">
+              <span className="login-remember-slot">
                 <input
                   id="login-remember"
                   className="login-remember-box"
@@ -135,12 +157,14 @@ export default function LoginPage({ onLogin, onNavigate }) {
                   checked={remember}
                   onChange={(event) => setRemember(event.target.checked)}
                 />
-                <IconCheck className="login-remember-mark" size={12} stroke={3} />
+                <IconCheck aria-hidden="true" className="login-remember-mark" size={12} stroke={3} />
               </span>
               Recordar mi correo
             </label>
-            <a className="login-forgot" href="#recuperar">¿Olvidaste tu contraseña?</a>
+            <button className="login-forgot" type="button" aria-expanded={recoveryNotice} aria-controls="login-recovery-help" onClick={() => setRecoveryNotice(previous => !previous)}>¿Olvidaste tu contraseña?</button>
           </div>
+
+          {recoveryNotice && <p id="login-recovery-help" className="login-hint" role="status">La recuperación de contraseña todavía no está disponible. Si creaste tu cuenta con Google, utiliza Continuar con Google.</p>}
 
           <button className="login-submit" type="submit" disabled={busy}>
             {busy ? 'Verificando…' : <>Iniciar sesión <IconArrowRight size={19} aria-hidden="true" /></>}

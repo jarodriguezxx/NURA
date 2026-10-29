@@ -1,9 +1,16 @@
+import { useEffect, useRef } from 'react'
 import BrandLogo from './BrandLogo.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
 
 const headingClass = 'font-serif text-3xl font-semibold leading-tight text-[#581E4B] dark:text-[#F1E6EE] lg:text-[44px]'
 
 export default function DashboardLayout({ subtitle, tag, sections, active, onSelect, profile, onLogout, status, title, description, headerActions, children }) {
+  const heading = useRef(null)
+  const previousSection = useRef(active)
+  useEffect(() => {
+    if (previousSection.current !== active) heading.current?.focus()
+    previousSection.current = active
+  }, [active])
   const initials = profile.nombre
     .split(' ')
     .map((word) => word[0])
@@ -27,6 +34,7 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
         <nav aria-label="Menú principal" className="grid grid-cols-2 gap-2 lg:grid-cols-1">
           {sections.map(({ name, icon: Icon }) => (
             <button
+              type="button"
               key={name}
               className={
                 'flex min-h-12 items-center gap-3.5 rounded-[12px] px-3 text-left text-sm transition-all duration-200 ' +
@@ -66,7 +74,7 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
       </aside>
 
       {/* Área principal con scroll independiente y botón de Tema */}
-      <main className="mx-auto w-full min-w-0 max-w-[1200px] flex-1 px-5 py-7 lg:h-screen lg:overflow-y-auto lg:px-10 lg:py-12">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1200px] flex-1 px-5 py-7 lg:h-screen lg:overflow-y-auto lg:px-10 lg:py-12">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-xs font-semibold tracking-[0.11em] text-[#617223] dark:text-[#B1C36D]">{tag}</span>
           <div className="flex items-center gap-3">
@@ -81,7 +89,7 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
 
         <div className="mb-8 mt-5 flex flex-wrap items-center justify-between gap-5">
           <div key={active} className="enter-title">
-            <h1 className={headingClass}>{title}</h1>
+            <h1 ref={heading} tabIndex={-1} className={headingClass}>{title}</h1>
             <p className="mt-2 text-sm leading-relaxed text-[#766C72] dark:text-[#A89CA2]">{description}</p>
           </div>
           {headerActions}

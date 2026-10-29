@@ -68,10 +68,15 @@ def create_session(correo: str, password: str):
         if HASHER.check_needs_rehash(row["contrasena"]):
             conn.execute("UPDATE public.usuario SET contrasena = %s WHERE id_usuario = %s",
                          (HASHER.hash(password), row["id_usuario"]))
-    token = jwt.encode({"sub": str(row["id_usuario"]),
+    return issue_session(row["id_usuario"])
+
+
+def issue_session(user_id):
+    token = jwt.encode({"sub": str(user_id),
                         "exp": datetime.now(timezone.utc) + timedelta(seconds=TOKEN_TTL)},
                        SECRET_KEY, algorithm="HS256")
     return {"access_token": token, "token_type": "bearer", "expires_in": TOKEN_TTL}
+
 
 
 def authenticated_profile(credentials: HTTPAuthorizationCredentials | None):

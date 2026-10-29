@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import HomePage from './modules/inicio/pages/HomePage.jsx'
 import LoginPage from './modules/autenticacion/pages/LoginPage.jsx'
 import RegisterPage from './modules/autenticacion/pages/RegisterPage.jsx'
@@ -9,6 +9,7 @@ import { request } from './services/api.js'
 export default function App() {
   const [session, setSession] = useState(null)
   const [path, setPath] = useState(window.location.pathname)
+  const previousRoute = useRef({ path, signedIn: false })
 
   useEffect(() => {
     const syncPath = () => setPath(window.location.pathname)
@@ -18,6 +19,16 @@ export default function App() {
 
   useEffect(() => {
     document.title = path === '/' ? 'NURA · Nutrir mente y cuerpo' : path === '/registro' ? 'NURA · Crear cuenta' : path === '/mi-espacio' && session ? 'NURA · Mi espacio' : 'NURA · Iniciar sesión'
+  }, [path, session])
+
+  useEffect(() => {
+    const previous = previousRoute.current
+    const signedIn = Boolean(session)
+    if (previous.path !== path || previous.signedIn !== signedIn) {
+      const heading = document.querySelector('#main-content h1')
+      heading?.focus()
+    }
+    previousRoute.current = { path, signedIn }
   }, [path, session])
 
   useEffect(() => {
@@ -40,6 +51,10 @@ export default function App() {
 
   async function login(correo, password) {
     const result = await request('/login', { method: 'POST', body: JSON.stringify({ correo, password }) })
+    await completeSession(result)
+  }
+
+  async function completeSession(result) {
     const [profile, health] = await Promise.all([
       request('/perfil', { token: result.access_token }), request('/health'),
     ])
@@ -52,14 +67,21 @@ export default function App() {
     navigate('/iniciar-sesion', true)
   }
 
-  if (path === '/') return <HomePage onNavigate={onNavigate} />
-  if (path === '/registro') return <RegisterPage onNavigate={onNavigate} />
-  if (path === '/mi-espacio' && session) {
+  let page
+  if (path === '/') page = <HomePage onNavigate={onNavigate} />
+  else if (path === '/registro') page = <RegisterPage onNavigate={onNavigate} onGoogleSession={completeSession} />
+  else if (path === '/mi-espacio' && session) {
     const professional = session.profile.rol === 'Nutrióloga' || session.profile.rol === 'Psicóloga'
-    return professional
+    page = professional
       ? <ProfessionalDashboard health={session.health} profile={session.profile} onLogout={logout} />
       : <Dashboard health={session.health} profile={session.profile} onLogout={logout} />
-  }
-  if (path === '/iniciar-sesion' || path === '/mi-espacio') return <LoginPage onLogin={login} onNavigate={onNavigate} />
-  return <main className="home-registration"><h1>Página no encontrada</h1><a href="/" onClick={onNavigate}>Volver al inicio</a></main>
+  } else if (path === '/iniciar-sesion' || path === '/mi-espacio') page = <LoginPage onLogin={login} onNavigate={onNavigate} onGoogleSession={completeSession} />
+  else page = <main id="main-content" tabIndex={-1} className="home-registration"><h1 tabIndex={-1}>Página no encontrada</h1><a href="/" onClick={onNavigate}>Volver al inicio</a></main>
+  return <>
+    <a className="app-skip-link" href="#main-content" onClick={event => {
+      event.preventDefault()
+      document.getElementById('main-content')?.focus()
+    }}>Saltar al contenido principal</a>
+    {page}
+  </>
 }

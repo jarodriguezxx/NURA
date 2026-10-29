@@ -14,3 +14,7 @@ class RegisterRequest(BaseModel):
     @classmethod
     def strip_fields(cls, value):
         return value.strip() if isinstance(value, str) else value
+
+class GoogleLoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    credential: str = Field(min_length=1, max_length=16000)

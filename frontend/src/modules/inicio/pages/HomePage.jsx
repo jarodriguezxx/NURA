@@ -14,7 +14,6 @@ export default function HomePage({ onNavigate }) {
   return (
     <div className="nura-home">
       <FloatingBubbles />
-      <a className="home-skip" href="#contenido">Ir al contenido</a>
       <header className="home-header">
         <a className="home-brand" href="/" onClick={onNavigate} aria-label="NURA, inicio">
           <BrandLogo className="home-brand-logo" decorative />
@@ -26,10 +25,10 @@ export default function HomePage({ onNavigate }) {
         </nav>
       </header>
 
-      <main id="contenido" className="home-main">
+      <main id="main-content" tabIndex={-1} className="home-main">
         <section className="home-intro" aria-labelledby="home-title">
           <span className="home-badge"><IconPlant2 size={19} stroke={1.8} aria-hidden="true" />Bienestar integral · salud no pesocentrista</span>
-          <h1 id="home-title">Cuidarte es<br />un acto de<br /><span>amor propio.</span></h1>
+          <h1 id="home-title" tabIndex={-1}>Cuidarte es<br />un acto de<br /><span>amor propio.</span></h1>
           <p className="home-description">NURA es un espacio cálido para tu alimentación consciente y tu salud mental. Sin pesarse, sin contar, sin juzgar. Solo tú, tu cuerpo y un acompañamiento que te escucha.</p>
           <div className="home-actions">
             <a className="home-button home-primary" href="/registro" onClick={onNavigate}>Comienza tu camino <IconArrowRight size={20} aria-hidden="true" /></a>

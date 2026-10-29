@@ -1,19 +1,24 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { IconArrowLeft, IconArrowRight, IconCheck, IconEye, IconEyeOff, IconHeartHandshake, IconLeaf, IconLock, IconMail, IconUser } from '@tabler/icons-react'
 import { request } from '../../../services/api.js'
+import GoogleSignIn from '../components/GoogleSignIn.jsx'
 import BrandLogo from '../../../components/BrandLogo.jsx'
 import '../register.css'
 import FloatingBubbles from '../../../components/FloatingBubbles.jsx'
 
 const initialValues = { nombre: '', correo: '', password: '', confirmacion: '' }
 
-export default function RegisterPage({ onNavigate }) {
+export default function RegisterPage({ onNavigate, onGoogleSession }) {
   const [values, setValues] = useState(initialValues)
   const [errors, setErrors] = useState({})
   const [visible, setVisible] = useState(false)
   const [preview, setPreview] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
+  const resultRef = useRef(null)
+  useEffect(() => {
+    if (failure || preview) resultRef.current?.focus()
+  }, [failure, preview])
 
   function change(event) {
     const { name, value } = event.target
@@ -34,7 +39,7 @@ export default function RegisterPage({ onNavigate }) {
     if (!values.confirmacion || values.confirmacion !== values.password) next.confirmacion = 'Las contraseñas deben coincidir.'
     setErrors(next)
     if (Object.keys(next).length) {
-      document.getElementById('register-' + Object.keys(next)[0])?.focus()
+      requestAnimationFrame(() => document.getElementById('register-' + Object.keys(next)[0])?.focus())
       setPreview(false)
       return
     }
@@ -64,10 +69,10 @@ export default function RegisterPage({ onNavigate }) {
       <a className="register-back" href="/" onClick={onNavigate}><IconArrowLeft size={17} aria-hidden="true" /> Volver al inicio</a>
     </header>
 
-    <main className="register-main">
+    <main id="main-content" tabIndex={-1} className="register-main">
       <section className="register-welcome" aria-labelledby="register-welcome-title">
         <span className="register-eyebrow"><IconLeaf size={18} aria-hidden="true" /> UN NUEVO COMIENZO</span>
-        <h1 id="register-welcome-title">Tu bienestar<br />merece un<br /><em>espacio propio.</em></h1>
+        <h1 id="register-welcome-title" tabIndex={-1}>Tu bienestar<br />merece un<br /><em>espacio propio.</em></h1>
         <p>Da el primer paso hacia una relación más amable con tu cuerpo y tu mente. Aquí no hay juicios, solo acompañamiento.</p>
         <div className="register-promise"><span><IconHeartHandshake size={30} stroke={1.5} aria-hidden="true" /></span><div><strong>Acompañarte, no exigirte.</strong><p>Nutrición y psicología con una mirada humana.</p></div></div>
         <div className="register-principles"><span><IconCheck size={16} aria-hidden="true" /> Sin juicios</span><span><IconCheck size={16} aria-hidden="true" /> A tu ritmo</span><span><IconCheck size={16} aria-hidden="true" /> Con respeto</span></div>
@@ -77,11 +82,13 @@ export default function RegisterPage({ onNavigate }) {
         <p className="register-card-eyebrow">TU BIENESTAR EMPIEZA CONTIGO</p>
         <h2 id="register-title">Crea tu cuenta</h2>
         <p className="register-description">Nos alegra que estés aquí. Empecemos por conocerte.</p>
-        <p className="register-preview-note">Crearás una cuenta de paciente para acceder a tu espacio.</p>
 
-        {preview && <div className="register-feedback" role="status"><IconCheck size={22} aria-hidden="true" /><div><strong>Tu cuenta está lista.</strong><p>Ya puedes iniciar sesión con tu correo y contraseña.</p></div></div>}
+        {preview && <div ref={resultRef} tabIndex={-1} className="register-feedback" role="status" aria-atomic="true"><IconCheck size={22} aria-hidden="true" /><div><strong>Tu cuenta está lista.</strong><p>Ya puedes iniciar sesión con tu correo y contraseña.</p></div></div>}
 
-        {failure && <p className="register-error" role="alert">{failure}</p>}
+        <GoogleSignIn onSession={onGoogleSession} onBusyChange={setBusy} disabled={busy} />
+
+        {failure && <p ref={resultRef} tabIndex={-1} className="register-error" role="alert" aria-atomic="true">{failure}</p>}
+<p className="sr-only" role="status" aria-atomic="true">{busy ? 'Creando tu cuenta. Espera un momento.' : ''}</p>
         <form onSubmit={submit} noValidate className="register-form" aria-busy={busy}>
           {fields.map(({ name, label, placeholder, Icon, autoComplete, type, password, maxLength }) => <div className="register-field" key={name}>
             <label htmlFor={'register-' + name}>{label} <span aria-hidden="true">*</span></label>
@@ -92,10 +99,11 @@ export default function RegisterPage({ onNavigate }) {
                 autoComplete={autoComplete} placeholder={placeholder} maxLength={maxLength} required disabled={busy}
                 minLength={name === 'password' ? 12 : undefined}
                 aria-invalid={Boolean(errors[name])}
-                aria-describedby={errors[name] ? name + '-error' : name === 'password' ? 'password-hint' : undefined} />
-              {name === 'password' && <button className="register-password-toggle" type="button" onClick={() => setVisible((previous) => !previous)} aria-label={visible ? 'Ocultar contraseñas' : 'Mostrar contraseñas'} aria-pressed={visible}>{visible ? <IconEyeOff size={20} /> : <IconEye size={20} />}</button>}
+                aria-describedby={[errors[name] && name + '-error', name === 'password' && 'password-hint'].filter(Boolean).join(' ') || undefined} />
+              {name === 'password' && <button className="register-password-toggle" type="button" onClick={() => setVisible((previous) => !previous)} aria-label={visible ? 'Ocultar contraseñas' : 'Mostrar contraseñas'} aria-pressed={visible} aria-controls="register-password register-confirmacion">{visible ? <IconEyeOff size={20} aria-hidden="true" /> : <IconEye size={20} aria-hidden="true" />}</button>}
             </div>
-            {errors[name] ? <p id={name + '-error'} className="register-error">{errors[name]}</p> : name === 'password' ? <p id="password-hint" className="register-hint">Al menos 12 caracteres. Puedes usar una frase fácil de recordar.</p> : null}
+            {errors[name] && <p id={name + '-error'} className="register-error">{errors[name]}</p>}
+            {name === 'password' && <p id="password-hint" className="register-hint">Al menos 12 caracteres. Puedes usar una frase fácil de recordar.</p>}
           </div>)}
 
           <button className="register-submit" type="submit" disabled={busy || preview}>{busy ? 'Creando cuenta…' : preview ? 'Cuenta creada' : 'Crear cuenta'} <IconArrowRight size={19} aria-hidden="true" /></button>

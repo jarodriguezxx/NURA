@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import {
   IconArrowLeft,
   IconArrowRight,
@@ -29,15 +29,16 @@ const steps = [
 ]
 
 function Scale({ title, value, onChange, min, max, low, high, mid }) {
+  const rangeId = useId()
   return (
     <div className="mt-5">
       <div className="flex items-center justify-between gap-3">
-        <label className={label}>{title}</label>
+        <label htmlFor={rangeId} className={label}>{title}</label>
         <span className="rounded-full bg-[#EEE7EC] px-3 py-1 text-sm font-bold text-[#581E4B]">{value} / {max}</span>
       </div>
-      <input aria-label={title} type="range" min={min} max={max} value={value}
+      <input id={rangeId} aria-describedby={rangeId + '-help'} aria-valuetext={`${value} de ${max}${value === min ? ' · ' + low : value === max ? ' · ' + high : ''}`} type="range" min={min} max={max} value={value}
         onChange={event => onChange(Number(event.target.value))} className="mt-2 w-full accent-[#7A426E]" />
-      <div className="mt-1 flex justify-between gap-4 text-[11px] text-[#827780]">
+      <div id={rangeId + '-help'} className="mt-1 flex justify-between gap-4 text-[11px] text-[#827780]">
         <span>{min} · {low}</span>
         {mid && <span className="text-center">{mid}</span>}
         <span className="text-right">{max} · {high}</span>
@@ -98,6 +99,9 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
   const [form, setForm] = useState(crearFormulario)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
+  useEffect(() => {
+    document.getElementById(saved ? 'diary-done-title' : 'diary-step-title')?.focus()
+  }, [step, saved])
 
   function change(key, value) {
     setForm(previous => ({ ...previous, [key]: value }))
@@ -106,6 +110,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
   function continuar() {
     if (!form.momento) {
       setError('Elige el momento del día para acompañar mejor tu registro.')
+      requestAnimationFrame(() => document.getElementById('diary-momento')?.focus())
       return
     }
     setError('')
@@ -147,7 +152,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
           <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-[#EEF3E9] text-[#3E623A]" aria-hidden="true">
             <IconHeart size={28} />
           </span>
-          <h2 id="diary-done-title" className="mt-5 font-serif text-2xl font-semibold text-[#40373C]">
+          <h2 id="diary-done-title" tabIndex={-1} className="mt-5 font-serif text-2xl font-semibold text-[#40373C]">
             Registro guardado, <em className="font-normal not-italic text-[#7A426E]">con cariño.</em>
           </h2>
           <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[#766C72]">
@@ -191,7 +196,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
             0{step + 1}
           </span>
           <div>
-            <h3 className="font-serif text-xl font-semibold text-[#581E4B]">{steps[step].title}</h3>
+            <h3 id="diary-step-title" tabIndex={-1} className="font-serif text-xl font-semibold text-[#581E4B]">{steps[step].title}</h3>
             <p className="mt-1 text-sm text-[#827780]">{steps[step].subtitle}</p>
           </div>
         </div>
@@ -209,7 +214,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
             <div>
               <label htmlFor="diary-momento" className={label}>Momento del día / Tipo de toma</label>
               <select id="diary-momento" value={form.momento} onChange={event => { change('momento', event.target.value); setError('') }}
-                aria-invalid={Boolean(error)} className={input}>
+                aria-invalid={Boolean(error)} aria-describedby={error ? 'diary-error' : undefined} className={input}>
                 <option value="" disabled>Selecciona una opción</option>
                 {MOMENTOS.map(momento => <option key={momento}>{momento}</option>)}
               </select>
@@ -233,8 +238,8 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
           <>
             <Scale title="¿Cuánta hambre sientes?" value={form.hambre} onChange={value => change('hambre', value)}
               min={0} max={10} low="Nada de hambre" high="Hambre extrema" />
-            <div className="mt-7">
-              <label className={label}>¿Qué tipo de hambre percibes?</label>
+            <fieldset className="mt-7">
+              <legend className={label}>¿Qué tipo de hambre percibes?</legend>
               <div className="grid gap-3 sm:grid-cols-3">
                 {TIPOS_HAMBRE.map(tipo => (
                   <button type="button" key={tipo} onClick={() => change('tipoHambre', tipo)} aria-pressed={form.tipoHambre === tipo}
@@ -248,9 +253,9 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
                 ))}
               </div>
               <p className={note}>Fisiológica: gradual · Emocional: repentina · Visual/social: estímulos o convivencia</p>
-            </div>
-            <div className="mt-7">
-              <label className={label}>¿Cómo te sientes? Puedes elegir varias opciones.</label>
+            </fieldset>
+            <fieldset className="mt-7">
+              <legend className={label}>¿Cómo te sientes? Puedes elegir varias opciones.</legend>
               <div className="flex flex-wrap gap-2">
                 {EMOCIONES.map(emocion => (
                   <button type="button" key={emocion} aria-pressed={form.emociones.includes(emocion)}
@@ -264,10 +269,10 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
                   </button>
                 ))}
               </div>
-            </div>
-            <div className="mt-7">
-              <label className={label}>¿Qué tanta atención prestaste al comer?</label>
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Atención al comer">
+            </fieldset>
+            <fieldset className="mt-7">
+              <legend className={label}>¿Qué tanta atención prestaste al comer?</legend>
+              <div className="flex flex-wrap gap-2">
                 {[1, 2, 3, 4, 5].map(nivel => (
                   <button key={nivel} type="button" onClick={() => change('atencion', nivel)} aria-pressed={form.atencion === nivel}
                     className={'flex size-12 items-center justify-center rounded-2xl border text-lg ' +
@@ -280,7 +285,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
                 ))}
               </div>
               <p className={note}>1 · Con distracciones &nbsp;—&nbsp; 5 · Plenamente presente</p>
-            </div>
+            </fieldset>
           </>
         )}
 
@@ -296,8 +301,8 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
             </div>
             <Scale title="¿Experimentaste culpa después de comer?" value={form.culpa} onChange={value => change('culpa', value)}
               min={0} max={5} low="Sin culpa" high="Culpa intensa" />
-            <div className="mt-7">
-              <label className={label}>¿Quién puede ver este registro?</label>
+            <fieldset className="mt-7">
+              <legend className={label}>¿Quién puede ver este registro?</legend>
               <div className="grid gap-3 sm:grid-cols-2">
                 <button type="button" onClick={() => change('visibilidad', 'privada')} aria-pressed={form.visibilidad === 'privada'}
                   className={'rounded-2xl border p-4 text-left text-sm transition ' +
@@ -318,11 +323,11 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
                   <small className="mt-1 block font-normal text-xs text-[#766C72]">Aparecería en el muro con tu pseudónimo. (Muro próximamente)</small>
                 </button>
               </div>
-            </div>
+            </fieldset>
           </>
         )}
 
-        {error && <p role="alert" className={errorBanner + ' mt-5'}>{error}</p>}
+        {error && <p id="diary-error" role="alert" className={errorBanner + ' mt-5'}>{error}</p>}
 
         <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-[#ECE4E7] pt-5">
           {step > 0 ? (
