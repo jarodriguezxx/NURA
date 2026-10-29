@@ -149,3 +149,14 @@ Pruebas: `backend/.venv/Scripts/python.exe backend/smoke_test.py` comprueba el m
 
 ## Acceso con Google (configuracion pendiente)
 El boton compartido de registro/login y la validacion del backend usan Google Identity Services. Solo se activa al definir GOOGLE_CLIENT_ID en backend/.env. Ver [configuracion y alcance](docs/GOOGLE_SIGNIN.md). Aplicar backend/migrations/002_google_signin.sql a volumenes existentes. No se vinculan automaticamente correos de cuentas locales. La verificacion con una cuenta real necesita crear el cliente web de Google; las pruebas locales usan firmas y certificados controlados en una base aislada.
+
+## Cuenta local de especialista para el equipo
+
+Con PostgreSQL iniciado y backend/.env configurado, ejecutar desde la raíz:
+
+```powershell
+backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+backend\.venv\Scripts\python.exe backend\seed_demo.py --local-demo
+```
+
+Crea `nutriologa@nura.com` / `demo123` con rol Nutrióloga, exclusivamente para pruebas locales. Si el correo ya existe, no modifica su contraseña ni su rol. Ver [guía de la cuenta de demostración](docs/CUENTA_DEMO.md).
