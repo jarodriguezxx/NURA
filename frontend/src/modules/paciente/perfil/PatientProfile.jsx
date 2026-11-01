@@ -63,7 +63,7 @@ export default function PatientProfile({ account, details, onSave, token }) {
     }
     onSave({ nombre, pseudonym, goals, usePseudonym: draft.usePseudonym })
     setDraft(null)
-    setNotice('Tu perfil de ejemplo se actualizó para esta sesión.')
+    setNotice('Tu perfil se actualizó.')
   }
 
   return <div className="patient-profile">
@@ -112,7 +112,7 @@ export default function PatientProfile({ account, details, onSave, token }) {
               {errors.pseudonym && <p id="patient-alias-error" className="profile-error">{errors.pseudonym}</p>}
             </> : <p className="profile-muted">{details.usePseudonym ? 'Prefieres presentarte con un pseudónimo en la comunidad.' : 'Prefieres presentarte con tu nombre en la comunidad.'}</p>}
             <div className="profile-preview"><span className="profile-preview-avatar" aria-hidden="true"><IconUser size={22} stroke={1.5} /></span><div><small>Vista previa de tu nombre en comunidad</small><strong>{usesAlias ? alias.trim() || 'Pseudónimo sin definir' : shownName}</strong></div></div>
-            <p className="profile-field-help">Esta preferencia es de ejemplo: todavía no cambia la visibilidad de publicaciones ni los permisos de acceso.</p>
+
           </section>
 
           <section className="profile-card" aria-labelledby="profile-accounts-title">
@@ -149,13 +149,13 @@ export default function PatientProfile({ account, details, onSave, token }) {
               <option>Resumen diario</option>
               <option>Resumen semanal</option>
             </select>
-            <p className="profile-field-help">Preferencias de ejemplo: todavía no se envían notificaciones reales. Quedan listas para conectar con el backend.</p>
+
           </section>
 
           {editing && <div className="profile-save-bar"><p>Guarda lo que te haga sentir a gusto.</p><div><button type="button" className="profile-secondary" onClick={cancel}>Cancelar</button><button className="profile-primary" type="submit"><IconCheck size={18} aria-hidden="true" />Guardar cambios</button></div></div>}
         </div>
       </div>
     </form>
-    <p className="profile-demo-note">Perfil de ejemplo. Los cambios se conservan al navegar dentro de tu cuenta y se restablecen al cerrar sesión o recargar.</p>
+
   </div>
 }

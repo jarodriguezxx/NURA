@@ -67,9 +67,9 @@ function FormNota({ onAgregar, autor }) {
         placeholder="Escribe con la calma de siempre; se firmará con tu nombre." className={input + ' mt-3'} />
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button type="submit" className={primary + ' disabled:cursor-not-allowed disabled:opacity-60'} disabled={texto.trim().length < 3}>
-          <IconPencil size={17} aria-hidden /> Agregar nota (ejemplo)
+          <IconPencil size={17} aria-hidden /> Agregar nota
         </button>
-        <small className="text-[11px] text-[#766C72]">Se agrega al expediente de ejemplo de esta sesión.</small>
+
       </div>
     </form>
   )
@@ -211,7 +211,7 @@ export default function ExpedientePaciente({ paciente, expediente, onChange, onV
                   {expediente.resumenIA.estado === 'Aprobado y guardado' ? <IconCheck size={14} aria-hidden /> : <IconSparkles size={14} aria-hidden />}
                   {expediente.resumenIA.estado}
                 </span>
-                {expediente.resumenIA.estado === 'Aprobado y guardado' && <small className="text-[11px] text-[#766C72]">Aprobado por {profile.nombre} · solo diseño</small>}
+                {expediente.resumenIA.estado === 'Aprobado y guardado' && <small className="text-[11px] text-[#766C72]">Aprobado por {profile.nombre}</small>}
               </div>
               {expediente.resumenIA.estado === 'Aprobado y guardado' ? (
                 <p className="mt-3 text-sm leading-relaxed text-[#40373C]">{expediente.resumenIA.texto}</p>
@@ -241,15 +241,11 @@ export default function ExpedientePaciente({ paciente, expediente, onChange, onV
               </button>
             </div>
           )}
-          <p className="mt-4 text-[11px] leading-relaxed text-[#766C72]">
-            Vista de diseño: el texto proviene de un ejemplo fijo. La IA real, su validación de precisión y la aprobación previa a guardar llegan con el backend (RF-14).
-          </p>
+
         </section>
       )}
 
-      <p className="text-[11px] leading-relaxed text-[#766C72]">
-        Expediente de ejemplo: notas y diario son ilustrativos, sin registros clínicos reales ni persistencia.
-      </p>
+
     </div>
   )
 }

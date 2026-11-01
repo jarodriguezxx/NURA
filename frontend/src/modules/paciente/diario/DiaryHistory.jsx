@@ -117,18 +117,16 @@ export default function DiaryHistory({ entries, onBack, onNew }) {
           </div>
 
           <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-[#ECE4E7] pt-5">
-            <button type="button" disabled title="Solo diseño: la edición se implementará después"
+            <button type="button" disabled title="Edición no disponible todavía"
               className="inline-flex min-h-[50px] cursor-not-allowed items-center gap-2 rounded-[16px] bg-[#581E4B] px-6 text-sm font-semibold text-white opacity-60">
               <IconPencil size={18} aria-hidden /> Editar registro · Próximamente
             </button>
-            <button type="button" disabled title="Solo diseño: la eliminación se implementará después"
+            <button type="button" disabled title="Eliminación no disponible todavía"
               className="inline-flex min-h-[50px] cursor-not-allowed items-center gap-2 rounded-[16px] border border-[#D6CDD3] px-5 text-sm font-semibold text-[#A02C41] opacity-60">
               <IconTrash size={18} aria-hidden /> Eliminar · Próximamente
             </button>
           </div>
-          <p className="mt-4 text-[11px] leading-relaxed text-[#766C72]">
-            Registro de ejemplo. La edición y la eliminación se habilitarán cuando el diario se conecte al backend.
-          </p>
+
         </section>
       </div>
     )
@@ -166,9 +164,7 @@ export default function DiaryHistory({ entries, onBack, onNew }) {
         <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6F636B]">
           Observa tus momentos por fecha y reconoce tus avances con la misma amabilidad con la que los escribiste.
         </p>
-        <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-2 text-xs font-medium text-[#6B5B65]">
-          {ordenadas.length} {ordenadas.length === 1 ? 'registro' : 'registros'} · Datos de ejemplo locales
-        </p>
+
       </header>
 
       <div className="space-y-4">
@@ -200,9 +196,7 @@ export default function DiaryHistory({ entries, onBack, onNew }) {
           )
         })}
       </div>
-      <p className="text-center text-xs leading-relaxed text-[#766C72]">
-        Historial de ejemplo: los registros guardados en esta sesión se muestran arriba, sin copias ni juicios.
-      </p>
+
     </div>
   )
 }

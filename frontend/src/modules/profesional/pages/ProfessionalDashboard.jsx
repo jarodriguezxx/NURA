@@ -43,7 +43,7 @@ const demoNoteClass = 'mt-5 text-[11px] leading-relaxed text-[#766C72]'
 const footerClass = 'mt-7 text-center text-xs text-[#796B77]'
 const noteLabelClass = 'text-[10px] font-semibold tracking-[0.12em] text-[#617223]'
 
-export default function ProfessionalDashboard({ profile, health, onLogout, token }) {
+export default function ProfessionalDashboard({ profile, onLogout, token }) {
   const [section, setSection] = useState('Inicio')
   const [citas, setCitas] = useState(crearAgendaEjemplo)
   const [disponibilidad, setDisponibilidad] = useState(crearDisponibilidadEjemplo)
@@ -60,7 +60,7 @@ export default function ProfessionalDashboard({ profile, health, onLogout, token
     <DashboardLayout
       subtitle="Tu panel profesional."
       tag="PANEL PROFESIONAL"
-      status={`React activo · ${health.backend} conectado · Perfil autorizado con JWT`}
+
       title={section === 'Inicio' ? <>Hola, <em className="font-normal not-italic text-[#7A426E]">{name}.</em></> : section}
       description={
         section === 'Inicio'
@@ -162,9 +162,7 @@ export default function ProfessionalDashboard({ profile, health, onLogout, token
                 )
               })}
             </div>
-            <p className={demoNoteClass}>
-              Lista de ejemplo. Los expedientes reales se montan con la base de datos; aquí nada se guarda al cerrar sesión.
-            </p>
+
           </>
         )
       )}

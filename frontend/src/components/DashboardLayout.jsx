@@ -20,7 +20,7 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
 
   return (
     <div className="flex min-h-screen bg-[#FCFAF2] text-[#40373C] transition-colors duration-300 dark:bg-[#1C181B] dark:text-[#E6DFE3] lg:h-screen lg:overflow-hidden lg:flex-row flex-col">
-      
+
       {/* Sidebar con soporte Dark */}
       <aside className="flex w-full flex-col gap-5 border-b border-[#ECE4E7] bg-white p-5 transition-colors duration-300 dark:border-[#383034] dark:bg-[#272024] lg:w-[250px] lg:h-screen lg:overflow-y-auto lg:shrink-0 lg:gap-8 lg:border-b-0 lg:border-r lg:p-8 lg:pr-6">
         <div>
@@ -79,9 +79,6 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
           <span className="text-xs font-semibold tracking-[0.11em] text-[#617223] dark:text-[#B1C36D]">{tag}</span>
           <div className="flex items-center gap-3">
             <ThemeToggle />
-            <span className="rounded-full border border-[#D6CDD3] px-3 py-1.5 text-[11px] text-[#766C72] dark:border-[#52444C] dark:text-[#A89CA2]">
-              Datos de ejemplo · Demo D3
-            </span>
           </div>
         </div>
 

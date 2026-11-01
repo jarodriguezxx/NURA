@@ -3,6 +3,13 @@ export const SPECIALISTS = [
   { id: 'psicologia', name: 'Lic. Valeria Ortiz', specialty: 'Psicología', title: 'Consulta de psicología' },
 ]
 
+// Local appointment window: starts at any minute, 09:00–19:00.
+// These slots remain illustrative until specialist availability is connected.
+export const BOOKING_TIMES = Array.from({ length: 601 }, (_, index) => {
+  const minutes = 9 * 60 + index
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+})
+
 export function dateKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
@@ -39,15 +46,38 @@ export function sortedAppointments(appointments) {
   return [...appointments].sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))
 }
 
+export function bookingDateError(date, now = new Date()) {
+  if (!date) return 'Selecciona una fecha para tu cita.'
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || dateKey(parseDate(date)) !== date) return 'Selecciona una fecha válida.'
+  if (date < dateKey(now)) return 'No puedes agendar una cita en una fecha pasada. Elige otra fecha.'
+  if ([0, 6].includes(parseDate(date).getDay())) return 'Los horarios disponibles son de lunes a viernes. Elige otro día.'
+  return ''
+}
+
 export function availableTimes(date, appointments, excludedId, now = new Date()) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return []
-  const day = parseDate(date)
-  if (dateKey(day) !== date || [0, 6].includes(day.getDay()) || date < dateKey(now)) return []
-  // Demo slots only. A real reservation must check availability atomically on the server.
-  return ['09:00', '10:00', '11:00', '16:00', '17:00'].filter(time =>
-    new Date(`${date}T${time}:00`) > now &&
-    !appointments.some(appointment => appointment.id !== excludedId && appointment.status !== 'Cancelada' && appointment.date === date && appointment.time === time),
-  )
+  if (bookingDateError(date, now)) return []
+  // Demo slots only. Real availability must be checked atomically on the server.
+  return BOOKING_TIMES.filter(time => {
+    const start = new Date(`${date}T${time}:00`).getTime()
+    const end = start + 50 * 60000
+    return start > now.getTime() && !appointments.some(appointment => {
+      if (appointment.id === excludedId || appointment.status === 'Cancelada' || appointment.date !== date) return false
+      const otherStart = new Date(`${appointment.date}T${appointment.time}:00`).getTime()
+      return start < otherStart + 50 * 60000 && end > otherStart
+    })
+  })
+}
+
+export function validateBooking(form, appointments, excludedId, now = new Date()) {
+  const errors = {}
+  if (!SPECIALISTS.some(person => person.id === form.specialist)) errors.specialist = 'Selecciona un especialista válido.'
+  const dateError = bookingDateError(form.date, now)
+  if (dateError) errors.date = dateError
+  else if (!availableTimes(form.date, appointments, excludedId, now).length) errors.time = 'Ya no hay horarios disponibles en esta fecha. Elige otra fecha.'
+  else if (!form.time) errors.time = 'Selecciona un horario disponible.'
+  else if (!availableTimes(form.date, appointments, excludedId, now).includes(form.time)) errors.time = 'Ese horario ya pasó o está ocupado. Elige otro horario.'
+  if (!['En línea', 'Presencial'].includes(form.modality)) errors.modality = 'Selecciona una modalidad válida.'
+  return errors
 }
 
 export function endTime(time) {

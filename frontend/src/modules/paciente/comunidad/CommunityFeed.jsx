@@ -53,7 +53,7 @@ function Acciones({ publication, onApoyar, onDetalle }) {
         className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#ECE4E7] px-3 text-[12px] font-semibold text-[#766C72] hover:border-[#7A426E]">
         <IconMessageCircle size={16} aria-hidden /> {publication.comentarios.length} {publication.comentarios.length === 1 ? 'comentario' : 'comentarios'}
       </button>
-      <button type="button" disabled title="Solo diseño: el reporte de publicaciones llegará con el backend"
+      <button type="button" disabled title="Reporte no disponible todavía"
         className="ml-auto inline-flex cursor-not-allowed items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold text-[#827780] opacity-60">
         <IconFlag size={15} aria-hidden /> Reportar
       </button>
@@ -103,7 +103,7 @@ export default function CommunityFeed({ publications, onChange, author }) {
     if (editada) {
       onChange(publications.map(publication => publication.id === editada.id ? { ...publication, texto, etiqueta: form.etiqueta } : publication))
       setSelectedId(editada.id)
-      setAviso('Tu publicación se actualizó en el muro de la cohorte (ejemplo local).')
+      setAviso('Tu publicación se actualizó en el muro de la cohorte.')
     } else {
       const nueva = {
         id: crypto.randomUUID(),
@@ -118,7 +118,7 @@ export default function CommunityFeed({ publications, onChange, author }) {
       }
       onChange([nueva, ...publications])
       setSelectedId(nueva.id)
-      setAviso('Tu publicación se compartió con tu cohorte (ejemplo local).')
+      setAviso('Tu publicación se compartió con tu cohorte.')
     }
     setView('muro')
   }
@@ -129,7 +129,7 @@ export default function CommunityFeed({ publications, onChange, author }) {
     const comentarios = [...seleccionada.comentarios, { autor: author.aliasReferido || author.nombre, cuando: 'Hoy · apenas', texto }]
     actualizar(seleccionada.id, { comentarios })
     setComment('')
-    setAviso('Tu comentario se agregó (ejemplo local).')
+    setAviso('Tu comentario se agregó.')
   }
 
   if (view === 'crear') {
@@ -208,10 +208,10 @@ export default function CommunityFeed({ publications, onChange, author }) {
                 className={primary + ' disabled:cursor-not-allowed disabled:opacity-60'}>
                 Enviar comentario
               </button>
-              <small className="text-[11px] text-[#766C72]">Comentario de ejemplo: no se guarda al cerrar sesión.</small>
+
             </div>
           </div>
-          <button type="button" disabled title="Solo diseño: el reporte de comentarios llegará con el backend"
+          <button type="button" disabled title="Reporte no disponible todavía"
             className="mt-4 inline-flex cursor-not-allowed items-center gap-1.5 text-[12px] font-semibold text-[#827780] opacity-60">
             <IconFlag size={15} aria-hidden /> Reportar un comentario · Próximamente
           </button>
@@ -246,7 +246,7 @@ export default function CommunityFeed({ publications, onChange, author }) {
         <section className={card + ' max-w-2xl'}>
           <h3 className="font-serif text-xl font-semibold text-[#581E4B]">¿Te gustaría compartir tu historia?</h3>
           <p className="mt-2 text-sm text-[#766C72]">Tu experiencia puede acompañar a otra persona. Se envía a revisión y las especialistas la leen antes de publicar.</p>
-          <form className="mt-4" onSubmit={event => { event.preventDefault(); setTestimonio(''); setAviso('Tu testimonio se envió de ejemplo: pasará a revisión antes de publicarse.') }}>
+          <form className="mt-4" onSubmit={event => { event.preventDefault(); setTestimonio(''); setAviso('Tu testimonio se preparó: pasará a revisión antes de publicarse.') }}>
             <label className={label} htmlFor="community-testimony">Tu testimonio</label>
             <textarea id="community-testimony" rows={5} maxLength={900} value={testimonio}
               onChange={event => setTestimonio(event.target.value)}
@@ -255,7 +255,7 @@ export default function CommunityFeed({ publications, onChange, author }) {
               <button type="submit" disabled={testimonio.trim().length < 20} className={primary + ' disabled:cursor-not-allowed disabled:opacity-60'}>
                 <IconCheck size={18} aria-hidden /> Enviar para revisión
               </button>
-              <small className="text-[11px] text-[#766C72]">Envío de ejemplo: la revisión llega con el backend.</small>
+
             </div>
           </form>
         </section>
@@ -304,9 +304,7 @@ export default function CommunityFeed({ publications, onChange, author }) {
           </article>
         ))}
       </div>
-      <p className="text-center text-xs leading-relaxed text-[#766C72]">
-        Muro de ejemplo: las publicaciones y comentarios se mantienen mientras navegas tu cuenta y se reinician al cerrar sesión o recargar.
-      </p>
+
     </div>
   )
 }

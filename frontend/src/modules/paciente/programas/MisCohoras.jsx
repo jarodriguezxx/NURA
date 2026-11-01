@@ -96,10 +96,10 @@ export default function MisCohoras({ events, onChangeEvents, onAgendar }) {
           <h2 className="mt-4 font-serif text-3xl font-semibold text-[#581E4B]">{curso.titulo}</h2>
           <p className="mt-2 text-sm leading-relaxed text-[#766C72]">{curso.descripcion}</p>
 
-          <div className="mt-6 aspect-video w-full overflow-hidden rounded-[20px] bg-[#40373C]" aria-label="Reproductor de video de ejemplo">
+          <div className="mt-6 aspect-video w-full overflow-hidden rounded-[20px] bg-[#40373C]" aria-label="Reproductor de video">
             <div className="flex h-full flex-col items-center justify-center gap-3 text-white/90">
               <IconPlayerPlay size={46} stroke={1.3} aria-hidden />
-              <p className="text-sm font-semibold">Video de ejemplo · se reproduce con el backend (RF-10)</p>
+
               <small className="text-xs text-white/60">Arranque en menos de 3 segundos cuando se conecte la biblioteca real.</small>
             </div>
           </div>
@@ -135,7 +135,7 @@ export default function MisCohoras({ events, onChangeEvents, onAgendar }) {
           </ol>
 
           <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-[#ECE4E7] pt-5">
-            <button type="button" disabled title="Solo diseño: la reproducción de video llega con el backend"
+            <button type="button" disabled title="Video no disponible todavía"
               className={primary + ' cursor-not-allowed opacity-60'}>
               <IconPlayerPlay size={18} aria-hidden /> Reproducir siguiente lección · Próximamente
             </button>
@@ -265,7 +265,7 @@ export default function MisCohoras({ events, onChangeEvents, onAgendar }) {
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 {inscrita ? (
                   <>
-                    <span className={pill}><IconCheck size={14} aria-hidden /> Tu lugar está reservado (ejemplo)</span>
+                    <span className={pill}><IconCheck size={14} aria-hidden /> Tu lugar está reservado</span>
                     <button type="button" className={ghost} onClick={() => declinar(evento.id, cohorte.nombre)}>Liberar mi lugar</button>
                   </>
                 ) : (
@@ -273,7 +273,7 @@ export default function MisCohoras({ events, onChangeEvents, onAgendar }) {
                     {cupoLibre(evento) === 0 ? 'Cupo lleno' : 'Inscribirme'}
                   </button>
                 )}
-                <small className="text-[11px] leading-relaxed text-[#766C72]">Inscripción de ejemplo: el control real de cupos (RF-11) llega con el backend.</small>
+
               </div>
             </section>
           )
@@ -331,9 +331,7 @@ export default function MisCohoras({ events, onChangeEvents, onAgendar }) {
           ))}
         </div>
         <button type="button" className={primary + ' mt-5'} onClick={onAgendar}>Agendar con ella <IconArrowRight size={18} aria-hidden /></button>
-        <p className="mt-4 rounded-[12px] bg-[#EEF3E9] px-4 py-3 text-[11px] leading-relaxed text-[#3E623A]">
-          Horarios de ejemplo: la validación real de traslapes (RF-08) y la sincronización llegan con el backend.
-        </p>
+
       </section>
     </div>
   )

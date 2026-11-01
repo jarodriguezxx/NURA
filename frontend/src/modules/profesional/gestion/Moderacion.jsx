@@ -96,9 +96,7 @@ export default function Moderacion({ reportes, onReportes, testimonios, onTestim
             ))}
             {!reportes.length && <p className="text-sm text-[#766C72]">No hay publicaciones reportadas. El muro está tranquilo hoy.</p>}
           </div>
-          <p className="text-[11px] leading-relaxed text-[#766C72]">
-            Moderación de ejemplo: mantener/ocultar/eliminar solo actualiza esta sesión; la sincronización del muro real llega con el backend.
-          </p>
+
         </>
       )}
 
@@ -139,9 +137,7 @@ export default function Moderacion({ reportes, onReportes, testimonios, onTestim
               ))}
             </div>
           </section>
-          <p className="text-[11px] leading-relaxed text-[#766C72]">
-            Revisión de ejemplo: publicar/rechazar actualiza tu sesión; el retiro real de testimonios llega con el backend.
-          </p>
+
         </>
       )}
     </div>

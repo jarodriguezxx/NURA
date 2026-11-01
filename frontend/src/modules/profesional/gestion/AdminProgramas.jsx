@@ -31,7 +31,7 @@ function EstadoChip({ estado }) {
 export default function AdminProgramas({ eventos, onEventos, cohortes, onCohortes, cursos, onCursos }) {
   const [tab, setTab] = useState('Cohortes y cursos')
   const [form, setForm] = useState(null) // { kind: 'cohorte' | 'curso' | 'evento', index, data }
-  const avisoReadOnly = 'Vista de diseño: al guardar se actualiza la lista de esta sesión; el backend y la base de datos harán el cambio real.'
+
 
   function abrirFormulario(kind, index = -1) {
     if (kind === 'evento') setForm({ kind, index, data: index === -1 ? { ...VACIO_EVENTO } : { ...eventos[index] } })
@@ -178,7 +178,7 @@ export default function AdminProgramas({ eventos, onEventos, cohortes, onCohorte
               <button type="button" className={ghost} onClick={() => setForm(null)}>Cancelar</button>
             </div>
           </form>
-          <p className="mt-4 text-[11px] leading-relaxed text-[#766C72]">{avisoReadOnly}</p>
+
         </section>
       </div>
     )
@@ -267,7 +267,7 @@ export default function AdminProgramas({ eventos, onEventos, cohortes, onCohorte
           <p className="text-center text-[11px] leading-relaxed text-[#766C72]">
             Cohorte y curso comparten registro: el curso vive dentro del programa de cada cohorte, y una cohorte puede tener varios. Un curso puede servir a varias cohoras sin conflicto.
           </p>
-          <p className="text-center text-[11px] leading-relaxed text-[#766C72]">{avisoReadOnly}</p>
+
         </>
       ) : (
         <>
@@ -292,9 +292,7 @@ export default function AdminProgramas({ eventos, onEventos, cohortes, onCohorte
               </article>
             ))}
           </div>
-          <p className="text-center text-[11px] leading-relaxed text-[#766C72]">
-            Eventos por cohorte (RF-11 en diseño): la lista real y su cupo se sincronizan con el backend. {avisoReadOnly}
-          </p>
+
         </>
       )}
     </div>

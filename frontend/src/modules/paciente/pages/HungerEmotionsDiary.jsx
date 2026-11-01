@@ -139,7 +139,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
         Un espacio para observar cómo te sientes antes, durante y después de comer, sin juicios ni conteos de calorías.
       </p>
       <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-2 text-xs font-medium text-[#6B5B65]">
-        <IconSparkles size={16} aria-hidden /> Vista de diseño · Tus respuestas son un ejemplo local
+        <IconSparkles size={16} aria-hidden /> Tu espacio de bienestar
       </div>
     </header>
   )
@@ -155,17 +155,12 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
           <h2 id="diary-done-title" tabIndex={-1} className="mt-5 font-serif text-2xl font-semibold text-[#40373C]">
             Registro guardado, <em className="font-normal not-italic text-[#7A426E]">con cariño.</em>
           </h2>
-          <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[#766C72]">
-            Gracias por darte este momento. Tu registro ya está en tu historial de ejemplo, y cada vez que observes
-            tus señales estás cuidando tu relación con la comida y contigo.
-          </p>
+
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
             <button type="button" className={primary} onClick={onViewHistory}>Ver mi historial <IconArrowRight size={18} aria-hidden /></button>
             <button type="button" className={ghost} onClick={registrarOtro}>Registrar otro momento</button>
           </div>
-          <p className="mt-6 rounded-[12px] bg-[#EEF3E9] px-4 py-3 text-xs leading-relaxed text-[#3E623A]">
-            Registro de ejemplo: el cambio se mantiene mientras navegas tu cuenta y se reinicia al cerrar sesión o recargar.
-          </p>
+
         </section>
         <button type="button" onClick={onBack} className="inline-flex items-center gap-2 text-sm font-semibold text-[#581E4B] hover:underline">
           <IconArrowLeft size={18} aria-hidden /> Volver a mi diario

@@ -43,7 +43,6 @@ const cardIconClass = 'flex size-11 items-center justify-center rounded-[14px] b
 const miniIconClass = 'flex size-10 items-center justify-center rounded-[12px] bg-[#ECEFDF] text-[#617223]'
 const cardTitleClass = 'mt-5 font-serif text-[19px] font-bold leading-[1.25] text-[#40373C]'
 const actionClass = 'inline-flex items-center gap-2 pt-3 text-[13px] font-semibold text-[#581E4B] hover:underline'
-const demoNoteClass = 'mt-5 text-[11px] leading-relaxed text-[#766C72]'
 const footerClass = 'mt-7 text-center text-xs text-[#796B77]'
 
 function DiaryHome({ entries, onRegister, onHistory }) {
@@ -54,7 +53,7 @@ function DiaryHome({ entries, onRegister, onHistory }) {
     <>
       <section className="relative overflow-hidden rounded-[30px] bg-[#F1ECEF] p-6 sm:p-8">
         <div className="relative z-10 max-w-2xl">
-          <span className={pillClass}>Mi diario · Vista de ejemplo</span>
+          <span className={pillClass}>Mi diario</span>
           <h2 className="mt-4 font-serif text-3xl font-semibold leading-tight text-[#581E4B] sm:text-4xl">Escuchar mi día, un momento a la vez.</h2>
           <p className="mt-3 max-w-xl text-sm leading-6 text-[#6F636B]">
             Registra cómo te sientes antes, durante y después de comer. Sin conteos, sin juicios: solo la amabilidad de observarte.
@@ -76,23 +75,19 @@ function DiaryHome({ entries, onRegister, onHistory }) {
         <article className={cardClass}>
           <span className={cardIconClass} aria-hidden="true"><IconChartLine size={20} stroke={1.5} /></span>
           <h3 className={cardTitleClass}>Mi historial</h3>
-          <p className="mt-2 text-sm leading-relaxed text-[#766C72]">
-            {entries.length} {entries.length === 1 ? 'registro de ejemplo' : 'registros de ejemplo'} en tu historial.
-            {registroHoy ? ' Ya registraste hoy; por ahora, tómate el día con calma.' : ' Si te apetece, hoy puede ser un buen momento para escribir.'}
-          </p>
+          <p className="mt-2 text-sm leading-relaxed text-[#766C72]">{entries.length} {entries.length === 1 ? 'registro' : 'registros'} en tu historial. {registroHoy ? 'Ya registraste hoy; tómate el día con calma.' : 'Hoy puede ser un buen momento para escribir.'}</p>
+
           <button className={actionClass} onClick={onHistory}>
             Ver mi historial <IconArrowRight size={16} aria-hidden="true" />
           </button>
         </article>
       </div>
-      <p className={demoNoteClass}>
-        El registro y el historial son prototipos locales: los cambios duran mientras navegas tu cuenta y se reinician al cerrar sesión o recargar.
-      </p>
+
     </>
   )
 }
 
-export default function Dashboard({ profile, health, onLogout, token }) {
+export default function Dashboard({ profile, onLogout, token }) {
   const [section, setSection] = useState('Inicio')
   const [appointments, setAppointments] = useState(createExampleAppointments)
   const [agendaDialog, setAgendaDialog] = useState(null)
@@ -107,7 +102,7 @@ export default function Dashboard({ profile, health, onLogout, token }) {
     <DashboardLayout
       subtitle="Tu bienestar, acompañado."
       tag="MI ESPACIO DE BIENESTAR"
-      status={['Mis citas', 'Mi perfil'].includes(section) ? null : `React activo · ${health.backend} conectado · Perfil autorizado con JWT`}
+
       headerActions={section === 'Mis citas' && (
         <button className="agenda-primary" onClick={() => setAgendaDialog({ kind: 'book' })}>
           <IconPlus size={20} aria-hidden="true" /> Agendar cita
@@ -152,9 +147,7 @@ export default function Dashboard({ profile, health, onLogout, token }) {
                 max="5"
                 className="mt-3 h-2.5 w-full accent-[#581E4B]"
               />
-              <small className="mt-2 block text-[11px] leading-relaxed text-[#766C72]">
-                60 % de tu meta de ejemplo
-              </small>
+
             </article>
             <article className={cardClass}>
               <span className={cardIconClass} aria-hidden="true"><IconActivity size={20} stroke={1.5} /></span>
@@ -172,7 +165,7 @@ export default function Dashboard({ profile, health, onLogout, token }) {
               <span className={eyebrowClass}>A TU RITMO</span>
               <h2 className="mt-2 font-serif text-2xl font-semibold leading-tight text-[#581E4B]">Un paso a la vez.</h2>
               <p className="text-sm leading-relaxed text-[#796B77]">
-                Consulta tus citas y conoce tus metas desde el menú. Este prototipo muestra cómo será tu espacio
+                Consulta tus citas y conoce tus metas desde el menú. Aquí encontrarás tu espacio
                 personal.
               </p>
             </div>
@@ -184,7 +177,7 @@ export default function Dashboard({ profile, health, onLogout, token }) {
         <div className="space-y-6">
           <section aria-labelledby="plan-title" className="relative overflow-hidden rounded-[30px] bg-[#F1ECEF] p-6 sm:p-8">
             <div className="relative z-10 max-w-2xl">
-              <span className={pillClass}>Mi plan · Vista de ejemplo</span>
+              <span className={pillClass}>Mi plan</span>
               <h2 id="plan-title" className="mt-4 font-serif text-3xl font-semibold leading-tight text-[#581E4B] sm:text-4xl">Mi plan de acompañamiento</h2>
               <p className="mt-3 max-w-xl text-sm leading-6 text-[#6F636B]">Un camino pensado para ti, con pequeños pasos que cuidan tu relación con la alimentación y contigo.</p>
               <div className="mt-6 border-l-2 border-[#7A426E]/40 pl-4">
@@ -235,7 +228,7 @@ export default function Dashboard({ profile, health, onLogout, token }) {
                     </li>
                   ))}
                 </ul>
-                <p className="text-xs leading-5 text-[#827780]">Metas de ejemplo · El avance todavía no se registra.</p>
+
               </section>
 
               <section className="rounded-[28px] bg-[#EAF0D8] p-6 sm:p-7">
@@ -249,7 +242,7 @@ export default function Dashboard({ profile, health, onLogout, token }) {
               </section>
             </div>
 
-            <aside className="space-y-5" aria-label="Equipo y próxima revisión de ejemplo">
+            <aside className="space-y-5" aria-label="Equipo y próxima revisión">
               <section className={cardClass}>
                 <p className={eyebrowClass}>NO ESTÁS SOLA</p>
                 <h3 className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">Tu equipo te acompaña</h3>
@@ -264,7 +257,7 @@ export default function Dashboard({ profile, health, onLogout, token }) {
                     </div>
                   ))}
                 </div>
-                <p className="mt-5 border-t border-[#ECE4E7] pt-4 text-xs leading-5 text-[#827780]">Profesionales de ejemplo para esta vista de diseño.</p>
+
               </section>
 
               <section className={cardClass}>
@@ -272,7 +265,7 @@ export default function Dashboard({ profile, health, onLogout, token }) {
                 <h3 className="mt-4 font-serif text-xl font-semibold text-[#581E4B]">Próxima revisión</h3>
                 <p className="mt-3 text-lg font-semibold text-[#40373C]">Jueves · 10:00</p>
                 <p className="mt-2 text-sm leading-6 text-[#766C72]">Un espacio para conversar sobre cómo te has sentido y ajustar tus próximos pasos.</p>
-                <span className={pillClass + ' mt-4'}>En línea · Fecha de ejemplo</span>
+                <span className={pillClass + ' mt-4'}>En línea</span>
               </section>
 
               <div className="px-3 py-2">
@@ -281,7 +274,7 @@ export default function Dashboard({ profile, health, onLogout, token }) {
               </div>
             </aside>
           </div>
-          <p className="text-center text-xs leading-5 text-[#827780]">Vista de diseño con datos de ejemplo. El plan, las metas y las recomendaciones no se guardan ni representan indicaciones clínicas personalizadas.</p>
+
         </div>
       )}
       {section === 'Mi diario' && (

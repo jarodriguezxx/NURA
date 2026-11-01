@@ -44,9 +44,7 @@ export default function ProfessionalAgenda({ citas, onChangeCitas, disponibilida
       <section className={banner}>
         <p className={eyebrow}>Agenda profesional</p>
         <h2 className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">Mi semana de consultas</h2>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6F636B]">
-          Confirma, reagenda o libera tus encuentros. Los avisos automáticos a tus pacientes llegan con el backend.
-        </p>
+
       </section>
 
       <section aria-labelledby="appointments-title">
@@ -64,7 +62,7 @@ export default function ProfessionalAgenda({ citas, onChangeCitas, disponibilida
                 <dd className="flex flex-wrap gap-2">
                   {cita.estado === 'Pendiente' && <button type="button" className={primary} onClick={() => cambiarEstado(cita.id, 'Confirmada')}>Confirmar</button>}
                   {cita.estado === 'Pendiente' && (
-                    <button type="button" disabled title="Solo diseño: el reagendamiento llega con el backend"
+                    <button type="button" disabled title="Reprogramación no disponible todavía"
                       className="inline-flex min-h-[50px] cursor-not-allowed items-center rounded-[16px] border border-[#D6CDD3] px-4 text-sm font-semibold text-[#581E4B] opacity-60">
                       Reagendar
                     </button>
@@ -83,9 +81,7 @@ export default function ProfessionalAgenda({ citas, onChangeCitas, disponibilida
             </article>
           ))}
         </div>
-        <p className="mt-5 text-[11px] leading-relaxed text-[#766C72]">
-          Citas de ejemplo (29 en diseño). Sin traslapes ni reservas dobles reales: la validación de concurrencia (RF-08) requiere el backend.
-        </p>
+
       </section>
 
       <section aria-labelledby="availability-title" className={card + ' max-w-3xl'}>
@@ -136,9 +132,7 @@ export default function ProfessionalAgenda({ citas, onChangeCitas, disponibilida
           </button>
           {nuevo.inicio >= nuevo.fin && <p role="alert" className="sm:col-span-5 rounded-[12px] bg-[#F9EDF1] px-4 py-2 text-xs font-semibold text-[#A02C41]">El fin debe ser mayor que el inicio.</p>}
         </form>
-        <p className="mt-4 text-[11px] leading-relaxed text-[#766C72]">
-          Disponibilidad de ejemplo: la validación de traslapes con citas ya reservadas (RF-08) se conectará con el backend.
-        </p>
+
       </section>
     </div>
   )

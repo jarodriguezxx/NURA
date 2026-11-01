@@ -95,9 +95,7 @@ export default function Estadisticas({ cohortes, cursos, estadisticas }) {
         )}
       </section>
 
-      <p className="text-center text-[11px] leading-relaxed text-[#766C72]">
-        Métricas ilustrativas por cohorte. Los valores reales se calcularán en el backend con los datos autorizados por cada cohorte.
-      </p>
+
     </div>
   )
 }
