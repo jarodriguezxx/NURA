@@ -59,6 +59,10 @@ La migración retira de la ejecución Agent-Native, Nitro, TypeScript y Drizzle.
 
 En **Mi perfil** hay dos secciones nuevas de diseño: **Cuentas conectadas**, con tarjetas para Google y correo/calendario marcadas "Próximamente" (OAuth RF-02), y **Notificaciones y preferencias**, con toggles de recordatorios (diario, citas, cohorte, comunidad, cursos) y frecuencia. Las preferencias son de ejemplo: no se envían notificaciones ni se conecta ninguna autorización real.
 
+## Perfil editable, foto, contraseña y eliminación de cuenta
+
+GET /perfil ahora entrega también ocupacion, descripcion, tiene_avatar, creada_con_google, vinculada, pseudonimo, usar_pseudonimo, metas y telefono. POST /perfil/actualizar guarda nombre, ocupación (80), descripción (500), pseudónimo (32), metas (hasta cinco de 120 caracteres) y teléfono (7 a 20 caracteres), sin cambiar correo ni rol; los campos no enviados conservan su valor y enviarlos vacíos los borra. POST /perfil/contrasena exige la contraseña actual; POST /perfil/avatar admite PNG, JPG o WebP hasta 6 MB y GET /perfil/avatar entrega los bytes; POST /perfil/avatar/eliminar la quita. POST /perfil/eliminar borra la cuenta con doble confirmación: contraseña actual para cuentas con contraseña y ventana de Google con desafío de un solo uso para las creadas con Google. La migración backend/migrations/002_google_signin.sql y backend/migrations/003_perfil_usuario.sql (o docker-init/07-perfil.sql en volúmenes nuevos) crean usuario_avatar, ocupacion, descripcion, creada_con_google, pseudonimo, usar_pseudonimo, metas y telefono. El pseudónimo y las metas ahora persisten en PostgreSQL y alimentan la comunidad con el alias referido. Verificación: backend/perfil_smoke_test.py sobre una base temporal nura_auth_test_*.
+
 ## Comprobaciones
 
 Desde la raíz: npm.cmd run build y npm.cmd run lint.

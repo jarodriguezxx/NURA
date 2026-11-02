@@ -1,31 +1,42 @@
 import { useEffect, useRef, useState } from 'react'
-import { IconBell, IconBrandGoogle, IconCheck, IconHeart, IconLeaf, IconLock, IconMail, IconPencil, IconShieldCheck, IconTarget, IconUser, IconX } from '@tabler/icons-react'
+import { IconBell, IconBrandGoogle, IconCheck, IconHeart, IconLeaf, IconLock, IconMail, IconPencil, IconShieldCheck, IconTarget, IconTrash, IconUser, IconX } from '@tabler/icons-react'
 import './profile.css'
+import ProfileAvatar from '../../autenticacion/components/ProfileAvatar.jsx'
+import ProfileAboutFields from '../../autenticacion/components/ProfileAboutFields.jsx'
+import PasswordChange from '../../autenticacion/components/PasswordChange.jsx'
+import AccountDelete from '../../autenticacion/components/AccountDelete.jsx'
 import GoogleAccountLink from '../../autenticacion/components/GoogleAccountLink.jsx'
 
 const suggestedGoals = ['Comer con más calma', 'Cuidar mi descanso', 'Conocer mis emociones']
 
-export default function PatientProfile({ account, details, onSave, token }) {
+export default function PatientProfile({ account, details, onSave, token, onAccountDeleted }) {
   const [draft, setDraft] = useState(null)
   const [errors, setErrors] = useState({})
   const [notice, setNotice] = useState('')
+  const [alerta, setAlerta] = useState('')
+  const [avatars, setAvatars] = useState(null)
   const [alerts, setAlerts] = useState({ diario: true, citas: true, cohorte: true, comunidad: false, cursos: false })
   const [alertaFrecuencia, setAlertaFrecuencia] = useState('Resumen diario')
   const nameInput = useRef(null)
   const editing = draft !== null
   const shownName = (draft?.nombre || details.nombre).trim() || account.nombre
-  const initials = shownName.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()
   const alias = editing ? draft.pseudonym : details.pseudonym
   const usesAlias = editing ? draft.usePseudonym : details.usePseudonym
+  const about = {
+    ocupacion: editing ? draft.ocupacion : details.ocupacion || '',
+    descripcion: editing ? draft.descripcion : details.descripcion || '',
+  }
+  const sinContrasena = Boolean(account.creada_con_google)
 
   useEffect(() => {
     if (editing) nameInput.current?.focus()
   }, [editing])
 
   function edit() {
-    setDraft({ nombre: details.nombre, pseudonym: details.pseudonym, usePseudonym: details.usePseudonym, goalsText: details.goals.join('\n') })
+    setDraft({ nombre: details.nombre, pseudonym: details.pseudonym, usePseudonym: details.usePseudonym, goalsText: details.goals.join('\n'), ocupacion: details.ocupacion || '', descripcion: details.descripcion || '', telefono: details.telefono || '' })
     setErrors({})
     setNotice('')
+    setAlerta('')
   }
 
   function change(field, value) {
@@ -37,6 +48,7 @@ export default function PatientProfile({ account, details, onSave, token }) {
     setDraft(null)
     setErrors({})
     setNotice('Los cambios sin guardar se descartaron.')
+    setAlerta('')
   }
 
   function addGoal(goal) {
@@ -51,27 +63,45 @@ export default function PatientProfile({ account, details, onSave, token }) {
     const nombre = draft.nombre.trim().replace(/\s+/g, ' ')
     const pseudonym = draft.pseudonym.trim()
     const goals = [...new Set(draft.goalsText.split('\n').map(goal => goal.trim()).filter(Boolean))]
+    const ocupacion = draft.ocupacion.trim()
+    const descripcion = draft.descripcion.trim()
+    const telefono = draft.telefono.trim()
     const nextErrors = {}
     if (nombre.length < 2 || nombre.length > 100) nextErrors.nombre = 'Escribe un nombre de entre 2 y 100 caracteres.'
     if (pseudonym && (pseudonym.length < 2 || pseudonym.length > 32)) nextErrors.pseudonym = 'Usa entre 2 y 32 caracteres para tu pseudónimo.'
     if (goals.length > 5 || goals.some(goal => goal.length > 120)) nextErrors.goalsText = 'Escribe hasta cinco metas de máximo 120 caracteres cada una.'
+    if (telefono && !/^[\d+()\-\s]{7,20}$/.test(telefono)) nextErrors.telefono = 'Escribe un teléfono válido de 7 a 20 caracteres.'
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length) {
       if (nextErrors.nombre) nameInput.current?.focus()
-      else document.getElementById(nextErrors.pseudonym ? 'patient-alias' : 'patient-goals')?.focus()
+      else document.getElementById(nextErrors.pseudonym ? 'patient-alias' : nextErrors.telefono ? 'patient-telefono' : 'patient-goals')?.focus()
       return
     }
-    onSave({ nombre, pseudonym, goals, usePseudonym: draft.usePseudonym })
-    setDraft(null)
-    setNotice('Tu perfil se actualizó.')
+    Promise.resolve(
+      onSave({ nombre, pseudonym, goals, usePseudonym: draft.usePseudonym, ocupacion, descripcion, telefono }),
+    ).then(() => {
+      setDraft(null)
+      setNotice('Tu perfil se actualizó.')
+      setAlerta('')
+    }).catch(failure => {
+      setNotice('')
+      setAlerta(failure?.message || 'No se pudo guardar tu perfil en este momento. Intenta de nuevo.')
+    })
   }
+
+  function cambiarFoto(tieneAvatar) {
+    setAvatars(prev => ({ ...prev, tieneAvatar: Boolean(tieneAvatar) }))
+  }
+
+  const shownAvatar = avatars?.tieneAvatar ?? Boolean(account.tiene_avatar)
 
   return <div className="patient-profile">
     {notice && <div role="status" className="profile-notice"><IconCheck size={19} aria-hidden="true" /><span>{notice}</span><button onClick={() => setNotice('')} aria-label="Cerrar aviso"><IconX size={18} /></button></div>}
+    {alerta && <div role="alert" className="profile-notice profile-notice-alert"><IconX size={19} aria-hidden="true" /><span>{alerta}</span><button onClick={() => setAlerta('')} aria-label="Cerrar aviso"><IconX size={18} /></button></div>}
     <form onSubmit={submit} noValidate>
       <div className="profile-columns">
         <aside className="profile-card profile-identity" aria-label="Resumen de mi perfil">
-          <span className="profile-avatar" aria-hidden="true">{initials}</span>
+          <ProfileAvatar token={token} nombre={shownName} hasAvatar={shownAvatar} actions={editing} onChanged={cambiarFoto} />
           <h2>{shownName}</h2>
           <span className="profile-role">{account.rol}</span>
           <p className="profile-email"><IconMail size={17} aria-hidden="true" />{account.correo}</p>
@@ -88,7 +118,9 @@ export default function PatientProfile({ account, details, onSave, token }) {
             {editing ? <div className="profile-fields">
               <div><label htmlFor="patient-name">Nombre completo</label><input ref={nameInput} id="patient-name" autoComplete="name" maxLength={100} value={draft.nombre} onChange={event => change('nombre', event.target.value)} aria-invalid={Boolean(errors.nombre)} aria-describedby={errors.nombre ? 'patient-name-error' : undefined} />{errors.nombre && <p id="patient-name-error" className="profile-error">{errors.nombre}</p>}</div>
               <div><label htmlFor="patient-email">Correo electrónico</label><input id="patient-email" type="email" value={account.correo} readOnly aria-describedby="patient-email-help" /><p id="patient-email-help" className="profile-field-help">Este es tu correo de acceso. Su edición estará disponible más adelante.</p></div>
-            </div> : <dl className="profile-data"><div><dt>Nombre completo</dt><dd>{details.nombre}</dd></div><div><dt>Correo electrónico</dt><dd>{account.correo}</dd></div></dl>}
+              <div><label htmlFor="patient-telefono">Teléfono celular <span className="profile-optional">(opcional)</span></label><input id="patient-telefono" type="tel" autoComplete="tel" maxLength={20} placeholder="Por ejemplo: +52 81 1234 5678" value={draft.telefono} onChange={event => change('telefono', event.target.value)} aria-invalid={Boolean(errors.telefono)} aria-describedby={errors.telefono ? 'patient-telefono-error' : 'patient-telefono-help'} />{errors.telefono ? <p id="patient-telefono-error" className="profile-error">{errors.telefono}</p> : <p id="patient-telefono-help" className="profile-field-help">Solo con el fin de contactarte por tus citas.</p>}</div>
+            </div> : <dl className="profile-data"><div><dt>Nombre completo</dt><dd>{details.nombre}</dd></div><div><dt>Correo electrónico</dt><dd>{account.correo}</dd></div><div><dt>Teléfono celular</dt><dd>{details.telefono || 'Sin agregar todavía.'}</dd></div></dl>}
+            <ProfileAboutFields id="patient" values={about} change={change} editing={editing} errors={errors} />
             <p className="profile-account-note"><IconLock size={15} aria-hidden="true" />Tu rol y tu correo de acceso se mantienen sin cambios.</p>
           </section>
 
@@ -115,16 +147,26 @@ export default function PatientProfile({ account, details, onSave, token }) {
 
           </section>
 
+          {editing && <div className="profile-save-bar"><p>Guarda lo que te haga sentir a gusto.</p><div><button type="button" className="profile-secondary" onClick={cancel}>Cancelar</button><button className="profile-primary" type="submit"><IconCheck size={18} aria-hidden="true" />Guardar cambios</button></div></div>}
+
+          {!editing && <>
           <section className="profile-card" aria-labelledby="profile-accounts-title">
             <div className="profile-section-heading"><span className="profile-section-icon"><IconBrandGoogle size={21} stroke={1.5} aria-hidden="true" /></span><div><span className="profile-eyebrow">TUS CONEXIONES</span><h2 id="profile-accounts-title">Cuentas conectadas</h2></div></div>
             <p className="profile-muted">Conecta Google para entrar con el mismo correo de tu cuenta NURA.</p>
-            <GoogleAccountLink token={token} email={account.correo} />
-            <div className="profile-linked-account">
-              <span className="profile-linked-logo" aria-hidden="true"><IconMail size={19} /></span>
-              <div><strong>Correo y calendario</strong><small>Sincronizar tus citas con tu calendario personal.</small></div>
-              <span className="profile-linked-status">Próximamente</span>
+            <div className="profile-linked-accounts">
+              <GoogleAccountLink token={token} email={account.correo} />
+              <div className="profile-linked-account">
+                <span className="profile-linked-logo" aria-hidden="true"><IconMail size={19} /></span>
+                <div><strong>Correo y calendario</strong><small>Sincronizar tus citas con tu calendario personal.</small></div>
+                <span className="profile-linked-status">Próximamente</span>
+              </div>
             </div>
           </section>
+
+          {!sinContrasena && <section className="profile-card" aria-labelledby="profile-password-title">
+            <div className="profile-section-heading"><span className="profile-section-icon"><IconLock size={21} stroke={1.5} aria-hidden="true" /></span><div><span className="profile-eyebrow">TU SEGURIDAD</span><h2 id="profile-password-title">Tu contraseña</h2></div></div>
+            <PasswordChange token={token} />
+          </section>}
 
           <section className="profile-card" aria-labelledby="profile-notifications-title">
             <div className="profile-section-heading"><span className="profile-section-icon"><IconBell size={21} stroke={1.5} aria-hidden="true" /></span><div><span className="profile-eyebrow">A TU RITMO</span><h2 id="profile-notifications-title">Notificaciones y preferencias</h2></div></div>
@@ -152,7 +194,11 @@ export default function PatientProfile({ account, details, onSave, token }) {
 
           </section>
 
-          {editing && <div className="profile-save-bar"><p>Guarda lo que te haga sentir a gusto.</p><div><button type="button" className="profile-secondary" onClick={cancel}>Cancelar</button><button className="profile-primary" type="submit"><IconCheck size={18} aria-hidden="true" />Guardar cambios</button></div></div>}
+          <section className="profile-card" aria-labelledby="profile-delete-title">
+            <div className="profile-section-heading"><span className="profile-section-icon profile-danger-icon"><IconTrash size={21} stroke={1.5} aria-hidden="true" /></span><div><span className="profile-eyebrow">TUS DECISIONES</span><h2 id="profile-delete-title">Cerrar tu cuenta</h2></div></div>
+            <AccountDelete token={token} account={account} onDeleted={onAccountDeleted} />
+          </section>
+          </>}
         </div>
       </div>
     </form>

@@ -8,7 +8,31 @@
 .google-error { color: #8a2743; font-size: .82rem; line-height: 1.5; margin-top: .75rem; }
 .google-error button { background: transparent; border: 0; color: #581e4b; padding: .4rem 0; font: inherit; text-decoration: underline; cursor: pointer; }
 
-.google-account-link { display: grid; gap: 14px; margin-top: 18px; }
+.google-account-link { display: grid; gap: 12px; margin-top: 18px; }
 .google-account-link p { font-size: .9rem; line-height: 1.6; }
 .google-account-link label { font-size: .875rem; font-weight: 600; }
 .google-account-link input { width: 100%; box-sizing: border-box; border: 1px solid #b9a7b5; border-radius: 12px; padding: 12px; background: transparent; color: inherit; }
+
+/* Fila estilo "Correo y calendario": logo + texto + estado. */
+.google-row { display: flex; gap: 14px; align-items: center; border: 1px solid #ece4e7; border-radius: 15px; padding: 16px; background: #fdfafb; }
+.google-row-logo { display: grid; width: 42px; height: 42px; flex-shrink: 0; place-items: center; border-radius: 13px; background: #eff2e5; color: #617223; }
+.google-row > div { min-width: 0; flex: 1; }
+.google-row strong { display: block; font-size: 13px; font-weight: 500; }
+.google-row small { display: block; margin-top: 5px; color: #766c72; font-size: 11px; line-height: 1.7; }
+.google-status { flex-shrink: 0; border-radius: 30px; padding: 5px 12px; background: #f0eaed; color: #76616f; font-size: 10px; font-weight: 600; }
+.google-status[data-estado="vinculado"] { background: #eff3e0; color: #4d601c; }
+.google-status-action { border: 0; font: inherit; font-size: 10px; font-weight: 600; cursor: pointer; background: #581e4b; color: #fdf7f0; padding: 7px 14px; }
+.google-status-action:hover { background: #6d2c5e; }
+.google-status-action:disabled { opacity: .55; cursor: default; }
+
+.google-account-form { display: grid; gap: 14px; }
+.google-account-form p { margin: 0; color: #766c72; font-size: .82rem; line-height: 1.7; }
+.google-account-form label { font-size: .8rem; color: #581e4b; }
+.google-account-form input { border: 1px solid #d6cdd3; background: #fffefd; }
+.google-account-form input:focus { border-color: #7a426e; outline: none; }
+.google-confirm { width: 100%; min-height: 44px; border: 0; border-radius: 14px; background: #581e4b; color: #fdf7f0; font: inherit; font-weight: 600; cursor: pointer; }
+.google-confirm:hover { background: #6d2c5e; }
+.google-confirm:disabled { opacity: .55; cursor: default; }
+.google-account-alert { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; border-radius: 15px; background: #f8e9ea; padding: 12px 16px; color: #8a2743; font-size: .82rem; }
+.google-account-alert span { display: flex; align-items: center; gap: 8px; }
+.google-account-alert button { border: 0; background: transparent; color: #581e4b; font: inherit; font-size: .8rem; text-decoration: underline; cursor: pointer; }

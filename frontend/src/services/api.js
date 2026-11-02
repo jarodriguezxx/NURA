@@ -1,4 +1,4 @@
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '')
+export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '')
 
 export async function request(path, { token, ...options } = {}) {
   let response
@@ -14,6 +14,21 @@ export async function request(path, { token, ...options } = {}) {
   }
   let data
   try { data = await response.json() } catch { throw new Error('El servidor devolvió una respuesta inesperada.') }
-  if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'No se pudo completar la solicitud.')
+  if (!response.ok) throw new Error(messageFrom(data))
   return data
+}
+
+// Pydantic answers validation errors with a detail array; surface it in Spanish.
+function messageFrom(data) {
+  const detail = data && data.detail
+  if (typeof detail === 'string') return detail
+  if (Array.isArray(detail)) {
+    const textos = detail.map(entry => {
+      const campo = (entry.loc || []).filter(x => x !== 'body').pop()
+      const lugar = campo ? `${campo === 'metas' ? 'las metas' : campo === 'pseudonimo' ? 'el pseudónimo' : campo === 'telefono' ? 'el teléfono' : campo === 'usar_pseudonimo' ? 'el pseudónimo' : `«${campo}»`}: ` : ''
+      return lugar + (entry.msg || 'valor inválido')
+    })
+    return 'Revisa estos datos: ' + [...new Set(textos)].join('; ') + '.'
+  }
+  return 'No se pudo completar la solicitud.'
 }

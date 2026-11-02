@@ -2,6 +2,8 @@
 -- PostgreSQL database dump
 --
 
+\connect patients_db;
+
 \restrict gM9Pgmp1v9qGOfyvyf2vsdT7uEklni2eZum7BOg4PbJtj9y0Ig0UbVBF0N6JDuG
 
 -- Dumped from database version 18.6 (Debian 18.6-1.pgdg13+2)

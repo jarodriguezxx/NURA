@@ -2,6 +2,8 @@
 -- PostgreSQL database dump
 --
 
+\connect schedule_db;
+
 \restrict IGyFc2ZXr96sXWDfzpfROpdSzpIQn7mPohxNYxj3fZwV8gOlNbP9K9agiJNAGLt
 
 -- Dumped from database version 18.6 (Debian 18.6-1.pgdg13+2)

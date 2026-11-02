@@ -2,6 +2,8 @@
 -- PostgreSQL database dump
 --
 
+\connect diary_db;
+
 \restrict N7X9fSg0AAnxPg4uIxfgkxzm2jXPWxP3pk1bpZ7MK2tidtRkxQcJRWU5stnDSN4
 
 -- Dumped from database version 18.6 (Debian 18.6-1.pgdg13+2)

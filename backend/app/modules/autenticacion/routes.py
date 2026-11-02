@@ -1,6 +1,6 @@
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Request, Response, File, UploadFile
 from fastapi.security import HTTPAuthorizationCredentials
-from .schemas import LoginRequest, RegisterRequest, GoogleLoginRequest, GoogleLinkRequest
+from .schemas import LoginRequest, RegisterRequest, GoogleLoginRequest, GoogleLinkRequest, ProfileUpdateRequest, ProfilePasswordRequest, ProfileDeleteRequest
 from .service import authenticated_profile, create_session, register_user, security
 
 router = APIRouter(tags=["Autenticación"])
@@ -16,6 +16,42 @@ def perfil(credentials: HTTPAuthorizationCredentials | None = Depends(security))
 @router.post("/registro", status_code=201)
 def registro(datos: RegisterRequest):
     return register_user(datos.nombre, datos.correo, datos.password)
+
+
+@router.post("/perfil/actualizar")
+def perfil_actualizar(datos: ProfileUpdateRequest, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    from .service import update_profile
+    return update_profile(credentials, datos)
+
+
+@router.post("/perfil/contrasena")
+def perfil_contrasena(datos: ProfilePasswordRequest, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    from .service import change_password
+    return change_password(credentials, datos)
+
+
+@router.post("/perfil/avatar")
+def perfil_avatar(avatar: UploadFile = File(...), credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    from .service import set_avatar
+    return set_avatar(credentials, avatar)
+
+
+@router.post("/perfil/avatar/eliminar")
+def perfil_avatar_eliminar(response: Response, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    from .service import remove_avatar
+    return remove_avatar(credentials, response)
+
+
+@router.get("/perfil/avatar")
+def perfil_avatar_ver(credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    from .service import avatar_response
+    return avatar_response(credentials)
+
+
+@router.post("/perfil/eliminar")
+def perfil_eliminar(datos: ProfileDeleteRequest, request: Request, response: Response, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    from .service import delete_account
+    return delete_account(credentials, request, response, datos)
 
 
 @router.get("/auth/google/config")

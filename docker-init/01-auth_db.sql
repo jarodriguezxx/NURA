@@ -2,6 +2,8 @@
 -- PostgreSQL database dump
 --
 
+\connect auth_db;
+
 \restrict KOlfPVR5QoYQlqjYuml0mRynGaEsw9RdgjwhIjZOe28J4nMF9y4c85p1weD72w0
 
 -- Dumped from database version 18.6 (Debian 18.6-1.pgdg13+2)

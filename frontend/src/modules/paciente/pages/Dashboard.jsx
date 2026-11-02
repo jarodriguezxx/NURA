@@ -22,6 +22,7 @@ import DiaryHistory from '../diario/DiaryHistory.jsx'
 import { crearEntradasEjemplo } from '../diario/diarioModel.js'
 import HungerEmotionsDiary from './HungerEmotionsDiary.jsx'
 import PatientProfile from '../perfil/PatientProfile.jsx'
+import { updateProfile } from '../../../services/perfil.js'
 import MisCohoras from '../programas/MisCohoras.jsx'
 import { crearEventosEjemplo } from '../programas/programasModel.js'
 import { createExampleAppointments } from '../agenda/agendaModel.js'
@@ -95,9 +96,31 @@ export default function Dashboard({ profile, onLogout, token }) {
   const [entries, setEntries] = useState(crearEntradasEjemplo)
   const [publicaciones, setPublicaciones] = useState(crearPublicacionesEjemplo)
   const [eventos, setEventos] = useState(crearEventosEjemplo)
-  const [patientDetails, setPatientDetails] = useState(() => ({ nombre: profile.nombre, pseudonym: '', usePseudonym: true, goals: [] }))
+  const [patientDetails, setPatientDetails] = useState(() => ({
+    nombre: profile.nombre, pseudonym: profile.pseudonimo || '', usePseudonym: profile.usar_pseudonimo ?? true,
+    goals: profile.metas ?? [], ocupacion: profile.ocupacion || '', descripcion: profile.descripcion || '',
+    telefono: profile.telefono || '',
+  }))
   const displayedProfile = { ...profile, nombre: patientDetails.nombre }
   const name = patientDetails.nombre.split(' ')[0]
+
+  async function guardarPerfil(valores) {
+    const data = await updateProfile(token, {
+      nombre: valores.nombre,
+      ocupacion: valores.ocupacion ?? '',
+      descripcion: valores.descripcion ?? '',
+      pseudonimo: valores.pseudonym ?? '',
+      usar_pseudonimo: valores.usePseudonym ?? true,
+      metas: valores.goals ?? [],
+      telefono: valores.telefono ?? '',
+    })
+    setPatientDetails(previous => ({
+      ...previous,
+      nombre: data.nombre, pseudonym: data.pseudonimo, usePseudonym: data.usar_pseudonimo,
+      goals: data.metas ?? [], ocupacion: data.ocupacion || '', descripcion: data.descripcion || '',
+      telefono: data.telefono || '',
+    }))
+  }
   return (
     <DashboardLayout
       subtitle="Tu bienestar, acompañado."
@@ -309,7 +332,7 @@ export default function Dashboard({ profile, onLogout, token }) {
         />
       )}
       {section === 'Mi perfil' && (
-        <PatientProfile token={token} account={profile} details={patientDetails} onSave={setPatientDetails} />
+        <PatientProfile token={token} account={profile} details={patientDetails} onSave={guardarPerfil} onAccountDeleted={onLogout} />
       )}
       <footer className={footerClass}>NURA · Acompañamiento nutricional y psicológico</footer>
     </DashboardLayout>

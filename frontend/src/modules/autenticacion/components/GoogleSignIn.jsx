@@ -41,14 +41,14 @@ const coordinator = hotData?.googleCoordinator ?? createGoogleCoordinator(async 
 })
 if (hotData) hotData.googleCoordinator = coordinator
 
-export default function GoogleSignIn({ onSession, onBusyChange, disabled = false, linkToken, password }) {
+export default function GoogleSignIn({ onSession, onBusyChange, disabled = false, linkToken, deleteToken, password }) {
   const container = useRef(null)
-  const callbacks = useRef({ onSession, onBusyChange, disabled, linkToken, password })
+  const callbacks = useRef({ onSession, onBusyChange, disabled, deleteToken, linkToken, password })
   const pending = useRef(false)
   const [status, setStatus] = useState('loading')
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
-  callbacks.current = { onSession, onBusyChange, disabled, linkToken, password }
+  callbacks.current = { onSession, onBusyChange, disabled, deleteToken, linkToken, password }
 
   useEffect(() => {
     let active = true
@@ -66,10 +66,12 @@ export default function GoogleSignIn({ onSession, onBusyChange, disabled = false
             setStatus('busy')
             setError('')
             try {
+              const deleting = Boolean(callbacks.current.deleteToken)
               const linking = Boolean(callbacks.current.linkToken)
-              const session = await request(linking ? '/auth/google/link' : '/auth/google', {
-                method: 'POST', credentials: 'include', token: callbacks.current.linkToken,
-                body: JSON.stringify(linking ? { credential, password: callbacks.current.password } : { credential }),
+              const endpoint = deleting ? '/perfil/eliminar' : linking ? '/auth/google/link' : '/auth/google'
+              const session = await request(endpoint, {
+                method: 'POST', credentials: 'include', token: callbacks.current.deleteToken || callbacks.current.linkToken,
+                body: JSON.stringify(deleting ? { credential } : linking ? { credential, password: callbacks.current.password } : { credential }),
               })
               coordinator.consume()
               if (active) await callbacks.current.onSession(session)

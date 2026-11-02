@@ -20,6 +20,7 @@
 .profile-sections { display: grid; gap: 20px; min-width: 0; }
 .profile-section-heading { display: flex; align-items: center; gap: 13px; }
 .profile-section-icon { display: grid; width: 42px; height: 42px; flex-shrink: 0; place-items: center; border-radius: 13px; background: #eff2e5; color: #617223; }
+.profile-danger-icon { background: #f8e9ea; color: #a02c41; }
 .profile-eyebrow { color: #617223; font-size: 10px; font-weight: 600; letter-spacing: .12em; }
 .profile-section-heading h2 { margin: 4px 0 0; color: #581e4b; font-family: Georgia, serif; font-size: 23px; line-height: 1.2; font-weight: 500; }
 .profile-data, .profile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 24px; }
@@ -40,6 +41,7 @@
 .profile-preview small { display: block; margin-bottom: 5px; color: #766c72; font-size: 10px; line-height: 1.5; }
 .profile-preview strong { display: block; overflow-wrap: anywhere; color: #581e4b; font-size: 13px; font-weight: 500; }
 .profile-notice { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; border-radius: 13px; padding: 12px 16px; background: #eef3e9; color: #3e623a; font-size: 13px; }
+.profile-notice-alert { background: #f8e7ea; color: #a02c41; }
 .profile-notice > svg { flex-shrink: 0; }
 .profile-notice span { flex: 1; }
 .profile-notice button { display: grid; min-width: 36px; min-height: 36px; place-items: center; }
@@ -65,7 +67,9 @@
 .profile-save-bar p { color: #76616f; font-size: 12px; }
 .profile-save-bar > div { display: flex; flex-wrap: wrap; gap: 10px; }
 
-.profile-linked-accounts, .profile-alert-list { display: grid; gap: 12px; margin-top: 20px; }
+.profile-linked-accounts, .profile-alert-list { display: grid; gap: 16px; margin-top: 20px; }
+
+.profile-linked-accounts .google-account-link { margin-top: 0; }
 
 .profile-linked-account { display: flex; gap: 14px; align-items: center; border: 1px solid #ece4e7; border-radius: 15px; padding: 16px; background: #fdfafb; }
 

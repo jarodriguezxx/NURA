@@ -14,7 +14,7 @@ from .service import HASHER, _demo_mode, _public, issue_session, authenticated_u
 from argon2.exceptions import VerificationError, InvalidHashError
 
 COOKIE = "nura_google_nonce"
-COOKIE_PATH = "/auth/google"
+COOKIE_PATH = "/"
 NONCE_SECONDS = 300
 
 
@@ -132,7 +132,7 @@ def google_session(request: Request, response: Response, credential, credentials
                 # Google-only accounts have no usable local password; keep the existing NOT NULL schema.
                 password_hash = HASHER.hash(secrets.token_urlsafe(64))
                 row = conn.execute(
-                    "INSERT INTO public.usuario (nombre, correo, contrasena, tipo) VALUES (%s,%s,%s,'Paciente') RETURNING id_usuario,nombre,correo,tipo",
+                    "INSERT INTO public.usuario (nombre, correo, contrasena, tipo, creada_con_google) VALUES (%s,%s,%s,'Paciente',true) RETURNING id_usuario,nombre,correo,tipo",
                     (identity["name"], identity["email"], password_hash),
                 ).fetchone()
                 conn.execute("INSERT INTO public.cuenta_social (id_usuario,proveedor,sujeto_proveedor) VALUES (%s,'google',%s)", (row["id_usuario"], identity["subject"]))
@@ -153,3 +153,24 @@ def link_status(credentials, response):
         linked = conn.execute("SELECT 1 FROM public.cuenta_social WHERE id_usuario=%s AND proveedor='google'", (user_id,)).fetchone()
     response.headers["Cache-Control"] = "no-store"
     return {"linked": bool(linked)}
+
+
+def verified_deletion_identity(request: Request, credential, expected_email):
+    """Confirm a destructive action with a fresh, single-use Google identity.
+
+    Only verifies; the caller consumes the nonce inside the destructive transaction."""
+    require_enabled()
+    require_origin(request)
+    nonce = request.cookies.get(COOKIE, "")
+    if not nonce or len(nonce) > 128:
+        raise HTTPException(401, "La solicitud de Google venció. Pulsa el botón e intenta de nuevo.")
+    with connection() as conn:
+        exists = conn.execute(
+            "SELECT 1 FROM public.google_login_nonce WHERE nonce_hash=%s AND expires_at > now()",
+            (_digest(nonce),)).fetchone()
+    if not exists:
+        raise HTTPException(401, "La solicitud de Google venció o ya fue utilizada. Intenta de nuevo.")
+    identity = verified_claims(credential, nonce)
+    if identity["email"] != expected_email:
+        raise HTTPException(409, "Elige la cuenta de Google con el mismo correo de tu cuenta NURA.")
+    return identity

@@ -12,6 +12,12 @@ import {
   IconUser,
 } from '@tabler/icons-react'
 import GoogleAccountLink from '../../autenticacion/components/GoogleAccountLink.jsx'
+import ProfileAvatar from '../../autenticacion/components/ProfileAvatar.jsx'
+import ProfileAboutFields from '../../autenticacion/components/ProfileAboutFields.jsx'
+import PasswordChange from '../../autenticacion/components/PasswordChange.jsx'
+import AccountDelete from '../../autenticacion/components/AccountDelete.jsx'
+import { updateProfile } from '../../../services/perfil.js'
+import { IconTrash } from '@tabler/icons-react'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import ProfessionalAgenda from '../agenda/ProfessionalAgenda.jsx'
 import ExpedientePaciente from '../expediente/ExpedientePaciente.jsx'
@@ -55,7 +61,28 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
   const [estadisticasCohorte] = useState(crearEstadisticasCohorte)
   const [reportes, setReportes] = useState(REPORTES_INICIALES)
   const [testimonios, setTestimonios] = useState(TESTIMONIOS_EN_REVISION.map(testimonio => ({ ...testimonio, estado: 'En revisión' })))
+  const [avatarTiene, setAvatarTiene] = useState(null)
+  const [sobre, setSobre] = useState(null)
+  const [sobreMensaje, setSobreMensaje] = useState('')
+  const [sobreError, setSobreError] = useState('')
+  const [sobreOcupado, setSobreOcupado] = useState(false)
   const name = profile.nombre.split(' ')[0]
+
+  async function guardarSobre(event) {
+    event.preventDefault()
+    setSobreError('')
+    setSobreOcupado(true)
+    try {
+      const data = await updateProfile(token, { nombre: profile.nombre, ocupacion: sobre.ocupacion, descripcion: sobre.descripcion })
+      setSobre(null)
+      setSobreMensaje('Tus datos se actualizaron.')
+      return data
+    } catch (failure) {
+      setSobreError(failure?.message || 'No se pudo actualizar en este momento. Intenta de nuevo.')
+    } finally {
+      setSobreOcupado(false)
+    }
+  }
   return (
     <DashboardLayout
       subtitle="Tu panel profesional."
@@ -180,22 +207,57 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
         <Estadisticas cohortes={cohortes} cursos={cursos} estadisticas={estadisticasCohorte} />
       )}
       {section === 'Perfil' && (
-        <section className={cardClass + ' max-w-[650px]'}>
-          <h2 className="font-serif text-[28px] font-semibold text-[#581E4B]">Datos de tu cuenta profesional</h2>
-          <dl>
-            <dt className={noteLabelClass + ' mt-5'}>NOMBRE</dt>
-            <dd className="mt-1.5 font-semibold break-words">{profile.nombre}</dd>
-            <dt className={noteLabelClass + ' mt-5'}>CORREO ELECTRÓNICO</dt>
-            <dd className="mt-1.5 font-semibold break-words">{profile.correo}</dd>
-            <dt className={noteLabelClass + ' mt-5'}>ROL</dt>
-            <dd className="mt-1.5 font-semibold break-words">{profile.rol}</dd>
-          </dl>
-          <GoogleAccountLink token={token} email={profile.correo} />
-          <p className="mt-3 text-sm leading-relaxed text-[#766C72]">
-            Estos datos provienen de tu perfil autenticado. La configuración profesional y el panel
-            interdisciplinario compartido están como siguiente integración.
-          </p>
-        </section>
+        <div className="grid gap-5 max-w-[720px]">
+          <section className={cardClass}>
+            <div className="flex flex-wrap items-start justify-between gap-5">
+              <ProfileAvatar token={token} nombre={profile.nombre} hasAvatar={avatarTiene ?? Boolean(profile.tiene_avatar)} actions={sobre !== null} onChanged={setAvatarTiene} />
+              <div className="min-w-[240px] flex-1">
+                <h2 className="font-serif text-[24px] font-semibold text-[#581E4B]">{profile.nombre}</h2>
+                <span className={noteLabelClass}>ROL</span>
+                <p className="mt-1 text-sm font-semibold text-[#40373C]">{profile.rol}</p>
+                <span className={noteLabelClass + ' block mt-4'}>CORREO ELECTRÓNICO</span>
+                <p className="mt-1 text-sm font-semibold break-words text-[#40373C]">{profile.correo}</p>
+              </div>
+            </div>
+            <div className="mt-7">
+              {sobre
+                ? <form onSubmit={guardarSobre} noValidate>
+                  <ProfileAboutFields id="professional" values={sobre} change={(campo, valor) => setSobre(actual => ({ ...actual, [campo]: valor }))} editing />
+                  {sobreError && <p role="alert" className="account-error">{sobreError}</p>}
+                  <div className="account-danger-actions">
+                    <button type="button" className="account-secondary" disabled={sobreOcupado} onClick={() => { setSobre(null); setSobreError('') }}>Cancelar</button>
+                    <button type="submit" className="account-primary" disabled={sobreOcupado}>Guardar cambios</button>
+                  </div>
+                </form>
+                : <>
+                  <ProfileAboutFields id="professional" values={{ ocupacion: profile.ocupacion || '', descripcion: profile.descripcion || '' }} editing={false} />
+                  <div className="account-danger-actions">
+                    <button type="button" className="account-secondary" onClick={() => setSobre({ ocupacion: profile.ocupacion || '', descripcion: profile.descripcion || '' })}>Editar mis datos</button>
+                  </div>
+                </>}
+              {sobreMensaje && <p role="status" className="account-status">{sobreMensaje}</p>}
+            </div>
+            <p className="mt-6 text-sm leading-relaxed text-[#766C72]">
+              Estos datos provienen de tu perfil autenticado. La configuración profesional y el panel
+              interdisciplinario compartido están como siguiente integración.
+            </p>
+          </section>
+          <section className={cardClass}>
+            <h2 className="font-serif text-[24px] font-semibold text-[#581E4B]">Tu contraseña</h2>
+            <PasswordChange token={token} />
+          </section>
+          <section className={cardClass}>
+            <div className="flex items-center gap-3">
+              <span className="flex size-11 items-center justify-center rounded-[14px] bg-[#F8E9EA] text-[#A02C41]" aria-hidden="true"><IconTrash size={21} stroke={1.5} /></span>
+              <h2 className="font-serif text-[24px] font-semibold text-[#581E4B]">Cerrar tu cuenta</h2>
+            </div>
+            <AccountDelete token={token} account={profile} onDeleted={onLogout} />
+          </section>
+          <section className={cardClass}>
+            <h2 className="font-serif mt-0 font-semibold text-[#581E4B]">Cuentas conectadas</h2>
+            <GoogleAccountLink token={token} email={profile.correo} />
+          </section>
+        </div>
       )}
       <footer className={footerClass}>NURA · Acompañamiento nutricional y psicológico</footer>
     </DashboardLayout>

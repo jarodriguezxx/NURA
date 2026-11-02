@@ -2,6 +2,8 @@
 -- PostgreSQL database dump
 --
 
+\connect programs_db;
+
 \restrict nSTUOf55zQCs078pHmETG9YApiHesAVrAFNWXxI4QiyBf5LwiW6H3IlYTcN6PU4
 
 -- Dumped from database version 18.6 (Debian 18.6-1.pgdg13+2)

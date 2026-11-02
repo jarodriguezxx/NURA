@@ -65,8 +65,8 @@ class GoogleLoginTests(unittest.TestCase):
         cookie = self.client.cookies.get(service.COOKIE)
         response = self.client.post("/auth/google", json={"credential": signed})
         self.assertEqual(response.status_code, 200, response.text)
-        profile = self.client.get("/perfil", headers={"Authorization": "Bearer " + response.json()["access_token"]})
-        self.assertEqual(profile.json(), {"nombre": "Paciente Google", "correo": self.email, "rol": "Paciente"})
+        profile = self.client.get("/perfil", headers={"Authorization": "Bearer " + response.json()["access_token"]}).json()
+        self.assertEqual({key: profile[key] for key in ("nombre", "correo", "rol")}, {"nombre": "Paciente Google", "correo": self.email, "rol": "Paciente"})
         self.client.cookies.set(service.COOKIE, cookie, domain="localhost.local", path=service.COOKIE_PATH)
         self.assertEqual(self.client.post("/auth/google", json={"credential": signed}).status_code, 401)
         with connection() as conn:
@@ -111,7 +111,7 @@ class GoogleLoginTests(unittest.TestCase):
         result = self.login(self.challenge())
         self.assertEqual(result.status_code, 200)
         profile = self.client.get("/perfil", headers={"Authorization": "Bearer " + result.json()["access_token"]}).json()
-        self.assertEqual(profile, {"nombre": "Cuenta conservada", "correo": self.email, "rol": "Nutrióloga"})
+        self.assertEqual({key: profile[key] for key in ("nombre", "correo", "rol")}, {"nombre": "Cuenta conservada", "correo": self.email, "rol": "Nutrióloga"})
         self.assertEqual(self.client.post("/login", json={"correo": self.email, "password": password}).status_code, 200)
         with connection() as conn:
             self.assertEqual(conn.execute("SELECT id_usuario FROM public.cuenta_social WHERE sujeto_proveedor=%s", (self.subject,)).fetchone()["id_usuario"], user_id)
