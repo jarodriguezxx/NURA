@@ -12,11 +12,14 @@ import uuid
 from types import SimpleNamespace
 from unittest.mock import patch
 import jwt
+import psycopg
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 from app.main import app
 from app.modules.autenticacion import google_service as service
+from app.modules.autenticacion.service import HASHER
+from psycopg.rows import dict_row
 
 CLIENT_ID = "nura-test.apps.googleusercontent.com"
 ORIGIN = "http://localhost:5173"
@@ -127,19 +130,26 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["pseudonimo"], "Almita")
         self.assertEqual(response.json()["metas"], ["Comer con más calma", "Dormir mejor"])
-        self.assertEqual(response.json()["telefono"], "+52 81 1234 5678")
+        self.assertEqual(response.json()["telefono"], "8112345678")
 
         guardado = self.client.get("/perfil", headers=self.auth(token)).json()
         self.assertEqual(guardado["pseudonimo"], "Almita")
         self.assertEqual(guardado["metas"], ["Comer con más calma", "Dormir mejor"])
-        self.assertEqual(guardado["telefono"], "+52 81 1234 5678")
+        self.assertEqual(guardado["telefono"], "8112345678")
 
         # Narrow clients (professionals) send only about-fields; private fields survive.
         response = self.client.post("/perfil/actualizar", json={"nombre": "Alma Alias", "ocupacion": "Docente", "descripcion": ""},
                                     headers=self.auth(token))
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["telefono"], "+52 81 1234 5678")
+        self.assertEqual(response.json()["telefono"], "8112345678")
         self.assertEqual(response.json()["pseudonimo"], "Almita")
+
+        # Accept separators and the national prefix; storage keeps 10 digits.
+        response = self.client.post("/perfil/actualizar",
+                                    json={"nombre": "Alma Alias", "telefono": "81-1234-5678"},
+                                    headers=self.auth(token))
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["telefono"], "8112345678")
 
         # Clearing empty values erases them again.
         response = self.client.post("/perfil/actualizar",
@@ -218,6 +228,97 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(vieja.status_code, 401)
         nueva = self.client.post("/login", json={"correo": self.correo, "password": "Nueva-clave-1234"})
         self.assertEqual(nueva.status_code, 200, nueva.text)
+
+    def connect(self):
+        return psycopg.connect(
+            host=os.environ.get("DB_HOST", "127.0.0.1"), port=os.environ.get("DB_PORT", "5433"),
+            dbname=os.environ.get("DB_NAME", "auth_db"), user=os.environ.get("DB_USER", "admin"),
+            password=os.environ.get("DB_PASSWORD", ""), row_factory=dict_row, connect_timeout=5,
+        )
+
+    def cuenta_especialista(self, cedula="NUT-TEST-0001"):
+        correo = f"especialista_{uuid.uuid4().hex[:10]}@cuentas.nura.dev"
+        with self.connect() as conn:
+            fila = conn.execute(
+                "INSERT INTO public.usuario (nombre, correo, contrasena, tipo, creada_con_google, must_change_password) "
+                "VALUES (%s, %s, %s, %s, false, true) RETURNING id_usuario",
+                ("Especialista Prueba", correo, HASHER.hash("Clave-larga-2026"), "Nutrióloga"),
+            ).fetchone()
+            conn.execute(
+                "INSERT INTO public.especialistas (id_usuario, cedula_profesional, telefono, descripcion, estado) "
+                "VALUES (%s, %s, %s, %s, true)",
+                (fila["id_usuario"], cedula, "5551234567", "Acompañamiento nutricional."),
+            )
+        session = self.client.post("/login", json={"correo": correo, "password": "Clave-larga-2026"})
+        self.assertEqual(session.status_code, 200, session.text)
+        return session.json()["access_token"], correo
+
+    def test_especialista_administrada_no_puede_eliminar_su_cuenta(self):
+        token, _ = self.cuenta_especialista()
+        respuesta = self.client.post("/perfil/eliminar", json={"contrasena": "Clave-larga-2026"}, headers=self.auth(token))
+        self.assertEqual(respuesta.status_code, 403, respuesta.text)
+
+    def test_especialista_gestiona_solo_datos_autogestionables(self):
+        token, _ = self.cuenta_especialista()
+        perfil = self.client.get("/perfil", headers=self.auth(token)).json()
+        self.assertEqual(perfil["rol"], "Nutrióloga")
+        self.assertEqual(perfil["cedula_profesional"], "NUT-TEST-0001")
+        self.assertTrue(perfil["must_change_password"])
+        respuesta = self.client.post("/perfil/especialista", json={"telefono": "5551234567", "descripcion": "Acompañamiento nutricional."},
+                                    headers=self.auth(token))
+        self.assertEqual(respuesta.status_code, 200, respuesta.text)
+        actualizado = self.client.get("/perfil", headers=self.auth(token)).json()
+        self.assertEqual(actualizado["telefono"], "5551234567")
+        self.assertEqual(actualizado["descripcion"], "Acompañamiento nutricional.")
+        # La especialista gestiona solo teléfono y descripción; los datos sensibles quedan bloqueados.
+        self.assertEqual(self.client.post("/perfil/especialista", json={"nombre": "Otra Persona"}, headers=self.auth(token)).status_code, 422)
+        self.assertEqual(self.client.post("/perfil/especialista", json={"cedula_profesional": "MED-1"}, headers=self.auth(token)).status_code, 422)
+        # La contraseña temporal se consume con el flujo de cambio obligatorio.
+        cambio = self.client.post("/perfil/contrasena", json={"contrasena_actual": "Clave-larga-2026", "contrasena": "Nueva-clave-1234"},
+                                 headers=self.auth(token))
+        self.assertEqual(cambio.status_code, 200, cambio.text)
+        self.assertFalse(self.client.get("/perfil", headers=self.auth(token)).json()["must_change_password"])
+
+    def cuenta_admin(self):
+        correo = f"admin_{uuid.uuid4().hex[:10]}@cuentas.nura.dev"
+        with self.connect() as conn:
+            with conn.transaction():
+                conn.execute(
+                    "INSERT INTO public.admins (nombre, correo, contrasena) VALUES (%s, %s, %s)",
+                    ("Admin Prueba", correo, HASHER.hash("Clave-admin-2026")),
+                )
+        session = self.client.post("/admin/login", json={"correo": correo, "password": "Clave-admin-2026"})
+        self.assertEqual(session.status_code, 200, session.text)
+        return session.json()["access_token"], correo
+
+    def test_admin_alta_exige_telefono_de_diez_digitos(self):
+        token, _ = self.cuenta_admin()
+        base = {"correo": f"nueva_{uuid.uuid4().hex[:10]}@cuentas.nura.dev", "rol": "Psicóloga",
+                "cedula_profesional": "PSY-" + uuid.uuid4().hex[:7].upper(), "nombre": "Nueva Especialista"}
+        sin_telefono = self.client.post("/admin/especialistas", json=base, headers=self.auth(token))
+        self.assertEqual(sin_telefono.status_code, 422, sin_telefono.text)
+        self.assertIn("10 dígitos", sin_telefono.json()["detail"], sin_telefono.text)
+        for telefono in ["1234", "hola", "81 1234 5678 9012"]:
+            respuesta = self.client.post("/admin/especialistas", json={**base, "telefono": telefono}, headers=self.auth(token))
+            self.assertEqual(respuesta.status_code, 422, f"{telefono} → {respuesta.text}")
+        buena = self.client.post("/admin/especialistas",
+                                 json={**base, "telefono": "81-1234-5678", "descripcion": "Atención clínica."},
+                                 headers=self.auth(token))
+        self.assertEqual(buena.status_code, 201, buena.text)
+        self.assertEqual(buena.json()["telefono"], "8112345678")
+        id_usuario = buena.json()["id_usuario"]
+        edicion = self.client.patch(f"/admin/especialistas/{id_usuario}",
+                                    json={"telefono": "+52 81 9581 0000"}, headers=self.auth(token))
+        self.assertEqual(edicion.status_code, 200, edicion.text)
+        lista = self.client.get("/admin/especialistas", headers=self.auth(token)).json()
+        fila = next(item for item in lista if item["id_usuario"] == id_usuario)
+        self.assertEqual(fila["telefono"], "8195810000")
+
+    def test_admin_endpoints_exigen_cuenta_administradora(self):
+        self.assertEqual(self.client.get("/admin/especialistas").status_code, 401)
+        self.assertEqual(self.client.get("/admin/perfil").status_code, 401)
+        respuesta = self.client.post("/admin/login", json={"correo": "admin-provisional-xyz@example.com", "password": "cualquier-clave-123"})
+        self.assertEqual(respuesta.status_code, 401, respuesta.text)
 
     def test_eliminar_cuenta_con_contrasena(self):
         contrasena = "Se-elimina-una-vez-1"

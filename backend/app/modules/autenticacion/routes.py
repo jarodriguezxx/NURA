@@ -1,12 +1,13 @@
 from fastapi import APIRouter, Depends, Request, Response, File, UploadFile
 from fastapi.security import HTTPAuthorizationCredentials
-from .schemas import LoginRequest, RegisterRequest, GoogleLoginRequest, GoogleLinkRequest, ProfileUpdateRequest, ProfilePasswordRequest, ProfileDeleteRequest
-from .service import authenticated_profile, create_session, register_user, security
+from .schemas import (LoginRequest, RegisterRequest, GoogleLoginRequest, GoogleLinkRequest, ProfileUpdateRequest, ProfilePasswordRequest, ProfileDeleteRequest, SpecialistProfileUpdate, AdminLoginRequest, AdminCreateSpecialist, AdminUpdateSpecialist, AdminResetPassword, AdminUpdateEstado)
+from .service import (authenticated_profile, create_session, register_user, security, authenticated_admin_id, admin_profile, list_specialists, create_specialist, update_specialist, reset_specialist_password, unlink_specialist_google, set_specialist_estado, update_specialist_profile)
 
 router = APIRouter(tags=["Autenticación"])
 
 @router.post("/login")
 def login(datos: LoginRequest):
+    from .service import create_session
     return create_session(datos.correo, datos.password)
 
 @router.get("/perfil")
@@ -22,6 +23,12 @@ def registro(datos: RegisterRequest):
 def perfil_actualizar(datos: ProfileUpdateRequest, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
     from .service import update_profile
     return update_profile(credentials, datos)
+
+
+@router.post("/perfil/especialista")
+def perfil_especialista(datos: SpecialistProfileUpdate, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    from .service import update_specialist_profile
+    return update_specialist_profile(credentials, datos)
 
 
 @router.post("/perfil/contrasena")
@@ -52,6 +59,64 @@ def perfil_avatar_ver(credentials: HTTPAuthorizationCredentials | None = Depends
 def perfil_eliminar(datos: ProfileDeleteRequest, request: Request, response: Response, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
     from .service import delete_account
     return delete_account(credentials, request, response, datos)
+
+
+@router.post("/admin/login")
+def admin_login(datos: AdminLoginRequest):
+    from .service import create_admin_session
+    return create_admin_session(datos.correo, datos.password)
+
+
+@router.get("/admin/perfil")
+def admin_perfil(credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    from .service import admin_profile
+    return admin_profile(credentials)
+
+
+@router.get("/admin/especialistas")
+def admin_list_especialistas(credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    from .service import authenticated_admin_id
+    authenticated_admin_id(credentials)
+    return list_specialists()
+
+
+@router.post("/admin/especialistas", status_code=201)
+def admin_create_especialista(datos: AdminCreateSpecialist, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    from .service import authenticated_admin_id
+    authenticated_admin_id(credentials)
+    return create_specialist(datos)
+
+
+@router.patch("/admin/especialistas/{id}")
+def admin_update_especialista(id: int, datos: AdminUpdateSpecialist, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    from .service import authenticated_admin_id
+    authenticated_admin_id(credentials)
+    update_specialist(id, datos)
+    return {"actualizado": True}
+
+
+@router.post("/admin/especialistas/{id}/contrasena")
+def admin_reset_password(id: int, datos: AdminResetPassword, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    from .service import authenticated_admin_id
+    authenticated_admin_id(credentials)
+    reset_specialist_password(id, datos.contrasena)
+    return {"mensaje": "Se estableció una contraseña temporal. La especialista debe cambiarla en su próximo acceso."}
+
+
+@router.post("/admin/especialistas/{id}/google/unlink")
+def admin_unlink_google(id: int, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    from .service import authenticated_admin_id
+    authenticated_admin_id(credentials)
+    unlink_specialist_google(id)
+    return {"unlinked": True}
+
+
+@router.patch("/admin/especialistas/{id}/estado")
+def admin_set_estado(id: int, datos: AdminUpdateEstado, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    from .service import authenticated_admin_id
+    authenticated_admin_id(credentials)
+    set_specialist_estado(id, datos.estado)
+    return {"estado": datos.estado}
 
 
 @router.get("/auth/google/config")

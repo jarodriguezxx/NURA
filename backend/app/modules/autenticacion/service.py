@@ -17,6 +17,9 @@ HASHER = PasswordHasher()
 DUMMY_HASH = HASHER.hash(secrets.token_urlsafe(32))
 AVATAR_TYPES = ("image/png", "image/jpeg", "image/webp")
 AVATAR_MAX_BYTES = 6 * 1024 * 1024
+ADMIN_ROLE = "Admin"
+SPECIALIST_ROLES = ("Nutrióloga", "Psicóloga")
+SPECIALIST_TIPOS = ("nutrióloga", "psicóloga")
 
 
 def _demo_mode():
@@ -26,20 +29,40 @@ def _demo_mode():
     return mode == "demo"
 
 
-def _public(row):
-    roles = {"paciente": "Paciente", "nutrióloga": "Nutrióloga", "nutriologo": "Nutrióloga",
-             "nutricionista": "Nutrióloga", "nutriólogo": "Nutrióloga", "nutriologa": "Nutrióloga",
-             "psicóloga": "Psicóloga", "psicólogo": "Psicóloga", "psicologo": "Psicóloga", "psicologa": "Psicóloga"}
-    role = roles.get(row["tipo"].strip().lower())
-    if role is None:
+_ROLES = {"paciente": "Paciente", "nutrióloga": "Nutrióloga", "nutriologo": "Nutrióloga",
+          "nutricionista": "Nutrióloga", "nutriólogo": "Nutrióloga", "nutriologa": "Nutrióloga",
+          "psicóloga": "Psicóloga", "psicólogo": "Psicóloga", "psicologo": "Psicóloga", "psicologa": "Psicóloga"}
+
+
+def _rol_por_tipo(tipo):
+    rol = _ROLES.get(str(tipo).strip().lower())
+    if rol is None:
         raise HTTPException(403, "La cuenta no tiene un rol habilitado.")
-    return {"nombre": row["nombre"], "correo": row["correo"], "rol": role}
+    return rol
 
 
-_PROFILE_COLUMNS = ("u.nombre, u.correo, u.tipo, u.ocupacion, u.descripcion, u.creada_con_google, "
-                    "u.pseudonimo, u.usar_pseudonimo, u.metas, u.telefono, "
-                    "EXISTS (SELECT 1 FROM public.usuario_avatar a WHERE a.id_usuario = u.id_usuario) AS tiene_avatar, "
-                    "EXISTS (SELECT 1 FROM public.cuenta_social s WHERE s.id_usuario = u.id_usuario AND s.proveedor = 'google') AS vinculada")
+def _public(row):
+    return {"nombre": row["nombre"], "correo": row["correo"], "rol": _rol_por_tipo(row["tipo"])}
+
+
+def _public_admin(row):
+    return {"nombre": row["nombre"], "correo": row["correo"], "rol": ADMIN_ROLE}
+
+
+_SPECIALIST_COLUMNS = (
+    "u.id_usuario, u.nombre, u.correo, u.tipo, u.ocupacion, u.creada_con_google, u.must_change_password, "
+    "e.cedula_profesional, e.telefono, e.descripcion, e.estado, "
+    "EXISTS (SELECT 1 FROM public.usuario_avatar a WHERE a.id_usuario = u.id_usuario) AS tiene_avatar, "
+    "EXISTS (SELECT 1 FROM public.cuenta_social s WHERE s.id_usuario = u.id_usuario AND s.proveedor = 'google') AS vinculada"
+)
+
+_PROFILE_COLUMNS = (
+    "u.nombre, u.correo, u.tipo, u.ocupacion, u.descripcion, u.creada_con_google, "
+    "u.pseudonimo, u.usar_pseudonimo, u.metas, u.telefono, u.must_change_password, "
+    "EXISTS (SELECT 1 FROM public.usuario_avatar a WHERE a.id_usuario = u.id_usuario) AS tiene_avatar, "
+    "EXISTS (SELECT 1 FROM public.cuenta_social s WHERE s.id_usuario = u.id_usuario AND s.proveedor = 'google') AS vinculada, "
+    "EXISTS (SELECT 1 FROM public.especialistas e WHERE e.id_usuario = u.id_usuario AND e.estado = true) AS activo"
+)
 
 
 def _complete(row):
@@ -49,7 +72,17 @@ def _complete(row):
                 creada_con_google=bool(row["creada_con_google"]), vinculada=bool(row["vinculada"]),
                 pseudonimo=row["pseudonimo"] or "", usar_pseudonimo=bool(row["usar_pseudonimo"]),
                 metas=metas, telefono=row["telefono"] or "",
-                tiene_avatar=bool(row.get("tiene_avatar")))
+                must_change_password=bool(row["must_change_password"]), tiene_avatar=bool(row.get("tiene_avatar")))
+    return data
+
+
+def _complete_specialist(row):
+    data = _public(row)
+    data.update(ocupacion=row["ocupacion"] or "", descripcion=row["descripcion"] or "",
+                telefono=row["telefono"] or "", cedula_profesional=row["cedula_profesional"] or "",
+                creada_con_google=bool(row["creada_con_google"]), vinculada=bool(row.get("vinculada")),
+                must_change_password=bool(row["must_change_password"]), tiene_avatar=bool(row.get("tiene_avatar")),
+                activo=bool(row.get("estado")))
     return data
 
 
@@ -59,13 +92,30 @@ def _clear(value, limit):
     return value[:limit] or None
 
 
+TELEFONO_MSJ = "Escribe un teléfono celular de 10 dígitos (por ejemplo: 81-1234-5678)."
+
+
+def _telefono_digits(value):
+    """Deja solo dígitos y descarta el prefijo nacional +52/52 cuando acompaña a los 10 dígitos."""
+    digitos = re.sub(r"\D", "", value or "")
+    if len(digitos) == 12 and digitos.startswith("52"):
+        digitos = digitos[2:]
+    return digitos
+
+
 def _telefono(value):
-    telefono = (value or "").strip()
-    if not telefono:
+    """Normaliza a 10 dígitos exactos; rechaza cualquier otra longitud."""
+    digitos = _telefono_digits(value)
+    if len(digitos) != 10:
+        raise HTTPException(422, TELEFONO_MSJ)
+    return digitos
+
+
+def _telefono_opcional(value):
+    """Acepta vacío (borra el dato) y normaliza si trae contenido."""
+    if not (value or "").strip():
         return ""
-    if not re.fullmatch(r"[0-9+()\-\s]{7,20}", telefono):
-        raise HTTPException(422, "Escribe un teléfono válido de 7 a 20 caracteres (números, espacios, +, - o paréntesis).")
-    return telefono
+    return _telefono(value)
 
 
 def register_user(nombre, correo, password):
@@ -103,42 +153,101 @@ def create_session(correo: str, password: str):
         if HASHER.check_needs_rehash(row["contrasena"]):
             conn.execute("UPDATE public.usuario SET contrasena = %s WHERE id_usuario = %s",
                          (HASHER.hash(password), row["id_usuario"]))
-    return issue_session(row["id_usuario"])
+    return issue_session(row["id_usuario"], _public(row)["rol"])
 
 
-def issue_session(user_id):
+def create_admin_session(correo: str, password: str):
+    if _demo_mode():
+        raise HTTPException(503, "La sesión de administrador requiere activar PostgreSQL en el backend.")
+    correo = str(correo).strip().lower()
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT id_admin, nombre, correo, contrasena FROM public.admins WHERE lower(correo) = %s",
+            (correo,),
+        ).fetchone()
+    if row is None:
+        raise HTTPException(401, "Credenciales incorrectas")
+    try:
+        HASHER.verify(row["contrasena"], password)
+    except (VerificationError, InvalidHashError):
+        raise HTTPException(401, "Credenciales incorrectas") from None
+    return issue_session(row["id_admin"], ADMIN_ROLE)
+
+
+def issue_session(user_id, rol=None):
+    if rol is None:
+        with connection() as conn:
+            row = conn.execute("SELECT tipo FROM public.usuario WHERE id_usuario = %s", (user_id,)).fetchone()
+        rol = _rol_por_tipo(row["tipo"]) if row is not None else "Paciente"
     token = jwt.encode({"sub": str(user_id),
+                        "rol": rol,
                         "exp": datetime.now(timezone.utc) + timedelta(seconds=TOKEN_TTL)},
                        SECRET_KEY, algorithm="HS256")
     return {"access_token": token, "token_type": "bearer", "expires_in": TOKEN_TTL}
 
 
-
-def authenticated_profile(credentials: HTTPAuthorizationCredentials | None):
-    if _demo_mode():
-        from .demo import authenticated_profile as demo_profile
-        return demo_profile(credentials)
-    user_id = authenticated_user_id(credentials)
-    with connection() as conn:
-        row = conn.execute("SELECT %s FROM public.usuario u WHERE u.id_usuario = %%s" % _PROFILE_COLUMNS,
-                           (user_id,)).fetchone()
-    if row is None:
-        raise HTTPException(401, "Sesión inválida o expirada", headers={"WWW-Authenticate": "Bearer"})
-    return _complete(row)
-
-
-def authenticated_user_id(credentials):
+def _decode_token(credentials):
     try:
         if credentials is None:
             raise jwt.InvalidTokenError()
-        payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=["HS256"],
-                             options={"require": ["exp", "sub"]})
-        user_id = int(payload["sub"])
-        if user_id <= 0:
-            raise ValueError()
+        return jwt.decode(credentials.credentials, SECRET_KEY, algorithms=["HS256"],
+                          options={"require": ["exp", "sub"]})
     except (jwt.InvalidTokenError, ValueError, TypeError, OverflowError):
         raise HTTPException(401, "Sesión inválida o expirada", headers={"WWW-Authenticate": "Bearer"}) from None
+
+
+def authenticated_user_id(credentials):
+    payload = _decode_token(credentials)
+    try:
+        user_id = int(payload["sub"])
+        if user_id <= 0 or payload.get("rol") == ADMIN_ROLE:
+            raise ValueError()
+    except (ValueError, TypeError, OverflowError):
+        raise HTTPException(401, "Sesión inválida o expirada", headers={"WWW-Authenticate": "Bearer"}) from None
     return user_id
+
+
+def authenticated_admin_id(credentials):
+    payload = _decode_token(credentials)
+    try:
+        admin_id = int(payload["sub"])
+        if admin_id <= 0 or payload.get("rol") != ADMIN_ROLE:
+            raise ValueError()
+    except (ValueError, TypeError, OverflowError):
+        raise HTTPException(401, "Sesión inválida o expirada", headers={"WWW-Authenticate": "Bearer"}) from None
+    with connection() as conn:
+        row = conn.execute("SELECT id_admin, nombre, correo FROM public.admins WHERE id_admin = %s", (admin_id,)).fetchone()
+    if row is None:
+        raise HTTPException(401, "Sesión inválida o expirada", headers={"WWW-Authenticate": "Bearer"})
+    return row["id_admin"]
+
+
+def authenticated_profile(credentials):
+    if _demo_mode():
+        from .demo import authenticated_profile as demo_profile
+        return demo_profile(credentials)
+    payload = _decode_token(credentials)
+    with connection() as conn:
+        if payload.get("rol") == ADMIN_ROLE:
+            row = conn.execute("SELECT id_admin, nombre, correo FROM public.admins WHERE id_admin = %s", (int(payload["sub"]),)).fetchone()
+            if row is None:
+                raise HTTPException(401, "Sesión inválida o expirada", headers={"WWW-Authenticate": "Bearer"})
+            return _public_admin(row)
+        user_id = int(payload["sub"])
+        row = conn.execute("SELECT %s FROM public.usuario u WHERE u.id_usuario = %%s" % _PROFILE_COLUMNS,
+                           (user_id,)).fetchone()
+        if row is None:
+            raise HTTPException(401, "Sesión inválida o expirada", headers={"WWW-Authenticate": "Bearer"})
+        if str(row["tipo"]).strip().lower() in SPECIALIST_TIPOS:
+            specialist = conn.execute(
+                "SELECT %s FROM public.usuario u JOIN public.especialistas e ON e.id_usuario = u.id_usuario "
+                "WHERE u.id_usuario = %%s" % _SPECIALIST_COLUMNS,
+                (user_id,),
+            ).fetchone()
+            if specialist is None or not specialist["estado"]:
+                raise HTTPException(403, "La cuenta de especialista está inactiva.")
+            return _complete_specialist(specialist)
+    return _complete(row)
 
 
 def update_profile(credentials, datos):
@@ -155,7 +264,7 @@ def update_profile(credentials, datos):
             raise HTTPException(422, "Elige hasta cinco metas de máximo 120 caracteres cada una.")
         metas = "\n".join(metas)
     if datos.telefono is not None:
-        telefono = _telefono(datos.telefono) or None
+        telefono = _telefono_opcional(datos.telefono) or None
     else:
         telefono = None  # keep the stored value; resolved below.
     if datos.pseudonimo is not None:
@@ -187,20 +296,60 @@ def update_profile(credentials, datos):
     return _complete(fresh)
 
 
+def update_specialist_profile(credentials, datos):
+    if _demo_mode():
+        raise HTTPException(503, "La actualización de perfil de especialista requiere activar PostgreSQL en el backend.")
+    user_id = authenticated_user_id(credentials)
+    with connection() as conn:
+        user = conn.execute("SELECT id_usuario, tipo FROM public.usuario WHERE id_usuario = %s", (user_id,)).fetchone()
+        if user is None:
+            raise HTTPException(401, "Sesión inválida o expirada", headers={"WWW-Authenticate": "Bearer"})
+        if str(user["tipo"]).strip().lower() not in SPECIALIST_TIPOS:
+            raise HTTPException(403, "Este perfil no pertenece a una cuenta de especialista.")
+        previos = conn.execute("SELECT telefono, descripcion FROM public.especialistas WHERE id_usuario = %s", (user_id,)).fetchone()
+        telefono = _telefono_opcional(datos.telefono) if datos.telefono is not None else (previos["telefono"] or "")
+        conn.execute(
+            "UPDATE public.especialistas SET telefono = %s, descripcion = %s WHERE id_usuario = %s",
+            (telefono, _clear(datos.descripcion, 500) or "", user_id),
+        )
+        fresh = conn.execute(
+            "SELECT %s FROM public.usuario u JOIN public.especialistas e ON e.id_usuario = u.id_usuario "
+            "WHERE u.id_usuario = %%s" % _SPECIALIST_COLUMNS,
+            (user_id,),
+        ).fetchone()
+    if fresh is None:
+        raise HTTPException(404, "Perfil de especialista no encontrado.")
+    return _complete_specialist(fresh)
+
+
 def change_password(credentials, datos):
     if _demo_mode():
         raise HTTPException(503, "El cambio de contraseña requiere activar PostgreSQL en el backend.")
     user_id = authenticated_user_id(credentials)
     with connection() as conn:
-        row = conn.execute("SELECT contrasena FROM public.usuario WHERE id_usuario=%s", (user_id,)).fetchone()
+        row = conn.execute(
+            "SELECT id_usuario, creada_con_google, contrasena FROM public.usuario WHERE id_usuario = %s",
+            (user_id,),
+        ).fetchone()
         if row is None:
             raise HTTPException(401, "Sesión inválida o expirada", headers={"WWW-Authenticate": "Bearer"})
+        if row["creada_con_google"]:
+            # Google-managed accounts establish a local password on first setup.
+            conn.execute(
+                "UPDATE public.usuario SET contrasena = %s, must_change_password = false WHERE id_usuario = %s",
+                (HASHER.hash(datos.contrasena), user_id),
+            )
+            return {"mensaje": "Tu contraseña se estableció."}
+        if not datos.contrasena_actual:
+            raise HTTPException(400, "Confirma tu contraseña actual antes de cambiarla.")
         try:
             HASHER.verify(row["contrasena"], datos.contrasena_actual)
         except (VerificationError, InvalidHashError):
             raise HTTPException(401, "La contraseña actual no es correcta.") from None
-        conn.execute("UPDATE public.usuario SET contrasena=%s WHERE id_usuario=%s",
-                     (HASHER.hash(datos.contrasena), user_id))
+        conn.execute(
+            "UPDATE public.usuario SET contrasena = %s, must_change_password = false WHERE id_usuario = %s",
+            (HASHER.hash(datos.contrasena), user_id),
+        )
     return {"mensaje": "Tu contraseña se actualizó."}
 
 
@@ -253,17 +402,20 @@ def delete_account(credentials, request, response, datos):
         raise HTTPException(503, "La eliminación de cuenta requiere activar PostgreSQL en el backend.")
     user_id = authenticated_user_id(credentials)
     with connection() as conn:
-        row = conn.execute("SELECT correo, contrasena FROM public.usuario WHERE id_usuario=%s", (user_id,)).fetchone()
+        row = conn.execute("SELECT correo, contrasena, tipo FROM public.usuario WHERE id_usuario=%s", (user_id,)).fetchone()
         linked = conn.execute("SELECT 1 FROM public.cuenta_social WHERE id_usuario=%s AND proveedor='google'",
                               (user_id,)).fetchone()
     if row is None:
         raise HTTPException(401, "Sesión inválida o expirada", headers={"WWW-Authenticate": "Bearer"})
+    if str(row["tipo"]).strip().lower() in SPECIALIST_TIPOS:
+        raise HTTPException(403, "Las especialistas no pueden eliminar su cuenta. El administrador gestiona su perfil.")
     nonce = None
     if datos.contrasena is not None:
         try:
             HASHER.verify(row["contrasena"], datos.contrasena)
         except (VerificationError, InvalidHashError):
             raise HTTPException(401, "La contraseña de NURA no es correcta.") from None
+        nonce = None
     elif datos.credential is not None:
         if not linked:
             raise HTTPException(400, "Tu cuenta usa contraseña. Confírmala con tu contraseña de NURA.")
@@ -284,3 +436,169 @@ def delete_account(credentials, request, response, datos):
         conn.execute("DELETE FROM public.usuario WHERE id_usuario=%s", (user_id,))
     response.headers["Cache-Control"] = "no-store"
     return {"eliminada": True}
+
+
+def admin_profile(credentials):
+    admin_id = authenticated_admin_id(credentials)
+    with connection() as conn:
+        row = conn.execute("SELECT id_admin, nombre, correo FROM public.admins WHERE id_admin = %s", (admin_id,)).fetchone()
+    if row is None:
+        raise HTTPException(401, "Sesión inválida o expirada", headers={"WWW-Authenticate": "Bearer"})
+    return _public_admin(row)
+
+
+def list_specialists():
+    if _demo_mode():
+        raise HTTPException(503, "La gestión de especialistas requiere activar PostgreSQL en el backend.")
+    with connection() as conn:
+        rows = conn.execute(
+            "SELECT u.id_usuario, u.nombre, u.correo, u.tipo, e.cedula_profesional, e.telefono, e.descripcion, e.estado "
+            "FROM public.usuario u JOIN public.especialistas e ON e.id_usuario = u.id_usuario "
+            "WHERE lower(u.tipo) IN ('nutrióloga', 'psicóloga') ORDER BY u.id_usuario",
+        ).fetchall()
+    return [
+        {
+            "id_usuario": row["id_usuario"],
+            "nombre": row["nombre"],
+            "correo": row["correo"],
+            "rol": _public(row)["rol"],
+            "cedula_profesional": row["cedula_profesional"] or "",
+            "telefono": row["telefono"] or "",
+            "descripcion": row["descripcion"] or "",
+            "estado": bool(row["estado"]),
+        }
+        for row in rows
+    ]
+
+
+def create_specialist(datos):
+    if _demo_mode():
+        raise HTTPException(503, "La creación de especialistas requiere activar PostgreSQL en el backend.")
+    nombre = " ".join((datos.nombre or "").split())
+    if not 2 <= len(nombre) <= 120:
+        raise HTTPException(422, "Escribe el nombre legal completo (2 a 120 caracteres).")
+    cedula = datos.cedula_profesional.strip()
+    if not 5 <= len(cedula) <= 20:
+        raise HTTPException(422, "Escribe la cédula profesional (5 a 20 caracteres).")
+    telefono = _telefono(datos.telefono)  # obligatorio en el alta del admin.
+    temp_password = secrets.token_urlsafe(12)
+    password_hash = HASHER.hash(temp_password)
+    try:
+        with connection() as conn:
+            duplicada = conn.execute(
+                "SELECT id_usuario FROM public.especialistas WHERE cedula_profesional = %s LIMIT 1",
+                (cedula,),
+            ).fetchone()
+            if duplicada is not None:
+                raise HTTPException(409, "Esa cédula profesional ya está registrada.")
+            row = conn.execute(
+                "INSERT INTO public.usuario (nombre, correo, contrasena, tipo, creada_con_google, must_change_password) "
+                "VALUES (%s, %s, %s, %s, false, true) RETURNING id_usuario, nombre, correo, tipo",
+                (nombre, str(datos.correo).strip().lower(), password_hash, datos.rol),
+            ).fetchone()
+            conn.execute(
+                "INSERT INTO public.especialistas (id_usuario, cedula_profesional, telefono, descripcion, estado) "
+                "VALUES (%s, %s, %s, %s, %s) RETURNING id_usuario",
+                (row["id_usuario"], cedula, telefono, _clear(datos.descripcion, 500) or "", True),
+            )
+    except UniqueViolation:
+        raise HTTPException(409, "Ya existe una cuenta con ese correo electrónico.") from None
+    return {
+        "id_usuario": row["id_usuario"],
+        "nombre": nombre,
+        "correo": str(datos.correo).strip().lower(),
+        "rol": datos.rol,
+        "cedula_profesional": cedula,
+        "telefono": telefono,
+        "descripcion": datos.descripcion or "",
+        "estado": True,
+        "temp_password": temp_password,
+    }
+
+
+def update_specialist(id_usuario: int, datos):
+    if _demo_mode():
+        raise HTTPException(503, "La edición de especialistas requiere activar PostgreSQL en el backend.")
+    if datos.nombre is not None:
+        nombre = " ".join(datos.nombre.split())
+        if not 2 <= len(nombre) <= 120:
+            raise HTTPException(422, "Escribe el nombre legal completo (2 a 120 caracteres).")
+    if datos.correo is not None and not str(datos.correo).strip():
+        raise HTTPException(422, "Escribe el correo electrónico de la especialista.")
+    if datos.cedula_profesional is not None and not datos.cedula_profesional.strip():
+        raise HTTPException(422, "Escribe la cédula profesional.")
+    if datos.cedula_profesional is not None and not 5 <= len(datos.cedula_profesional.strip()) <= 20:
+        raise HTTPException(422, "Escribe la cédula profesional (5 a 20 caracteres).")
+    telefono = _telefono(datos.telefono)  # obligatorio al editar desde el panel del admin.
+    with connection() as conn:
+        user = conn.execute("SELECT id_usuario FROM public.usuario WHERE id_usuario = %s", (id_usuario,)).fetchone()
+        especial = conn.execute("SELECT id_usuario FROM public.especialistas WHERE id_usuario = %s", (id_usuario,)).fetchone()
+        if user is None or especial is None:
+            raise HTTPException(404, "Especialista no encontrada.")
+        if datos.nombre is not None:
+            conn.execute("UPDATE public.usuario SET nombre = %s WHERE id_usuario = %s", (" ".join(datos.nombre.split()), id_usuario))
+        if datos.correo is not None:
+            conn.execute("UPDATE public.usuario SET correo = %s WHERE id_usuario = %s",
+                         (str(datos.correo).strip().lower(), id_usuario))
+        if datos.rol is not None:
+            conn.execute("UPDATE public.usuario SET tipo = %s WHERE id_usuario = %s", (datos.rol, id_usuario))
+        if datos.cedula_profesional is not None and datos.cedula_profesional.strip():
+            duplicada = conn.execute(
+                "SELECT id_usuario FROM public.especialistas WHERE cedula_profesional = %s AND id_usuario <> %s LIMIT 1",
+                (datos.cedula_profesional.strip(), id_usuario),
+            ).fetchone()
+            if duplicada is not None:
+                raise HTTPException(409, "Esa cédula profesional ya está registrada.")
+            conn.execute(
+                "UPDATE public.especialistas SET cedula_profesional = %s WHERE id_usuario = %s",
+                (datos.cedula_profesional.strip(), id_usuario),
+            )
+        conn.execute(
+            "UPDATE public.especialistas SET telefono = %s WHERE id_usuario = %s",
+            (telefono, id_usuario),
+        )
+        if datos.descripcion is not None:
+            conn.execute("UPDATE public.especialistas SET descripcion = %s WHERE id_usuario = %s",
+                         (_clear(datos.descripcion, 500) or "", id_usuario))
+        if datos.estado is not None:
+            conn.execute("UPDATE public.especialistas SET estado = %s WHERE id_usuario = %s", (bool(datos.estado), id_usuario))
+    return True
+
+
+def reset_specialist_password(id_usuario: int, contrasena: str):
+    if _demo_mode():
+        raise HTTPException(503, "El reset de contraseña de especialistas requiere activar PostgreSQL en el backend.")
+    with connection() as conn:
+        usuario = conn.execute("SELECT id_usuario FROM public.usuario WHERE id_usuario = %s", (id_usuario,)).fetchone()
+        especial = conn.execute("SELECT id_usuario FROM public.especialistas WHERE id_usuario = %s", (id_usuario,)).fetchone()
+        if usuario is None or especial is None:
+            raise HTTPException(404, "Especialista no encontrada.")
+        conn.execute(
+            "UPDATE public.usuario SET contrasena = %s, must_change_password = true WHERE id_usuario = %s",
+            (HASHER.hash(contrasena), id_usuario),
+        )
+    return {"mensaje": "Se estableció una contraseña temporal. La especialista debe cambiarla en su próximo acceso."}
+
+
+def unlink_specialist_google(id_usuario: int):
+    if _demo_mode():
+        raise HTTPException(503, "La desvinculación de Google de especialistas requiere activar PostgreSQL en el backend.")
+    with connection() as conn:
+        usuario = conn.execute("SELECT id_usuario FROM public.usuario WHERE id_usuario = %s", (id_usuario,)).fetchone()
+        especial = conn.execute("SELECT id_usuario FROM public.especialistas WHERE id_usuario = %s", (id_usuario,)).fetchone()
+        if usuario is None or especial is None:
+            raise HTTPException(404, "Especialista no encontrada.")
+        conn.execute("DELETE FROM public.cuenta_social WHERE id_usuario = %s AND proveedor = 'google'", (id_usuario,))
+    return {"unlinked": True}
+
+
+def set_specialist_estado(id_usuario: int, estado: bool):
+    if _demo_mode():
+        raise HTTPException(503, "El cambio de estado de especialistas requiere activar PostgreSQL en el backend.")
+    with connection() as conn:
+        usuario = conn.execute("SELECT id_usuario FROM public.usuario WHERE id_usuario = %s", (id_usuario,)).fetchone()
+        especial = conn.execute("SELECT id_usuario FROM public.especialistas WHERE id_usuario = %s", (id_usuario,)).fetchone()
+        if usuario is None or especial is None:
+            raise HTTPException(404, "Especialista no encontrada.")
+        conn.execute("UPDATE public.especialistas SET estado = %s WHERE id_usuario = %s", (bool(estado), id_usuario))
+    return {"estado": bool(estado)}

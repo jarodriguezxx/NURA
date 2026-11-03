@@ -56,3 +56,39 @@ export async function fetchAvatarUrl(token) {
 export async function deleteAccountWithPassword(token, contrasena) {
   return request('/perfil/eliminar', { method: 'POST', token, body: JSON.stringify({ contrasena }) })
 }
+
+export function updateSpecialistProfile(token, datos) {
+  return request('/perfil/especialista', { method: 'POST', token, body: JSON.stringify(datos) })
+}
+
+export function fetchAdminSpecialists(token) {
+  return request('/admin/especialistas', { token })
+}
+
+export function createAdminSpecialist(token, datos) {
+  return request('/admin/especialistas', { method: 'POST', token, body: JSON.stringify(datos) })
+}
+
+export function updateAdminSpecialist(token, idUsuario, datos) {
+  return request('/admin/especialistas/' + idUsuario, { method: 'PATCH', token, body: JSON.stringify(datos) })
+}
+
+export function resetAdminSpecialistPassword(token, idUsuario, contrasena) {
+  return request('/admin/especialistas/' + idUsuario + '/contrasena', { method: 'POST', token, body: JSON.stringify({ contrasena }) })
+}
+
+export function unlinkAdminSpecialistGoogle(token, idUsuario) {
+  return request('/admin/especialistas/' + idUsuario + '/google/unlink', { method: 'POST', token })
+}
+
+export function setAdminSpecialistEstado(token, idUsuario, estado) {
+  return request('/admin/especialistas/' + idUsuario + '/estado', { method: 'PATCH', token, body: JSON.stringify({ estado }) })
+}
+
+export function fetchAdminProfile(token) {
+  return request('/admin/perfil', { token })
+}
+
+export function loginAdmin(correo, password) {
+  return request('/admin/login', { method: 'POST', body: JSON.stringify({ correo, password }) })
+}

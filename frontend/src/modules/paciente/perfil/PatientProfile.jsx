@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { IconBell, IconBrandGoogle, IconCheck, IconHeart, IconLeaf, IconLock, IconMail, IconPencil, IconShieldCheck, IconTarget, IconTrash, IconUser, IconX } from '@tabler/icons-react'
 import './profile.css'
+import { normalizarTelefono, telefonoValido, formatTelefono, TELEFONO_MENSAJE } from '../../../services/telefono.js'
 import ProfileAvatar from '../../autenticacion/components/ProfileAvatar.jsx'
 import ProfileAboutFields from '../../autenticacion/components/ProfileAboutFields.jsx'
 import PasswordChange from '../../autenticacion/components/PasswordChange.jsx'
@@ -70,7 +71,7 @@ export default function PatientProfile({ account, details, onSave, token, onAcco
     if (nombre.length < 2 || nombre.length > 100) nextErrors.nombre = 'Escribe un nombre de entre 2 y 100 caracteres.'
     if (pseudonym && (pseudonym.length < 2 || pseudonym.length > 32)) nextErrors.pseudonym = 'Usa entre 2 y 32 caracteres para tu pseudónimo.'
     if (goals.length > 5 || goals.some(goal => goal.length > 120)) nextErrors.goalsText = 'Escribe hasta cinco metas de máximo 120 caracteres cada una.'
-    if (telefono && !/^[\d+()\-\s]{7,20}$/.test(telefono)) nextErrors.telefono = 'Escribe un teléfono válido de 7 a 20 caracteres.'
+    if (telefono && !telefonoValido(telefono)) nextErrors.telefono = TELEFONO_MENSAJE
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length) {
       if (nextErrors.nombre) nameInput.current?.focus()
@@ -78,7 +79,7 @@ export default function PatientProfile({ account, details, onSave, token, onAcco
       return
     }
     Promise.resolve(
-      onSave({ nombre, pseudonym, goals, usePseudonym: draft.usePseudonym, ocupacion, descripcion, telefono }),
+      onSave({ nombre, pseudonym, goals, usePseudonym: draft.usePseudonym, ocupacion, descripcion, telefono: normalizarTelefono(telefono) }),
     ).then(() => {
       setDraft(null)
       setNotice('Tu perfil se actualizó.')
@@ -118,8 +119,8 @@ export default function PatientProfile({ account, details, onSave, token, onAcco
             {editing ? <div className="profile-fields">
               <div><label htmlFor="patient-name">Nombre completo</label><input ref={nameInput} id="patient-name" autoComplete="name" maxLength={100} value={draft.nombre} onChange={event => change('nombre', event.target.value)} aria-invalid={Boolean(errors.nombre)} aria-describedby={errors.nombre ? 'patient-name-error' : undefined} />{errors.nombre && <p id="patient-name-error" className="profile-error">{errors.nombre}</p>}</div>
               <div><label htmlFor="patient-email">Correo electrónico</label><input id="patient-email" type="email" value={account.correo} readOnly aria-describedby="patient-email-help" /><p id="patient-email-help" className="profile-field-help">Este es tu correo de acceso. Su edición estará disponible más adelante.</p></div>
-              <div><label htmlFor="patient-telefono">Teléfono celular <span className="profile-optional">(opcional)</span></label><input id="patient-telefono" type="tel" autoComplete="tel" maxLength={20} placeholder="Por ejemplo: +52 81 1234 5678" value={draft.telefono} onChange={event => change('telefono', event.target.value)} aria-invalid={Boolean(errors.telefono)} aria-describedby={errors.telefono ? 'patient-telefono-error' : 'patient-telefono-help'} />{errors.telefono ? <p id="patient-telefono-error" className="profile-error">{errors.telefono}</p> : <p id="patient-telefono-help" className="profile-field-help">Solo con el fin de contactarte por tus citas.</p>}</div>
-            </div> : <dl className="profile-data"><div><dt>Nombre completo</dt><dd>{details.nombre}</dd></div><div><dt>Correo electrónico</dt><dd>{account.correo}</dd></div><div><dt>Teléfono celular</dt><dd>{details.telefono || 'Sin agregar todavía.'}</dd></div></dl>}
+              <div><label htmlFor="patient-telefono">Teléfono celular <span className="profile-optional">(opcional)</span></label><input id="patient-telefono" type="tel" autoComplete="tel" maxLength={20} placeholder="Por ejemplo: 81-1234-5678" value={draft.telefono} onChange={event => change('telefono', event.target.value)} aria-invalid={Boolean(errors.telefono)} aria-describedby={errors.telefono ? 'patient-telefono-error' : 'patient-telefono-help'} />{errors.telefono ? <p id="patient-telefono-error" className="profile-error">{errors.telefono}</p> : <p id="patient-telefono-help" className="profile-field-help">Solo con el fin de contactarte por tus citas.</p>}</div>
+            </div> : <dl className="profile-data"><div><dt>Nombre completo</dt><dd>{details.nombre}</dd></div><div><dt>Correo electrónico</dt><dd>{account.correo}</dd></div><div><dt>Teléfono celular</dt><dd>{formatTelefono(details.telefono) || 'Sin agregar todavía.'}</dd></div></dl>}
             <ProfileAboutFields id="patient" values={about} change={change} editing={editing} errors={errors} />
             <p className="profile-account-note"><IconLock size={15} aria-hidden="true" />Tu rol y tu correo de acceso se mantienen sin cambios.</p>
           </section>
