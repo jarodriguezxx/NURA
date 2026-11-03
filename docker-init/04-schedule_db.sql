@@ -1,164 +1,159 @@
---
--- PostgreSQL database dump
---
 
-\connect schedule_db;
+-- ============================================
+-- NURA - BASE DE DATOS DE AGENDA
+-- ============================================
 
-\restrict IGyFc2ZXr96sXWDfzpfROpdSzpIQn7mPohxNYxj3fZwV8gOlNbP9K9agiJNAGLt
+\connect schedule_db
 
--- Dumped from database version 18.6 (Debian 18.6-1.pgdg13+2)
--- Dumped by pg_dump version 18.6 (Debian 18.6-1.pgdg13+2)
+-- ============================================
+-- 1. DISPONIBILIDAD DE ESPECIALISTAS
+-- ============================================
 
-SET statement_timeout = 0;
-SET lock_timeout = 0;
-SET idle_in_transaction_session_timeout = 0;
-SET transaction_timeout = 0;
-SET client_encoding = 'UTF8';
-SET standard_conforming_strings = on;
-SELECT pg_catalog.set_config('search_path', '', false);
-SET check_function_bodies = false;
-SET xmloption = content;
-SET client_min_messages = warning;
-SET row_security = off;
+CREATE TABLE public.disponibilidad (
+    id_disponibilidad INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 
-SET default_tablespace = '';
+    id_especialista INT NOT NULL,
 
-SET default_table_access_method = heap;
+    fecha_inicio DATE NOT NULL,
+    fecha_fin DATE NOT NULL,
 
---
--- Name: cita; Type: TABLE; Schema: public; Owner: admin
---
+    -- 1 = lunes, 7 = domingo
+    dia_semana SMALLINT NOT NULL
+        CHECK (dia_semana BETWEEN 1 AND 7),
+
+    hora_inicio TIME NOT NULL,
+    hora_fin TIME NOT NULL,
+
+    duracion_minutos INT NOT NULL DEFAULT 60,
+
+    CONSTRAINT chk_fechas_disponibilidad
+        CHECK (fecha_fin >= fecha_inicio),
+
+    CONSTRAINT chk_horas_disponibilidad
+        CHECK (hora_fin > hora_inicio),
+
+    CONSTRAINT chk_duracion
+        CHECK (duracion_minutos > 0)
+);
+
+-- ============================================
+-- 2. EXCEPCIONES DE DISPONIBILIDAD
+-- ============================================
+
+CREATE TABLE public.excepcion_disponibilidad (
+    id_excepcion INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+
+    id_especialista INT NOT NULL,
+
+    fecha DATE NOT NULL,
+
+    -- FALSE = día bloqueado
+    -- TRUE = horario especial
+    disponible BOOLEAN NOT NULL DEFAULT FALSE,
+
+    hora_inicio TIME,
+    hora_fin TIME,
+
+    motivo VARCHAR(255),
+
+    CONSTRAINT chk_excepcion_horario
+        CHECK (
+            (
+                disponible = FALSE
+                AND hora_inicio IS NULL
+                AND hora_fin IS NULL
+            )
+            OR
+            (
+                disponible = TRUE
+                AND hora_inicio IS NOT NULL
+                AND hora_fin IS NOT NULL
+                AND hora_fin > hora_inicio
+            )
+        ),
+
+    CONSTRAINT uq_excepcion_especialista_fecha
+        UNIQUE (id_especialista, fecha)
+);
+
+-- ============================================
+-- 3. CITAS DE PACIENTES
+-- ============================================
 
 CREATE TABLE public.cita (
-    id_cita integer NOT NULL,
-    id_paciente integer NOT NULL,
-    fecha_cita timestamp with time zone NOT NULL,
-    estado_cita boolean DEFAULT true
+    id_cita INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+
+    id_paciente INT NOT NULL,
+    id_especialista INT NOT NULL,
+
+    fecha_inicio TIMESTAMPTZ NOT NULL,
+    fecha_fin TIMESTAMPTZ NOT NULL,
+
+    modalidad VARCHAR(20) NOT NULL
+        CHECK (
+            modalidad IN ('presencial', 'virtual')
+        ),
+
+    estado VARCHAR(20) NOT NULL DEFAULT 'confirmada'
+        CHECK (
+            estado IN (
+                'pendiente',
+                'confirmada',
+                'cancelada',
+                'completada'
+            )
+        ),
+
+    ubicacion VARCHAR(255),
+    enlace_virtual TEXT,
+
+    fecha_creacion TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT chk_fechas_cita
+        CHECK (fecha_fin > fecha_inicio),
+
+    CONSTRAINT chk_modalidad_cita
+        CHECK (
+            (
+                modalidad = 'presencial'
+                AND ubicacion IS NOT NULL
+            )
+            OR
+            (
+                modalidad = 'virtual'
+                AND enlace_virtual IS NOT NULL
+            )
+        )
 );
 
+-- ============================================
+-- 4. ÍNDICES
+-- ============================================
 
-ALTER TABLE public.cita OWNER TO admin;
+CREATE INDEX idx_cita_especialista_fecha
+    ON public.cita (
+        id_especialista,
+        fecha_inicio
+    );
 
---
--- Name: cita_id_cita_seq; Type: SEQUENCE; Schema: public; Owner: admin
---
+CREATE INDEX idx_cita_paciente
+    ON public.cita (
+        id_paciente
+    );
 
-ALTER TABLE public.cita ALTER COLUMN id_cita ADD GENERATED ALWAYS AS IDENTITY (
-    SEQUENCE NAME public.cita_id_cita_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
+CREATE INDEX idx_disponibilidad_especialista
+    ON public.disponibilidad (
+        id_especialista,
+        fecha_inicio,
+        fecha_fin
+    );
 
+CREATE INDEX idx_excepcion_especialista_fecha
+    ON public.excepcion_disponibilidad (
+        id_especialista,
+        fecha
+    );
 
---
--- Name: consulta; Type: TABLE; Schema: public; Owner: admin
---
-
-CREATE TABLE public.consulta (
-    id_consulta integer NOT NULL,
-    id_paciente integer NOT NULL,
-    id_cita integer NOT NULL,
-    fecha_consulta date NOT NULL,
-    estado_consulta boolean DEFAULT true
-);
-
-
-ALTER TABLE public.consulta OWNER TO admin;
-
---
--- Name: consulta_id_consulta_seq; Type: SEQUENCE; Schema: public; Owner: admin
---
-
-ALTER TABLE public.consulta ALTER COLUMN id_consulta ADD GENERATED ALWAYS AS IDENTITY (
-    SEQUENCE NAME public.consulta_id_consulta_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
--- Data for Name: cita; Type: TABLE DATA; Schema: public; Owner: admin
---
-
-COPY public.cita (id_cita, id_paciente, fecha_cita, estado_cita) FROM stdin;
-\.
-
-
---
--- Data for Name: consulta; Type: TABLE DATA; Schema: public; Owner: admin
---
-
-COPY public.consulta (id_consulta, id_paciente, id_cita, fecha_consulta, estado_consulta) FROM stdin;
-\.
-
-
---
--- Name: cita_id_cita_seq; Type: SEQUENCE SET; Schema: public; Owner: admin
---
-
-SELECT pg_catalog.setval('public.cita_id_cita_seq', 1, false);
-
-
---
--- Name: consulta_id_consulta_seq; Type: SEQUENCE SET; Schema: public; Owner: admin
---
-
-SELECT pg_catalog.setval('public.consulta_id_consulta_seq', 1, false);
-
-
---
--- Name: cita cita_pkey; Type: CONSTRAINT; Schema: public; Owner: admin
---
-
-ALTER TABLE ONLY public.cita
-    ADD CONSTRAINT cita_pkey PRIMARY KEY (id_cita);
-
-
---
--- Name: consulta consulta_pkey; Type: CONSTRAINT; Schema: public; Owner: admin
---
-
-ALTER TABLE ONLY public.consulta
-    ADD CONSTRAINT consulta_pkey PRIMARY KEY (id_consulta);
-
-
---
--- Name: idx_cita_fecha; Type: INDEX; Schema: public; Owner: admin
---
-
-CREATE INDEX idx_cita_fecha ON public.cita USING btree (fecha_cita);
-
-
---
--- Name: idx_cita_paciente; Type: INDEX; Schema: public; Owner: admin
---
-
-CREATE INDEX idx_cita_paciente ON public.cita USING btree (id_paciente);
-
-
---
--- Name: idx_consulta_paciente; Type: INDEX; Schema: public; Owner: admin
---
-
-CREATE INDEX idx_consulta_paciente ON public.consulta USING btree (id_paciente);
-
-
---
--- Name: consulta fk_consulta_cita; Type: FK CONSTRAINT; Schema: public; Owner: admin
---
-
-ALTER TABLE ONLY public.consulta
-    ADD CONSTRAINT fk_consulta_cita FOREIGN KEY (id_cita) REFERENCES public.cita(id_cita) ON DELETE CASCADE;
-
-
---
--- PostgreSQL database dump complete
---
-
-\unrestrict IGyFc2ZXr96sXWDfzpfROpdSzpIQn7mPohxNYxj3fZwV8gOlNbP9K9agiJNAGLt
+-- ============================================
+-- FIN DEL ESQUEMA DE AGENDA
+-- ============================================
