@@ -18,9 +18,7 @@ import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import PatientAgenda from '../agenda/PatientAgenda.jsx'
 import CommunityFeed from '../comunidad/CommunityFeed.jsx'
 import { crearPublicacionesEjemplo } from '../comunidad/comunidadModel.js'
-import DiaryHistory from '../diario/DiaryHistory.jsx'
-import { crearEntradasEjemplo } from '../diario/diarioModel.js'
-import HungerEmotionsDiary from './HungerEmotionsDiary.jsx'
+import DiarySection from '../diario/DiarySection.jsx'
 import PatientProfile from '../perfil/PatientProfile.jsx'
 import { updateProfile } from '../../../services/perfil.js'
 import MisCohoras from '../programas/MisCohoras.jsx'
@@ -46,7 +44,7 @@ const cardTitleClass = 'mt-5 font-serif text-[19px] font-bold leading-[1.25] tex
 const actionClass = 'inline-flex items-center gap-2 pt-3 text-[13px] font-semibold text-[#581E4B] hover:underline'
 const footerClass = 'mt-7 text-center text-xs text-[#796B77]'
 
-function DiaryHome({ entries, onRegister, onHistory }) {
+function DiaryHome({ entries, total, onRegister, onHistory }) {
   const hoy = new Date()
   const keyOf = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
   const registroHoy = entries.some(entry => entry.fecha.startsWith(keyOf(hoy)))
@@ -76,7 +74,7 @@ function DiaryHome({ entries, onRegister, onHistory }) {
         <article className={cardClass}>
           <span className={cardIconClass} aria-hidden="true"><IconChartLine size={20} stroke={1.5} /></span>
           <h3 className={cardTitleClass}>Mi historial</h3>
-          <p className="mt-2 text-sm leading-relaxed text-[#766C72]">{entries.length} {entries.length === 1 ? 'registro' : 'registros'} en tu historial. {registroHoy ? 'Ya registraste hoy; tómate el día con calma.' : 'Hoy puede ser un buen momento para escribir.'}</p>
+          <p className="mt-2 text-sm leading-relaxed text-[#766C72]">{total} {total === 1 ? 'registro' : 'registros'} en tu historial. {registroHoy ? 'Ya registraste hoy; tómate el día con calma.' : 'Hoy puede ser un buen momento para escribir.'}</p>
 
           <button className={actionClass} onClick={onHistory}>
             Ver mi historial <IconArrowRight size={16} aria-hidden="true" />
@@ -92,8 +90,6 @@ export default function Dashboard({ profile, onLogout, token }) {
   const [section, setSection] = useState('Inicio')
   const [appointments, setAppointments] = useState(createExampleAppointments)
   const [agendaDialog, setAgendaDialog] = useState(null)
-  const [diaryView, setDiaryView] = useState('inicio')
-  const [entries, setEntries] = useState(crearEntradasEjemplo)
   const [publicaciones, setPublicaciones] = useState(crearPublicacionesEjemplo)
   const [eventos, setEventos] = useState(crearEventosEjemplo)
   const [patientDetails, setPatientDetails] = useState(() => ({
@@ -139,7 +135,7 @@ export default function Dashboard({ profile, onLogout, token }) {
       }
       sections={sections}
       active={section}
-      onSelect={(next) => { setAgendaDialog(null); setDiaryView('inicio'); setSection(next) }}
+      onSelect={(next) => { setAgendaDialog(null); setSection(next) }}
       profile={displayedProfile}
       onLogout={onLogout}
     >
@@ -300,17 +296,7 @@ export default function Dashboard({ profile, onLogout, token }) {
 
         </div>
       )}
-      {section === 'Mi diario' && (
-        diaryView === 'registro'
-          ? <HungerEmotionsDiary
-              onBack={() => setDiaryView('inicio')}
-              onSaved={entrada => setEntries(previous => [entrada, ...previous])}
-              onViewHistory={() => setDiaryView('historial')}
-            />
-          : diaryView === 'historial'
-            ? <DiaryHistory entries={entries} onBack={() => setDiaryView('inicio')} onNew={() => setDiaryView('registro')} />
-            : <DiaryHome entries={entries} onRegister={() => setDiaryView('registro')} onHistory={() => setDiaryView('historial')} />
-      )}
+      {section === 'Mi diario' && <DiarySection token={token} Home={DiaryHome} />}
       {section === 'Mis citas' && (
         <PatientAgenda appointments={appointments} onChange={setAppointments} dialog={agendaDialog} onDialog={setAgendaDialog} />
       )}

@@ -99,7 +99,7 @@ Los cambios solo viven en memoria y se reinician al cerrar sesión o recargar. L
 
 ## Diario del paciente (prototipo local)
 
-En **Mi diario** el paciente registra su alimentación y emociones en 3 pasos (contexto y alimento; antes y durante la comida; después de comer), con barra de progreso, opción de visibilidad (privada o compartir con la cohorte, RF-04/RF-05) y una pantalla de cierre amable. **Mi historial** muestra los registros por fecha con detalle completo. El guardado es de ejemplo: los cambios duran mientras navega la cuenta y se reinician al cerrar sesión o recargar. El compartir en el muro de cohorte y la edición/eliminación de registros quedan pendientes para la comunidad y el backend.
+En **Mi diario** el paciente registra alimentación y emociones en tres pasos, con validaciones y registros privados guardados en PostgreSQL. **Mi historial** consulta los registros propios por fecha y permite ver detalle, editar y eliminar con confirmación. La información permanece al volver a iniciar sesión. La consulta autorizada por especialistas queda pendiente; no se comparte con cohortes ni comunidad. Ver la sección Diario privado con persistencia para las migraciones necesarias.
 
 ## Panel profesional (prototipo local)
 
@@ -139,7 +139,7 @@ Los archivos `.env` de cada servicio deben usar `DB_HOST=127.0.0.1`, `DB_PORT=54
 
 El backend activo (`backend/main.py`) usa PostgreSQL por defecto (`AUTH_MODE=postgres`). Configurar `backend/.env` desde `backend/.env.example`, con las credenciales privadas de la base ya creada. Instalar de nuevo `backend/requirements.txt` y reiniciar Uvicorn con `--env-file .env`. Las carpetas `*_service` siguen siendo estructuras iniciales; el acceso persistente esta integrado en `backend/app/modules/autenticacion`.
 
-`POST /registro` crea una cuenta de paciente en `auth_db.public.usuario`; valida nombre, correo y contrasena de 12 a 128 caracteres. Guarda un hash Argon2id, nunca la contrasena original. No admite elegir roles profesionales desde el formulario publico. `POST /login` consulta PostgreSQL y emite un JWT; `GET /perfil` resuelve el usuario y su rol desde la misma base. El frontend conserva la sesion en memoria: recargar requiere volver a iniciar sesion, pero la cuenta permanece guardada. Los datos de citas, diario y demas paneles siguen siendo ejemplos.
+`POST /registro` crea una cuenta de paciente en `auth_db.public.usuario`; valida nombre, correo y contrasena de 12 a 128 caracteres. Guarda un hash Argon2id, nunca la contrasena original. No admite elegir roles profesionales desde el formulario publico. `POST /login` consulta PostgreSQL y emite un JWT; `GET /perfil` resuelve el usuario y su rol desde la misma base. El frontend conserva la sesion en memoria: recargar requiere volver a iniciar sesion, pero la cuenta permanece guardada. El diario tiene persistencia propia en PostgreSQL; revisar su sección de instalación. Otros paneles todavía pueden mostrar ejemplos.
 
 Para instalaciones existentes, aplicar una vez el indice de correos sin distincion de mayusculas (no borra registros):
 
@@ -164,3 +164,16 @@ backend\.venv\Scripts\python.exe backend\seed_demo.py --local-demo
 ```
 
 Crea `nutriologa@nura.com` / `demo123` con rol Nutrióloga, exclusivamente para pruebas locales. Si el correo ya existe, no modifica su contraseña ni su rol. Ver [guía de la cuenta de demostración](docs/CUENTA_DEMO.md).
+
+
+## Diario privado con persistencia
+
+El diario del paciente guarda y consulta registros reales en `diary_db.public.diario` usando el backend principal (puerto 8000). No requiere arrancar el esqueleto de `diary_service`. La cuenta autenticada se resuelve contra `patients_db.public.paciente`; si no tiene perfil de paciente, se crea uno al abrir el diario. Una cuenta profesional no puede utilizar estas rutas. No se comparte el diario con cohortes, comunidad ni especialistas en esta entrega.
+
+Para una base existente, ejecutar una vez desde `backend`: `.\.venv\Scripts\python.exe migrate_diary.py`. Lee las credenciales privadas de `backend/.env` y aplica las migraciones aditivas 004 en diary_db y 005 en patients_db, sin borrar registros. Si existen varios pacientes para una cuenta, primero debe revisarse esa relación; la migración no los fusiona. Las instalaciones nuevas incluyen los scripts docker-init/08 y 09. No eliminar el volumen Docker para actualizar.
+
+Opcionalmente definir `PATIENTS_DB_NAME` y `DIARY_DB_NAME` en backend/.env; los valores predeterminados son patients_db y diary_db y comparten DB_HOST, DB_PORT, DB_USER y DB_PASSWORD del backend. MongoDB conserva el alcance del equipo; este módulo utiliza el esquema PostgreSQL ya existente.
+
+Rutas autenticadas: GET /diario (limit y offset), GET /diario/{id}, POST /diario, POST /diario/{id}/editar y POST /diario/{id}/eliminar. Todas filtran por el paciente propietario. POST /diario exige una UUID solicitud para que reintentar el mismo envío no duplique el registro. La fecha lleva zona horaria; la pantalla la convierte a la hora local. La fecha futura se rechaza con un margen de un minuto por diferencias de reloj. Se exige momento del día y alimento; emociones y reflexiones son opcionales, pero seleccionar Otro exige describirlo. La lista carga 50 registros por página. Editar/eliminar requiere propiedad del registro; eliminar pide confirmación dentro de la pantalla.
+
+Prueba aislada: `.\.venv\Scripts\python.exe diary_smoke_test.py`. Crea tres bases temporales con prefijo nura_diary_test_, verifica CRUD, aislamiento entre pacientes, JWT, validaciones y reintentos concurrentes, y retira sus bases al terminar. No escribe en las bases clínicas locales.
