@@ -14,6 +14,7 @@ from urllib.request import Request, urlopen
 import jwt
 import psycopg
 from argon2 import PasswordHasher
+from psycopg.rows import dict_row
 
 
 def run():

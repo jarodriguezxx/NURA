@@ -57,6 +57,8 @@ def run():
         assert call("/login", {"correo": "demo@nura.com", "password": "incorrecta"})[0] == 401
         status, login, _ = call("/login", {"correo": "demo@nura.com", "password": "demo123"})
         assert status == 200 and login["token_type"] == "bearer" and login["expires_in"] == 3600
+        status, admin_login, _ = call("/admin/login", {"correo": "admin@nura.com", "password": "admin123"})
+        assert status == 503, "El acceso de administrador exige activar PostgreSQL en el backend."
         status, profile, _ = call("/perfil", token=login["access_token"])
         assert status == 200 and profile == {
             "nombre": "Mariana López", "correo": "demo@nura.com", "rol": "Paciente",

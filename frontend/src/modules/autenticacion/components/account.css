@@ -31,4 +31,10 @@
 .account-danger-check input { width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; accent-color: #a02c41; }
 .account-danger-check span { font-size: 12px; line-height: 1.7; color: #61636b; }
 .account-google-note { margin: 16px 0 0; color: #766c72; font-size: 12px; line-height: 1.8; }
+.account-privacy-option { display: flex; align-items: start; gap: 12px; margin: 22px 0 0; padding: 14px 16px; border: 1px solid #ecdfe9; border-radius: 14px; background: #fbf7fa; cursor: pointer; transition: border-color .2s ease, background .2s ease; }
+.account-privacy-option input { width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; accent-color: #581e4b; }
+.account-privacy-option strong { display: block; font-size: 13px; font-weight: 600; color: #40373c; }
+.account-privacy-option small { display: block; margin-top: 5px; color: #766c72; font-size: 11px; line-height: 1.7; }
+.account-privacy-option:hover { border-color: #d6cdd3; }
+.account-privacy-option:has(input:checked) { border-color: #b394ab; background: #f7eef4; }
 @media (max-width: 600px) { .account-data-list { grid-template-columns: minmax(0, 1fr); } .account-danger-actions button, .account-danger-actions label { flex: 1; } }

@@ -4,8 +4,12 @@ Uso: .\\.venv\\Scripts\\python.exe seed_profesionales.py desde backend/
 
 Lee las credenciales de backend/.env (o variables de entorno). Es idempotente:
 si el correo ya existe, actualiza nombre, rol y contrasena; si no existe, lo inserta.
+
 demo123 es una credencial publica de demo local y es mas corta que el minimo de
 12 caracteres del POST /registro: el script inserta directo a la base, no por API.
+
+El administrador es una cuenta dedicada gestionada por los desarrolladores y no se
+crea desde el panel de especialistas.
 """
 import os
 import sys
@@ -20,9 +24,12 @@ BASE_DEFAULT = "auth_db"
 
 CUENTAS = (
     {"correo": "demo@nura.com", "nombre": "Mariana López", "tipo": "Paciente"},
-    {"correo": "nutriologa@nura.com", "nombre": "Andrea Ruiz", "tipo": "Nutrióloga"},
-    {"correo": "psicologa@nura.com", "nombre": "Valeria Ortiz", "tipo": "Psicóloga"},
+    {"correo": "nutriologa@nura.com", "nombre": "Andrea Ruiz", "tipo": "Nutrióloga",
+     "cedula": "NUT-0001", "telefono": "8115550111", "descripcion": "Nutrióloga clínica en NURA."},
+    {"correo": "psicologa@nura.com", "nombre": "Valeria Ortiz", "tipo": "Psicóloga",
+     "cedula": "PSY-0001", "telefono": "8115550222", "descripcion": "Psicóloga clínica en NURA."},
 )
+ADMIN = {"correo": "admin@nura.com", "nombre": "Equipo NURA", "contrasena": "admin123"}
 CONTRASENA_PRUEBA = "demo123"  # Credencial publica local; reemplazar por hashes reales antes de produccion.
 
 
@@ -37,8 +44,8 @@ def cargar_env():
         raise SystemExit("Falta DB_PASSWORD: configura backend/.env o las variables de entorno.")
 
 
-def sembrar(password_hash):
-    configuracion = dict(
+def configuracion():
+    return dict(
         host=os.getenv("DB_HOST", "127.0.0.1"),
         port=os.getenv("DB_PORT", "5433"),
         user=os.getenv("DB_USER", "admin"),
@@ -47,7 +54,13 @@ def sembrar(password_hash):
         connect_timeout=5,
         row_factory=dict_row,
     )
-    consulta = """
+
+
+def sembrar(password_hash):
+    with psycopg.connect(**configuracion()) as conn:
+        for cuenta in CUENTAS:
+            fila = conn.execute(
+                """
         INSERT INTO public.usuario (nombre, correo, contrasena, tipo)
         VALUES (%s, %s, %s, %s)
         ON CONFLICT (correo) DO UPDATE
@@ -56,23 +69,45 @@ def sembrar(password_hash):
                 contrasena = EXCLUDED.contrasena
         RETURNING correo, tipo,
                   (xmax = 0) AS nuevo
-    """
-    with psycopg.connect(**configuracion) as conn:
-        for cuenta in CUENTAS:
-            fila = conn.execute(
-                consulta,
+        """,
                 (cuenta["nombre"], cuenta["correo"].strip().lower(), password_hash, cuenta["tipo"]),
             ).fetchone()
             estado = "insertada" if fila["nuevo"] else "actualizada"
             print(f"  cuenta {estado}: {fila['correo']} ({fila['tipo']})")
+            if "cedula" in cuenta:
+                conn.execute(
+                    """
+        INSERT INTO public.especialistas (id_usuario, cedula_profesional, telefono, descripcion, estado)
+        SELECT u.id_usuario, %s, %s, %s, true
+        FROM public.usuario u
+        WHERE lower(u.correo) = %s
+        ON CONFLICT (id_usuario) DO UPDATE
+            SET cedula_profesional = EXCLUDED.cedula_profesional,
+                telefono = EXCLUDED.telefono,
+                descripcion = EXCLUDED.descripcion,
+                estado = EXCLUDED.estado
+        """,
+                    (cuenta["cedula"], cuenta.get("telefono") or "", cuenta.get("descripcion") or "", cuenta["correo"].strip().lower()),
+                )
+        conn.commit()
+        conn.execute(
+            """
+        INSERT INTO public.admins (nombre, correo, contrasena)
+        VALUES (%s, %s, %s)
+        ON CONFLICT (correo) DO UPDATE
+            SET nombre = EXCLUDED.nombre,
+                contrasena = EXCLUDED.contrasena
+        """,
+            (ADMIN["nombre"], ADMIN["correo"].strip().lower(), PasswordHasher().hash(ADMIN["contrasena"])),
+        )
         conn.commit()
 
 
 def main():
     cargar_env()
-    diferenciador = PasswordHasher()
-    sembrar(diferenciador.hash(CONTRASENA_PRUEBA))
+    sembrar(PasswordHasher().hash(CONTRASENA_PRUEBA))
     print(f"Contraseña de prueba para las cuentas: {CONTRASENA_PRUEBA}")
+    print("Credencial de administrador (gestionada por desarrolladores): " + ADMIN["correo"] + " / " + ADMIN["contrasena"])
     print("Recuerda: credencial de demo local; no producir en entornos reales.")
 
 

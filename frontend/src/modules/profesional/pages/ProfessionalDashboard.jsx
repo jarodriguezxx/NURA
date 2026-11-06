@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   IconArrowRight,
   IconCalendarEvent,
@@ -13,11 +13,9 @@ import {
 } from '@tabler/icons-react'
 import GoogleAccountLink from '../../autenticacion/components/GoogleAccountLink.jsx'
 import ProfileAvatar from '../../autenticacion/components/ProfileAvatar.jsx'
-import ProfileAboutFields from '../../autenticacion/components/ProfileAboutFields.jsx'
 import PasswordChange from '../../autenticacion/components/PasswordChange.jsx'
-import AccountDelete from '../../autenticacion/components/AccountDelete.jsx'
-import { updateProfile } from '../../../services/perfil.js'
-import { IconTrash } from '@tabler/icons-react'
+import { updateSpecialistProfile } from '../../../services/perfil.js'
+import { normalizarTelefono, telefonoValido, formatTelefono, TELEFONO_MENSAJE } from '../../../services/telefono.js'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import ProfessionalAgenda from '../agenda/ProfessionalAgenda.jsx'
 import ExpedientePaciente from '../expediente/ExpedientePaciente.jsx'
@@ -65,15 +63,27 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
   const [sobre, setSobre] = useState(null)
   const [sobreMensaje, setSobreMensaje] = useState('')
   const [sobreError, setSobreError] = useState('')
+  const [sobreErrorTelefono, setSobreErrorTelefono] = useState('')
   const [sobreOcupado, setSobreOcupado] = useState(false)
   const name = profile.nombre.split(' ')[0]
+
+  useEffect(() => {
+    if (profile.must_change_password) setSection('Perfil')
+  }, [profile.must_change_password])
 
   async function guardarSobre(event) {
     event.preventDefault()
     setSobreError('')
+    setSobreErrorTelefono('')
+    const telefonoText = (sobre.telefono || '').trim()
+    if (telefonoText && !telefonoValido(telefonoText)) {
+      setSobreErrorTelefono(TELEFONO_MENSAJE)
+      document.getElementById('professional-telefono')?.focus()
+      return
+    }
     setSobreOcupado(true)
     try {
-      const data = await updateProfile(token, { nombre: profile.nombre, ocupacion: sobre.ocupacion, descripcion: sobre.descripcion })
+      const data = await updateSpecialistProfile(token, { telefono: normalizarTelefono(telefonoText), descripcion: sobre.descripcion || '' })
       setSobre(null)
       setSobreMensaje('Tus datos se actualizaron.')
       return data
@@ -222,7 +232,11 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
             <div className="mt-7">
               {sobre
                 ? <form onSubmit={guardarSobre} noValidate>
-                  <ProfileAboutFields id="professional" values={sobre} change={(campo, valor) => setSobre(actual => ({ ...actual, [campo]: valor }))} editing />
+                  <label className="account-label" htmlFor="professional-telefono">Teléfono de contacto <span className="profile-optional">(opcional)</span></label>
+                  <input id="professional-telefono" className="account-input" type="tel" maxLength={20} placeholder="81-1234-5678" value={sobre.telefono || ''} onChange={event => { setSobre({ ...sobre, telefono: event.target.value }); setSobreErrorTelefono('') }} aria-invalid={Boolean(sobreErrorTelefono)} aria-describedby={sobreErrorTelefono ? 'professional-telefono-error' : undefined} />
+                  {sobreErrorTelefono && <p id="professional-telefono-error" role="alert" className="account-error">{sobreErrorTelefono}</p>}
+                  <label className="account-label" htmlFor="professional-descripcion">Breve descripción sobre ti <span className="profile-optional">(opcional)</span></label>
+                  <textarea id="professional-descripcion" className="account-textarea" rows={4} maxLength={500} value={sobre.descripcion || ''} onChange={event => setSobre({ ...sobre, descripcion: event.target.value })} />
                   {sobreError && <p role="alert" className="account-error">{sobreError}</p>}
                   <div className="account-danger-actions">
                     <button type="button" className="account-secondary" disabled={sobreOcupado} onClick={() => { setSobre(null); setSobreError('') }}>Cancelar</button>
@@ -230,28 +244,24 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
                   </div>
                 </form>
                 : <>
-                  <ProfileAboutFields id="professional" values={{ ocupacion: profile.ocupacion || '', descripcion: profile.descripcion || '' }} editing={false} />
+                  <dl className="profile-data">
+                    <div><dt>A qué te dedicas</dt><dd>{profile.ocupacion || 'Sin definir todavía.'}</dd></div>
+                    <div><dt>Sobre ti</dt><dd>{profile.descripcion || 'Sin escribir todavía.'}</dd></div>
+                    <div><dt>Teléfono de contacto</dt><dd>{formatTelefono(profile.telefono) || 'Sin agregar todavía.'}</dd></div>
+                  </dl>
                   <div className="account-danger-actions">
-                    <button type="button" className="account-secondary" onClick={() => setSobre({ ocupacion: profile.ocupacion || '', descripcion: profile.descripcion || '' })}>Editar mis datos</button>
+                    <button type="button" className="account-secondary" onClick={() => setSobre({ telefono: formatTelefono(profile.telefono), descripcion: profile.descripcion || '' })}>Editar mis datos</button>
                   </div>
                 </>}
               {sobreMensaje && <p role="status" className="account-status">{sobreMensaje}</p>}
             </div>
             <p className="mt-6 text-sm leading-relaxed text-[#766C72]">
-              Estos datos provienen de tu perfil autenticado. La configuración profesional y el panel
-              interdisciplinario compartido están como siguiente integración.
+              Estos datos provienen de tu perfil autenticado. El nombre legal, la cédula profesional y el rol los gestiona tu equipo administrativo.
             </p>
           </section>
           <section className={cardClass}>
             <h2 className="font-serif text-[24px] font-semibold text-[#581E4B]">Tu contraseña</h2>
-            <PasswordChange token={token} />
-          </section>
-          <section className={cardClass}>
-            <div className="flex items-center gap-3">
-              <span className="flex size-11 items-center justify-center rounded-[14px] bg-[#F8E9EA] text-[#A02C41]" aria-hidden="true"><IconTrash size={21} stroke={1.5} /></span>
-              <h2 className="font-serif text-[24px] font-semibold text-[#581E4B]">Cerrar tu cuenta</h2>
-            </div>
-            <AccountDelete token={token} account={profile} onDeleted={onLogout} />
+            <PasswordChange token={token} debeCambiar={Boolean(profile.must_change_password)} sinContrasena={Boolean(profile.creada_con_google)} />
           </section>
           <section className={cardClass}>
             <h2 className="font-serif mt-0 font-semibold text-[#581E4B]">Cuentas conectadas</h2>

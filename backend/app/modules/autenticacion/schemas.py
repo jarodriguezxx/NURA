@@ -1,3 +1,4 @@
+from typing import Literal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 class LoginRequest(BaseModel):
@@ -44,12 +45,61 @@ class ProfileUpdateRequest(BaseModel):
             return None
         return [item.strip()[:120] for item in value if item.strip()]
 
+class SpecialistProfileUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    telefono: str | None = Field(default=None, max_length=20)
+    descripcion: str | None = Field(default=None, max_length=500)
+
+    @field_validator("telefono", "descripcion", mode="before")
+    @classmethod
+    def strip_fields(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
 class ProfilePasswordRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    contrasena_actual: str = Field(min_length=1, max_length=256)
+    contrasena_actual: str | None = Field(default=None, max_length=256)
     contrasena: str = Field(min_length=12, max_length=128)
 
 class ProfileDeleteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     contrasena: str | None = Field(default=None, min_length=1, max_length=256)
     credential: str | None = Field(default=None, min_length=1, max_length=16000)
+
+class AdminLoginRequest(BaseModel):
+    correo: str = Field(min_length=1, max_length=254)
+    password: str = Field(min_length=1, max_length=256)
+
+class AdminCreateSpecialist(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    correo: EmailStr = Field(max_length=100)
+    rol: Literal["Nutrióloga", "Psicóloga"]
+    cedula_profesional: str = Field(min_length=1, max_length=20)
+    nombre: str = Field(min_length=1, max_length=120)
+    telefono: str | None = Field(default=None, max_length=20)
+    descripcion: str | None = Field(default=None, max_length=500)
+
+    @field_validator("correo", "nombre", "cedula_profesional", mode="before")
+    @classmethod
+    def strip_fields(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+class AdminUpdateSpecialist(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nombre: str | None = Field(default=None, max_length=120)
+    correo: EmailStr | None = Field(default=None, max_length=100)
+    rol: Literal["Nutrióloga", "Psicóloga"] | None = None
+    cedula_profesional: str | None = Field(default=None, max_length=20)
+    telefono: str | None = Field(default=None, max_length=20)
+    descripcion: str | None = Field(default=None, max_length=500)
+    estado: bool | None = None
+
+    @field_validator("correo", "nombre", "cedula_profesional", "telefono", "descripcion", mode="before")
+    @classmethod
+    def strip_fields(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+class AdminResetPassword(BaseModel):
+    contrasena: str = Field(min_length=12, max_length=128)
+
+class AdminUpdateEstado(BaseModel):
+    estado: bool
