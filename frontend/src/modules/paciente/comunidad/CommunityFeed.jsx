@@ -13,15 +13,7 @@ import {
 } from '@tabler/icons-react'
 import { COHORTE, TESTIMONIOS_PUBLICADOS } from './comunidadModel.js'
 
-const banner = 'rounded-[30px] bg-[#F1ECEF] p-6 sm:p-8'
-const card = 'rounded-[26px] border border-[#ECE4E7] bg-white p-5 sm:p-6'
-const eyebrow = 'text-xs font-semibold uppercase tracking-[0.12em] text-[#617223]'
-const pill = 'inline-flex items-center gap-1.5 rounded-full bg-[#EAF0D8] px-3 py-1.5 text-[11px] font-semibold text-[#617223]'
-const pillLavanda = 'inline-flex items-center gap-1.5 rounded-full bg-[#F5EDF3] px-3 py-1.5 text-[11px] font-semibold text-[#7A426E]'
-const input = 'w-full rounded-[12px] border border-[#D6CDD3] bg-[#FFFEFD] px-4 py-3.5 text-sm text-[#40373C] outline-none focus:border-[#7A426E] focus:ring-4 focus:ring-[#EEE3EB]'
-const label = 'mb-2 block text-sm font-semibold text-[#40373C]'
-const primary = 'inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[16px] bg-[#581E4B] px-6 text-sm font-semibold text-white transition hover:bg-[#71305F]'
-const ghost = 'inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[16px] border border-[#D6CDD3] px-5 text-sm font-semibold text-[#581E4B] hover:bg-[#FCFAF2]'
+import { banner, card, eyebrow, pill, pillLavanda, input, label, primary, ghost } from '../../../components/ui.js'
 const etiquetas = ['Reflexión', 'Logro compartido', 'Busca apoyo', 'Acompañamiento', 'Del taller']
 
 function CabeceraAutor({ publication }) {

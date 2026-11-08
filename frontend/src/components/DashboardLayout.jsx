@@ -1,16 +1,41 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import BrandLogo from './BrandLogo.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
 
-const headingClass = 'font-serif text-3xl font-semibold leading-tight text-[#581E4B] dark:text-[#F1E6EE] lg:text-[44px]'
 
-export default function DashboardLayout({ subtitle, tag, sections, active, onSelect, profile, onLogout, status, title, description, headerActions, children }) {
+
+function BellIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+    </svg>
+  )
+}
+
+export default function DashboardLayout({ subtitle, tag, sections, active, onSelect, profile, onProfile, onLogout, status, title, description, headerActions, children }) {
   const heading = useRef(null)
   const previousSection = useRef(active)
+  const menuRef = useRef(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+
   useEffect(() => {
     if (previousSection.current !== active) heading.current?.focus()
     previousSection.current = active
   }, [active])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onDown = (e) => { if (!menuRef.current?.contains(e.target)) setMenuOpen(false) }
+    const onKey = (e) => { if (e.key === 'Escape') setMenuOpen(false) }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [menuOpen])
+
   const initials = profile.nombre
     .split(' ')
     .map((word) => word[0])
@@ -19,83 +44,133 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
     .toUpperCase()
 
   return (
-    <div className="flex min-h-screen bg-[#FCFAF2] text-[#40373C] transition-colors duration-300 dark:bg-[#1C181B] dark:text-[#E6DFE3] lg:h-screen lg:overflow-hidden lg:flex-row flex-col">
-
-      {/* Sidebar con soporte Dark */}
-      <aside className="flex w-full flex-col gap-5 border-b border-[#ECE4E7] bg-white p-5 transition-colors duration-300 dark:border-[#383034] dark:bg-[#272024] lg:w-[250px] lg:h-screen lg:overflow-y-auto lg:shrink-0 lg:gap-8 lg:border-b-0 lg:border-r lg:p-8 lg:pr-6">
-        <div>
-          <div className="flex items-center gap-3">
-            <BrandLogo className="h-[56px] w-[56px] lg:h-[64px] lg:w-[64px]" decorative />
-            <span className="font-serif text-3xl font-bold text-[#581E4B] dark:text-[#F1E6EE]">NURA</span>
+    <div className="nura-app flex flex-col">
+      {/* Barra superior */}
+      <header className="sticky top-0 z-30 border-b border-white/60 bg-white/55 backdrop-blur-xl dark:border-white/10 dark:bg-[#1c1820]/60">
+        <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center justify-between gap-4 px-5 lg:h-[72px] lg:px-10">
+          <div className="flex items-center gap-2.5">
+            <BrandLogo className="h-8 w-8" decorative />
+            <span className="text-xl font-light tracking-[0.14em] text-ink dark:text-[#f1e6ee]">NURA</span>
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-[#766C72] dark:text-[#A89CA2]">{subtitle}</p>
-        </div>
 
-        <nav aria-label="Menú principal" className="grid grid-cols-2 gap-2 lg:grid-cols-1">
-          {sections.map(({ name, icon: Icon }) => (
+          {/* Pestañas (escritorio) */}
+          <nav aria-label="Menú principal" className="hidden min-w-0 flex-1 justify-center md:flex">
+            <ul className="flex max-w-full items-center gap-7 overflow-x-auto px-2 [scrollbar-width:none]">
+              {sections.map(({ name }) => (
+                <li key={name} className="shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onSelect(name)}
+                    aria-current={active === name ? 'page' : undefined}
+                    className={
+                      'border-b-2 py-2 text-[13px] transition-colors ' +
+                      (active === name
+                        ? 'border-ink font-medium text-ink dark:border-[#f1e6ee] dark:text-[#f1e6ee]'
+                        : 'border-transparent text-muted hover:text-ink dark:text-[#a89ca2] dark:hover:text-[#f1e6ee]')
+                    }
+                  >
+                    {name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <div className="flex items-center gap-2" ref={menuRef}>
             <button
               type="button"
-              key={name}
-              className={
-                'flex min-h-12 items-center gap-3.5 rounded-[12px] px-3 text-left text-sm transition-all duration-200 ' +
-                (active === name
-                  ? 'bg-[#FCFAF2] font-semibold text-[#581E4B] dark:bg-[#383034] dark:text-[#F1E6EE]'
-                  : 'text-[#617223] hover:bg-[#FCFAF2] dark:text-[#B1C36D] dark:hover:bg-[#31292D]')
-              }
-              aria-current={active === name ? 'page' : undefined}
-              onClick={() => onSelect(name)}
+              aria-label="Notificaciones"
+              className="grid h-10 w-10 place-items-center rounded-full text-muted transition-colors hover:bg-white/70 dark:text-[#a89ca2] dark:hover:bg-white/10"
             >
-              <Icon size={22} stroke={1.5} className="w-6 shrink-0 text-center" aria-hidden />
-              {name}
+              <BellIcon />
             </button>
-          ))}
-        </nav>
 
-        <div className="mt-auto flex flex-row items-center justify-between gap-5 lg:flex-col lg:items-stretch">
-          <div className="flex items-center gap-3">
-            <span
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#ECEFDF] text-[13px] font-bold text-[#617223] dark:bg-[#383D24] dark:text-[#C5D883]"
-              aria-hidden="true"
-            >
-              {initials}
-            </span>
-            <div>
-              <strong className="text-[13px] font-semibold text-[#40373C] dark:text-[#E6DFE3]">{profile.nombre}</strong>
-              <small className="block text-xs leading-relaxed text-[#766C72] dark:text-[#A89CA2]">{profile.rol}</small>
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="Menú de cuenta"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((v) => !v)}
+                className="grid h-10 w-10 place-items-center rounded-full bg-lila-100 text-[13px] font-semibold text-lila-700 ring-2 ring-white/80 dark:bg-[#3a2f4d] dark:text-[#e6d9f7] dark:ring-white/10"
+              >
+                {initials}
+              </button>
+
+              {menuOpen && (
+                <div role="menu" className="nura-card absolute right-0 top-12 z-40 w-64 !rounded-[22px] p-4">
+                  <div className="border-b border-black/5 pb-3 dark:border-white/10">
+                    <strong className="block text-sm font-semibold text-ink dark:text-[#f1e6ee]">{profile.nombre}</strong>
+                    <small className="block text-xs text-muted dark:text-[#a89ca2]">{profile.rol}</small>
+                  </div>
+                  <div className="flex items-center justify-between py-3 text-sm text-muted dark:text-[#a89ca2]">
+                    <span>Tema</span>
+                    <ThemeToggle />
+                  </div>
+                  {onProfile && (
+                    <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onProfile() }} className="nura-btn nura-btn-ghost mb-2 w-full">
+                    Mi perfil
+                    </button>
+                    )}
+                  <button type="button" role="menuitem" onClick={onLogout} className="nura-btn nura-btn-soft w-full">
+                    Cerrar sesión
+                  </button>
+                </div>
+              )}
             </div>
           </div>
-          <button
-            className="h-12 rounded-[12px] border border-[#D6CDD3] px-4 text-sm font-semibold text-[#581E4B] transition-colors hover:bg-[#FCFAF2] dark:border-[#52444C] dark:text-[#F1E6EE] dark:hover:bg-[#362D32]"
-            onClick={onLogout}
-          >
-            Cerrar sesión
-          </button>
         </div>
-      </aside>
+      </header>
 
-      {/* Área principal con scroll independiente y botón de Tema */}
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1200px] flex-1 px-5 py-7 lg:h-screen lg:overflow-y-auto lg:px-10 lg:py-12">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-xs font-semibold tracking-[0.11em] text-[#617223] dark:text-[#B1C36D]">{tag}</span>
-          <div className="flex items-center gap-3">
-            <ThemeToggle />
+      {/* Contenido */}
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1280px] flex-1 px-5 pb-28 pt-8 md:pb-14 lg:px-10 lg:pt-12">
+        {(tag || subtitle) && (
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            {tag && <span className="nura-chip tracking-[0.08em]">{tag}</span>}
+            {subtitle && <span className="text-xs text-muted dark:text-[#a89ca2]">{subtitle}</span>}
           </div>
-        </div>
+        )}
 
-        {status && <p className="mt-2 text-sm text-[#766C72] dark:text-[#A89CA2]">{status}</p>}
+        {status && <p className="mb-2 text-sm text-muted dark:text-[#a89ca2]">{status}</p>}
 
-        <div className="mb-8 mt-5 flex flex-wrap items-center justify-between gap-5">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
           <div key={active} className="enter-title">
-            <h1 ref={heading} tabIndex={-1} className={headingClass}>{title}</h1>
-            <p className="mt-2 text-sm leading-relaxed text-[#766C72] dark:text-[#A89CA2]">{description}</p>
+            <h1 ref={heading} tabIndex={-1} className="text-3xl font-medium leading-tight tracking-tight text-ink dark:text-[#f1e6ee] lg:text-[44px]">
+              {title}
+            </h1>
+            <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted dark:text-[#a89ca2]">{description}</p>
           </div>
           {headerActions}
         </div>
 
         <div key={active} className="enter-content">
-         {children}
+          {children}
         </div>
       </main>
+
+      {/* Navegación inferior (móvil) */}
+      <nav aria-label="Menú principal móvil" className="fixed inset-x-0 bottom-0 z-30 border-t border-white/60 bg-white/70 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl dark:border-white/10 dark:bg-[#1c1820]/75 md:hidden">
+        <ul className="flex overflow-x-auto px-2 [scrollbar-width:none]">
+          {sections.map(({ name, icon: Icon }) => (
+            <li key={name} className="min-w-[76px] flex-1">
+              <button
+                type="button"
+                onClick={() => onSelect(name)}
+                aria-current={active === name ? 'page' : undefined}
+                className={
+                  'flex w-full flex-col items-center gap-1 border-t-2 px-2 py-2.5 text-[11px] transition-colors ' +
+                  (active === name
+                    ? 'border-lila-500 font-medium text-lila-700 dark:text-[#e6d9f7]'
+                    : 'border-transparent text-muted dark:text-[#a89ca2]')
+                }
+              >
+                <Icon size={22} stroke={1.5} aria-hidden />
+                <span className="whitespace-nowrap">{name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </div>
   )
 }
