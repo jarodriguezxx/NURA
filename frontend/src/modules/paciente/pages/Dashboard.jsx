@@ -14,6 +14,7 @@ import {
   IconUser,
   IconUsersGroup,
 } from '@tabler/icons-react'
+import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import PatientAgenda from '../agenda/PatientAgenda.jsx'
 import CommunityFeed from '../comunidad/CommunityFeed.jsx'
@@ -87,7 +88,9 @@ function DiaryHome({ entries, total, onRegister, onHistory }) {
 }
 
 export default function Dashboard({ profile, onLogout, token }) {
-  const [section, setSection] = useState('Inicio')
+  const { requestLeave } = useUnsavedChanges()
+  const [section, setSectionDirect] = useState('Inicio')
+  function setSection(next) { requestLeave(() => setSectionDirect(next)) }
   const [appointments, setAppointments] = useState(createExampleAppointments)
   const [agendaDialog, setAgendaDialog] = useState(null)
   const [publicaciones, setPublicaciones] = useState(crearPublicacionesEjemplo)
@@ -135,7 +138,7 @@ export default function Dashboard({ profile, onLogout, token }) {
       }
       sections={sections}
       active={section}
-      onSelect={(next) => { setAgendaDialog(null); setSection(next) }}
+      onSelect={(next) => { if (next !== section) requestLeave(() => { setAgendaDialog(null); setSectionDirect(next) }) }}
       profile={displayedProfile}
       onLogout={onLogout}
     >

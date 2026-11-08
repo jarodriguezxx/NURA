@@ -10,6 +10,7 @@ import {
   IconLock,
   IconSparkles,
 } from '@tabler/icons-react'
+import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
 import { EMOCIONES, MOMENTOS, TIPOS_HAMBRE, localDateTimeKey } from '../diario/diarioModel.js'
 
 const label = 'mb-2 block text-sm font-semibold text-[#40373C]'
@@ -95,13 +96,25 @@ function crearFormulario() {
 }
 
 export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, initialEntry }) {
+  const { setDirty, requestLeave } = useUnsavedChanges()
+  const baseline = useRef(null)
   const [step, setStep] = useState(0)
   const [form, setForm] = useState(() => initialEntry ? { ...initialEntry, otraEmocion: initialEntry.otraEmocion || '' } : crearFormulario())
+  if (baseline.current === null) baseline.current = JSON.stringify(form)
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
   const solicitud = useRef(crypto.randomUUID())
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
+  const dirty = !saved && JSON.stringify(form) !== baseline.current
+  useEffect(() => {
+    setDirty(dirty, saving)
+    function beforeUnload(event) {
+      if (dirty) { event.preventDefault(); event.returnValue = '' }
+    }
+    window.addEventListener('beforeunload', beforeUnload)
+    return () => { setDirty(false); window.removeEventListener('beforeunload', beforeUnload) }
+  }, [dirty, saving, setDirty])
   useEffect(() => {
     document.getElementById(saved ? 'diary-done-title' : 'diary-step-title')?.focus()
   }, [step, saved])
@@ -141,6 +154,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
     savingRef.current = true; setSaving(true); setError('')
     try {
       await onSaved({ ...form, visibilidad: 'privada' }, solicitud.current)
+      setDirty(false)
       setSaved(true)
     } catch (failure) { setError(failure.message || 'No se pudo guardar. Tu registro sigue aquí para volver a intentar.') }
     finally { savingRef.current = false; setSaving(false) }
@@ -148,7 +162,9 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
 
   function registrarOtro() {
     solicitud.current = crypto.randomUUID()
-    setForm(crearFormulario())
+    const fresh = crearFormulario()
+    baseline.current = JSON.stringify(fresh)
+    setForm(fresh)
     setStep(0)
     setError('')
     setSaved(false)
@@ -187,7 +203,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
           </div>
 
         </section>
-        <button type="button" disabled={saving} onClick={onBack} className="inline-flex items-center gap-2 text-sm font-semibold text-[#581E4B] hover:underline">
+        <button type="button" disabled={saving} onClick={() => requestLeave(onBack)} className="inline-flex items-center gap-2 text-sm font-semibold text-[#581E4B] hover:underline">
           <IconArrowLeft size={18} aria-hidden /> Volver a mi diario
         </button>
       </div>
@@ -196,7 +212,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-8">
-      <button type="button" disabled={saving} onClick={onBack} className="inline-flex items-center gap-2 text-sm font-semibold text-[#581E4B] hover:underline">
+      <button type="button" disabled={saving} onClick={() => requestLeave(onBack)} className="inline-flex items-center gap-2 text-sm font-semibold text-[#581E4B] hover:underline">
         <IconArrowLeft size={18} aria-hidden /> Volver a mi diario
       </button>
       {header}
@@ -325,7 +341,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
             </div>
             <Scale title="¿Experimentaste culpa después de comer?" value={form.culpa} onChange={value => change('culpa', value)}
               min={0} max={5} low="Sin culpa" high="Culpa intensa" />
-            <p className="mt-7 flex items-center gap-2 text-sm text-[#62545E]"><IconLock size={18} aria-hidden /> Este registro es privado y solo tú puedes consultarlo.</p>
+            <p className="mt-7 flex items-center gap-2 text-sm text-[#62545E]"><IconLock size={18} aria-hidden /> {form.compartida ? 'Este registro está compartido con las especialistas que autorizaste.' : 'Este registro es privado y solo tú puedes consultarlo.'}</p>
           </>
         )}
 

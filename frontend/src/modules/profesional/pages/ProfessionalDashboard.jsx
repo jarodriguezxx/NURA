@@ -18,8 +18,8 @@ import { updateSpecialistProfile } from '../../../services/perfil.js'
 import { normalizarTelefono, telefonoValido, formatTelefono, TELEFONO_MENSAJE } from '../../../services/telefono.js'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import ProfessionalAgenda from '../agenda/ProfessionalAgenda.jsx'
-import ExpedientePaciente from '../expediente/ExpedientePaciente.jsx'
-import { PACIENTES_EXPEDIENTE, crearExpedientes } from '../expediente/expedienteModel.js'
+import PatientsSection from '../expediente/PatientsSection.jsx'
+import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
 import AdminProgramas from '../gestion/AdminProgramas.jsx'
 import Moderacion from '../gestion/Moderacion.jsx'
 import Estadisticas from '../gestion/Estadisticas.jsx'
@@ -31,7 +31,7 @@ import {
 const sections = [
   { name: 'Inicio', icon: IconHome2 },
   { name: 'Agenda y Citas', icon: IconCalendarEvent },
-  { name: 'Pacientes y expedientes', icon: IconFolders },
+  { name: 'Pacientes', icon: IconFolders },
   { name: 'Cursos', icon: IconSchool },
   { name: 'Comunidad', icon: IconShieldCheck },
   { name: 'Estadísticas', icon: IconChartBar },
@@ -48,11 +48,11 @@ const footerClass = 'mt-7 text-center text-xs text-[#796B77]'
 const noteLabelClass = 'text-[10px] font-semibold tracking-[0.12em] text-[#617223]'
 
 export default function ProfessionalDashboard({ profile, onLogout, token }) {
-  const [section, setSection] = useState('Inicio')
+  const { requestLeave } = useUnsavedChanges()
+  const [section, setSectionDirect] = useState('Inicio')
+  function setSection(next) { if (next !== section) requestLeave(() => setSectionDirect(next)) }
   const [citas, setCitas] = useState(crearAgendaEjemplo)
   const [disponibilidad, setDisponibilidad] = useState(crearDisponibilidadEjemplo)
-  const [expedientes, setExpedientes] = useState(crearExpedientes)
-  const [pacienteSeleccionado, setPacienteSeleccionado] = useState(null)
   const [eventos, setEventos] = useState(crearEventosAdmin)
   const [cohortes, setCohortes] = useState(crearCohortesAdmin)
   const [cursos, setCursos] = useState(crearCursosAdmin)
@@ -98,7 +98,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
       subtitle="Tu panel profesional."
       tag="PANEL PROFESIONAL"
 
-      title={section === 'Inicio' ? <>Hola, <em className="font-normal not-italic text-[#7A426E]">{name}.</em></> : section}
+      title={section === 'Inicio' ? <>Hola, <em className="font-normal not-italic text-[#7A426E]">{name}.</em></> : section === 'Pacientes' ? null : section}
       description={
         section === 'Inicio'
           ? 'Tu agenda, tu cohorte y la moderación, en un vistazo.'
@@ -106,7 +106,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
       }
       sections={sections}
       active={section}
-      onSelect={(next) => { setPacienteSeleccionado(null); setSection(next) }}
+      onSelect={setSection}
       profile={profile}
       onLogout={onLogout}
     >
@@ -164,45 +164,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
       {section === 'Agenda y Citas' && (
         <ProfessionalAgenda citas={citas} onChangeCitas={setCitas} disponibilidad={disponibilidad} onChangeDisponibilidad={setDisponibilidad} />
       )}
-      {section === 'Pacientes y expedientes' && (
-        pacienteSeleccionado ? (
-          <ExpedientePaciente
-            paciente={PACIENTES_EXPEDIENTE.find(item => item.clave === pacienteSeleccionado)}
-            expediente={expedientes[pacienteSeleccionado]}
-            onChange={next => setExpedientes({ ...expedientes, [pacienteSeleccionado]: next })}
-            onVolver={() => setPacienteSeleccionado(null)}
-            profile={profile}
-          />
-        ) : (
-          <>
-            <div className="grid gap-5 lg:grid-cols-3">
-              {PACIENTES_EXPEDIENTE.map(paciente => {
-                const expediente = expedientes[paciente.clave]
-                const totalNotas = expediente.notasNutricion.length + expediente.notasPsicologia.length + expediente.notasCompartidas.length
-                return (
-                  <article key={paciente.clave} className={cardClass}>
-                    <span
-                      className="grid size-11 place-items-center rounded-full bg-[#ECEFDF] text-[13px] font-bold text-[#617223]"
-                      aria-hidden="true"
-                    >
-                      {paciente.nombre.split(' ').map(word => word[0]).slice(0, 2).join('').toUpperCase()}
-                    </span>
-                    <h2 className={cardTitleClass}>{paciente.clave} · {paciente.nombre}</h2>
-                    <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">
-                      {paciente.cohorte} · Desde el {paciente.inicio}<br />
-                      {expediente.diario.length} entradas compartidas · {totalNotas} notas de equipo
-                    </p>
-                    <button className={actionClass} onClick={() => setPacienteSeleccionado(paciente.clave)}>
-                      Ver expediente <IconArrowRight size={16} aria-hidden="true" />
-                    </button>
-                  </article>
-                )
-              })}
-            </div>
-
-          </>
-        )
-      )}
+      {section === 'Pacientes' && <PatientsSection key={token} token={token} />}
       {section === 'Cursos' && (
         <AdminProgramas
           eventos={eventos} onEventos={setEventos}

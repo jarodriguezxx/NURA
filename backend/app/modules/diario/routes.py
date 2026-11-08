@@ -75,14 +75,14 @@ class CreateEntry(Entry):
 
 
 @contextmanager
-def database(name):
+def database(name, error_message='No se pudo acceder al diario. Revisa PostgreSQL y las migraciones del diario.'):
     try:
         with psycopg.connect(host=os.getenv('DB_HOST', '127.0.0.1'), port=os.getenv('DB_PORT', '5433'),
                               user=os.getenv('DB_USER', 'admin'), password=os.getenv('DB_PASSWORD', ''),
                               dbname=name, connect_timeout=5, row_factory=dict_row) as conn:
             yield conn
     except (psycopg.OperationalError, psycopg.ProgrammingError):
-        raise HTTPException(503, 'No se pudo acceder al diario. Revisa PostgreSQL y las migraciones del diario.') from None
+        raise HTTPException(503, error_message) from None
 
 
 def patient(credentials=Depends(security)):
@@ -113,7 +113,7 @@ def public(row):
                 tipoHambre=row['tipo_hambre'], emociones=row['emociones'] or ([row['estado_emocional']] if row['estado_emocional'] else []),
                 otraEmocion=row['otro_estado_emocional'] or '', atencion=row['atencion_comer'],
                 satisfaccion=row['saciedad_final'], pensamientos=row['pensamientos_post_comida'] or '',
-                culpa=row['culpa_post_comida'], visibilidad='privada')
+                culpa=row['culpa_post_comida'], visibilidad='privada', compartida=bool(row.get('compartida', False)))
 
 
 def values(data):
@@ -121,15 +121,35 @@ def values(data):
             data.otraEmocion, data.atencion, data.satisfaccion, data.pensamientos, data.culpa)
 
 
+READ_COLUMNS = "d.*, EXISTS (SELECT 1 FROM public.diario_permiso p JOIN public.diario_asignacion a USING (id_paciente,id_especialista) WHERE p.id_diario=d.id_diario AND p.revocada_en IS NULL AND a.activa) AS compartida"
+
 COLUMNS = 'fecha_hora,tipo_toma,lugar_compania,alimentos,hambre_inicial,tipo_hambre,emociones,otro_estado_emocional,atencion_comer,saciedad_final,pensamientos_post_comida,culpa_post_comida'
 
 
+def validate_filters(desde, hasta, momento):
+    if any(value is not None and value.tzinfo is None for value in (desde, hasta)):
+        raise HTTPException(422, 'Las fechas deben incluir su zona horaria.')
+    if desde is not None and hasta is not None and desde >= hasta:
+        raise HTTPException(422, 'La fecha inicial debe ser anterior al final del rango.')
+    if momento is not None and momento not in MOMENTOS:
+        raise HTTPException(422, 'Elige un momento del día válido.')
+
+
 @router.get('')
-def listing(response: Response, owner=Depends(patient), limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0)):
+def listing(response: Response, owner=Depends(patient), limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0),
+            desde: datetime | None = None, hasta: datetime | None = None, momento: str | None = None):
+    validate_filters(desde, hasta, momento)
+    conditions = ['id_paciente=%s']
+    params = [owner]
+    for column, value in (('fecha_hora >= %s', desde), ('fecha_hora < %s', hasta), ('tipo_toma = %s', momento)):
+        if value is not None:
+            conditions.append(column)
+            params.append(value)
+    where = ' AND '.join(conditions)
     response.headers['Cache-Control'] = 'no-store'
     with database(os.getenv('DIARY_DB_NAME', 'diary_db')) as conn:
-        total = conn.execute('SELECT count(*) AS n FROM public.diario WHERE id_paciente=%s', (owner,)).fetchone()['n']
-        rows = conn.execute('SELECT * FROM public.diario WHERE id_paciente=%s ORDER BY fecha_hora DESC,id_diario DESC LIMIT %s OFFSET %s', (owner, limit, offset)).fetchall()
+        total = conn.execute('SELECT count(*) AS n FROM public.diario WHERE ' + where, params).fetchone()['n']
+        rows = conn.execute('SELECT ' + READ_COLUMNS + ' FROM public.diario d WHERE ' + where + ' ORDER BY fecha_hora DESC,id_diario DESC LIMIT %s OFFSET %s', [*params, limit, offset]).fetchall()
     return {'entradas': [public(row) for row in rows], 'total': total}
 
 
@@ -137,7 +157,7 @@ def listing(response: Response, owner=Depends(patient), limit: int = Query(50, g
 def detail(entry_id: int, response: Response, owner=Depends(patient)):
     response.headers['Cache-Control'] = 'no-store'
     with database(os.getenv('DIARY_DB_NAME', 'diary_db')) as conn:
-        row = conn.execute('SELECT * FROM public.diario WHERE id_diario=%s AND id_paciente=%s', (entry_id, owner)).fetchone()
+        row = conn.execute('SELECT ' + READ_COLUMNS + ' FROM public.diario d WHERE d.id_diario=%s AND d.id_paciente=%s', (entry_id, owner)).fetchone()
     if row is None:
         raise HTTPException(404, 'No se encontró el registro.')
     return public(row)
@@ -159,6 +179,8 @@ def update(entry_id: int, data: Entry, response: Response, owner=Depends(patient
     with database(os.getenv('DIARY_DB_NAME', 'diary_db')) as conn:
         assignments = ','.join(column + '=%s' for column in COLUMNS.split(','))
         row = conn.execute(f'UPDATE public.diario SET {assignments} WHERE id_diario=%s AND id_paciente=%s RETURNING *', (*values(data), entry_id, owner)).fetchone()
+        if row is not None:
+            row = conn.execute('SELECT ' + READ_COLUMNS + ' FROM public.diario d WHERE d.id_diario=%s', (entry_id,)).fetchone()
     if row is None:
         raise HTTPException(404, 'No se encontró el registro.')
     return public(row)
