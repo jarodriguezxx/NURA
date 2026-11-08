@@ -7,7 +7,24 @@
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 
-  :root {
+  --color-lila-50: #f7f3fc;
+  --color-lila-100: #ede5f7;
+  --color-lila-200: #ddd0f0;
+  --color-lila-300: #c9b6e6;
+  --color-lila-500: #8e6bc2;
+  --color-lila-700: #5b3e8a;
+
+  --color-salvia-50: #f3f6ee;
+  --color-salvia-100: #e4ebd9;
+  --color-salvia-200: #d2ddc3;
+  --color-salvia-600: #6f8a55;
+
+  --color-rosa-50: #fcf2f3;
+  --color-rosa-100: #f7e4e7;
+  --color-rosa-200: #efcfd5;
+}
+
+:root {
   --n-ink: #2b2631;
   --n-muted: #7a7280;
   --n-heading: #2b2631;
@@ -30,23 +47,6 @@
   --color-line: var(--n-line);
   --color-soft: var(--n-soft);
   --color-accent: var(--n-accent);
-}
-
-  --color-lila-50: #f7f3fc;
-  --color-lila-100: #ede5f7;
-  --color-lila-200: #ddd0f0;
-  --color-lila-300: #c9b6e6;
-  --color-lila-500: #8e6bc2;
-  --color-lila-700: #5b3e8a;
-
-  --color-salvia-50: #f3f6ee;
-  --color-salvia-100: #e4ebd9;
-  --color-salvia-200: #d2ddc3;
-  --color-salvia-600: #6f8a55;
-
-  --color-rosa-50: #fcf2f3;
-  --color-rosa-100: #f7e4e7;
-  --color-rosa-200: #efcfd5;
 }
 
 /* Fondo de la app autenticada (manchas difuminadas) */
