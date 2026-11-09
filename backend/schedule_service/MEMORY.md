@@ -8,6 +8,7 @@
 - Se muestran hasta 100 citas recientes, incluidas anteriores, con aviso de límite. Cancelación, reagendamiento, aprobación y eliminación no son operativas en la UI.
 - Verificación 2A del 9 nov 2026 en entorno aislado: 110 pruebas Python, 3 Node, build, lint y smoke PASS; API 11/11 de lectura/permisos/CORS y 15/15 de escritura; navegador 32/32 con Edge/Playwright visible; el worker de Meet confirmó 1 cita virtual y el evento real se eliminó de Google (`DELETE 204`). No se tocó el volumen local.
 - Evidencias fuera del repositorio en `D:\NURA-respaldos\pruebas_2A_20261109`. Playwright se instaló con `--no-save`; no está en `package.json` ni en el lockfile.
+- Integración del 9 nov 2026: develop remoto (talleres, diario y expedientes) fusionado con 2A; se conservó su diseño de dashboard y la Agenda quedó conectada al API real. Publicado en `origin/develop` (`9ec267a`).
 
 ## Decisiones tomadas
 - Equipo inicial: una nutrióloga y una psicóloga, sin límite fijo ni asignación inventada; «Agendar con ella» abre selección general.
@@ -15,6 +16,7 @@
 - Presencial se confirma de inmediato; virtual permanece `preparando` hasta confirmación real del worker, sin enlace inventado. La API revalida acceso al unirse.
 - Etapa 2B reserva cancelación y reagenda para contrato posterior (plazos acordados: 3 h especialista / 6 h paciente, inclusivos); paginación y expedientes quedan diferidos.
 - La verificación de 2A usó un PostgreSQL desechable en 5434 y cuentas sintéticas; el navegador se condujo con el Edge del sistema mediante `playwright-core --no-save`. Los correos de prueba usan `@nura-demo.mx`.
+- Las migraciones 2A conservan 005–007 aunque develop usa esos mismos prefijos para talleres y diario (nombres distintos y aplicación manual); revisar el orden antes de aplicarlas juntas.
 
 ## Errores a evitar
 - No asumir equivalencia de IDs de cuenta, paciente y especialista ni usar la ruta administrativa como catálogo público.
