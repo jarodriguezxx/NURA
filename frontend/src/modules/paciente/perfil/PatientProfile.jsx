@@ -16,7 +16,7 @@ export default function PatientProfile({ account, details, onSave, token, onAcco
   const [notice, setNotice] = useState('')
   const [alerta, setAlerta] = useState('')
   const [avatars, setAvatars] = useState(null)
-  const [alerts, setAlerts] = useState({ diario: true, citas: true, cohorte: true, comunidad: false, cursos: false })
+  const [alerts, setAlerts] = useState({ diario: true, citas: true, talleres: true, comunidad: false })
   const [alertaFrecuencia, setAlertaFrecuencia] = useState('Resumen diario')
   const nameInput = useRef(null)
   const editing = draft !== null
@@ -176,9 +176,8 @@ export default function PatientProfile({ account, details, onSave, token, onAcco
               {[
                 ['diario', 'Recordatorio amable para mi diario', 'Un empujoncito para registrar un momento del día, si lo quieres.'],
                 ['citas', 'Avisos de mis próximas citas', 'Recordar el día y una hora antes de cada consulta.'],
-                ['cohorte', 'Novedades de mi cohorte y eventos', 'Talleres, pláticas y encuentros del programa.'],
+                ['talleres', 'Novedades de mis talleres y eventos', 'Actividades, pláticas y encuentros del programa.'],
                 ['comunidad', 'Mensajes de la comunidad', 'Respuestas a tus publicaciones o comentarios en el muro.'],
-                ['cursos', 'Lecciones de mi curso', 'Un aviso cuando se libere una nueva lección.'],
               ].map(([clave, titulo, descripcion]) => (
                 <label key={clave} htmlFor={'patient-alert-' + clave} className="profile-privacy-option">
                   <input id={'patient-alert-' + clave} type="checkbox" checked={alerts[clave]} onChange={event => setAlerts(previous => ({ ...previous, [clave]: event.target.checked }))} />

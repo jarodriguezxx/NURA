@@ -22,28 +22,25 @@ import { crearPublicacionesEjemplo } from '../comunidad/comunidadModel.js'
 import DiarySection from '../diario/DiarySection.jsx'
 import PatientProfile from '../perfil/PatientProfile.jsx'
 import { updateProfile } from '../../../services/perfil.js'
-import MisCohoras from '../programas/MisCohoras.jsx'
-import { crearEventosEjemplo } from '../programas/programasModel.js'
+import MisTalleres from '../talleres/MisTalleres.jsx'
 import { createExampleAppointments } from '../agenda/agendaModel.js'
 
 const sections = [
   { name: 'Inicio', icon: IconHome2 },
-  { name: 'Mi seguimiento', icon: IconChartLine },
-  { name: 'Mi diario', icon: IconHeart },
-  { name: 'Mis citas', icon: IconCalendarEvent },
-  { name: 'Mi cohorte', icon: IconPlant2 },
-  { name: 'Comunidad', icon: IconUsersGroup },
-  { name: 'Mi perfil', icon: IconUser },
+  { name: 'Agenda', icon: IconCalendarEvent },
+  { name: 'Diario', icon: IconHeart },
+  { name: 'Foros', icon: IconUsersGroup },
+  { name: 'Mis actividades', icon: IconPlant2 },
 ]
 
-const eyebrowClass = 'text-xs font-semibold tracking-[0.11em] text-[#617223]'
-const cardClass = 'rounded-[26px] border border-[#ECE4E7] bg-white p-6'
-const pillClass = 'inline-block rounded-full bg-[#EAF0D8] px-3 py-1.5 text-[11px] font-semibold text-[#617223]'
-const cardIconClass = 'flex size-11 items-center justify-center rounded-[14px] bg-[#ECEFDF] text-[#617223]'
-const miniIconClass = 'flex size-10 items-center justify-center rounded-[12px] bg-[#ECEFDF] text-[#617223]'
-const cardTitleClass = 'mt-5 font-serif text-[19px] font-bold leading-[1.25] text-[#40373C]'
-const actionClass = 'inline-flex items-center gap-2 pt-3 text-[13px] font-semibold text-[#581E4B] hover:underline'
-const footerClass = 'mt-7 text-center text-xs text-[#796B77]'
+import { eyebrow as eyebrowClass, pill as pillClass } from '../../../components/ui.js'
+
+const cardClass = 'nura-card p-6'
+const cardIconClass = 'flex size-11 items-center justify-center rounded-[14px] bg-lila-100 text-lila-700 dark:bg-[#3a2f4d] dark:text-[#e6d9f7]'
+const miniIconClass = 'flex size-10 items-center justify-center rounded-[12px] bg-lila-100 text-lila-700 dark:bg-[#3a2f4d] dark:text-[#e6d9f7]'
+const cardTitleClass = 'mt-5 text-[19px] font-medium leading-[1.25] text-ink'
+const actionClass = 'inline-flex items-center gap-2 pt-3 text-[13px] font-medium text-lila-500 hover:underline'
+const footerClass = 'mt-10 text-center text-xs text-muted'
 
 function DiaryHome({ entries, total, onRegister, onHistory }) {
   const hoy = new Date()
@@ -94,7 +91,6 @@ export default function Dashboard({ profile, onLogout, token }) {
   const [appointments, setAppointments] = useState(createExampleAppointments)
   const [agendaDialog, setAgendaDialog] = useState(null)
   const [publicaciones, setPublicaciones] = useState(crearPublicacionesEjemplo)
-  const [eventos, setEventos] = useState(crearEventosEjemplo)
   const [patientDetails, setPatientDetails] = useState(() => ({
     nombre: profile.nombre, pseudonym: profile.pseudonimo || '', usePseudonym: profile.usar_pseudonimo ?? true,
     goals: profile.metas ?? [], ocupacion: profile.ocupacion || '', descripcion: profile.descripcion || '',
@@ -120,12 +116,12 @@ export default function Dashboard({ profile, onLogout, token }) {
       telefono: data.telefono || '',
     }))
   }
+
   return (
     <DashboardLayout
-      subtitle="Tu bienestar, acompañado."
-      tag="MI ESPACIO DE BIENESTAR"
+      onProfile={() => requestLeave(() => { setAgendaDialog(null); setSectionDirect('Mi perfil') })}
 
-      headerActions={section === 'Mis citas' && (
+      headerActions={section === 'Agenda' && (
         <button className="agenda-primary" onClick={() => setAgendaDialog({ kind: 'book' })}>
           <IconPlus size={20} aria-hidden="true" /> Agendar cita
         </button>
@@ -133,7 +129,7 @@ export default function Dashboard({ profile, onLogout, token }) {
       title={section === 'Inicio' ? <>Hola, <em className="font-normal not-italic text-[#7A426E]">{name}.</em></> : section}
       description={
         section === 'Inicio'
-          ? 'Cada pequeño paso cuenta. Este es tu espacio para cuidar de ti.'
+          ? ''
           : section === 'Mi perfil' ? 'Tu espacio, tus metas y tu manera de cuidarte.' : 'Tu acompañamiento, en un solo lugar.'
       }
       sections={sections}
@@ -143,59 +139,27 @@ export default function Dashboard({ profile, onLogout, token }) {
       onLogout={onLogout}
     >
       {section === 'Inicio' && (
-        <>
-          <div className="grid gap-5 lg:grid-cols-3">
-            <article className={cardClass}>
-              <span className={cardIconClass} aria-hidden="true"><IconCalendarEvent size={20} stroke={1.5} /></span>
-              <h2 className={cardTitleClass}>Próxima cita</h2>
-              <strong className="mt-1 block text-[22px] text-[#40373C]">Jueves · 10:00</strong>
-              <p className="mt-2 text-sm leading-relaxed text-[#766C72]">
-                Consulta de nutrición
-                <br />
-                Dra. Andrea Ruiz · En línea
-              </p>
-              <button className={actionClass} onClick={() => setSection('Mis citas')}>
-                Ver cita <IconArrowRight size={16} aria-hidden="true" />
-              </button>
-            </article>
-            <article className={cardClass}>
-              <span className={cardIconClass} aria-hidden="true"><IconTarget size={20} stroke={1.5} /></span>
-              <h2 className={cardTitleClass}>Meta semanal</h2>
-              <strong className="mt-1 block text-[22px] text-[#40373C]">3 de 5 días</strong>
-              <p className="mt-2 text-sm leading-relaxed text-[#766C72]">Completar tu registro de bienestar.</p>
-              <progress
-                aria-label="Progreso de la meta semanal"
-                value="3"
-                max="5"
-                className="mt-3 h-2.5 w-full accent-[#581E4B]"
-              />
+  <>
+    <section className="relative mb-8 overflow-hidden">
+      <p className="text-xl leading-snug text-lila-500">Cuídate, aprende y comparte<br />en un solo lugar.</p>
+      <button type="button" className="nura-btn nura-btn-soft mt-6" onClick={() => setSection('Mis actividades')}>
+        Explorar talleres <IconArrowRight size={16} aria-hidden="true" />
+      </button>
+      <IconLeaf size={220} stroke={0.6} className="pointer-events-none absolute -top-10 right-0 hidden text-lila-300/50 md:block" aria-hidden />
+    </section>
 
-            </article>
-            <article className={cardClass}>
-              <span className={cardIconClass} aria-hidden="true"><IconActivity size={20} stroke={1.5} /></span>
-              <h2 className={cardTitleClass}>Estado del seguimiento</h2>
-              <strong className="mt-1 block text-[22px] text-[#40373C]">En progreso</strong>
-              <p className="mt-2 text-sm leading-relaxed text-[#766C72]">Tu plan de acompañamiento está activo.</p>
-              <span className={pillClass + ' mt-3'}>Seguimiento semanal</span>
-              <button className={actionClass + ' self-start'} onClick={() => setSection('Mi seguimiento')}>
-                Ver seguimiento <IconArrowRight size={16} aria-hidden="true" />
-              </button>
-            </article>
-          </div>
-          <section className="mt-7 flex items-center justify-between gap-6 rounded-[32px] bg-[#EEE9E8] p-6 lg:p-8">
-            <div>
-              <span className={eyebrowClass}>A TU RITMO</span>
-              <h2 className="mt-2 font-serif text-2xl font-semibold leading-tight text-[#581E4B]">Un paso a la vez.</h2>
-              <p className="text-sm leading-relaxed text-[#796B77]">
-                Consulta tus citas y conoce tus metas desde el menú. Aquí encontrarás tu espacio
-                personal.
-              </p>
-            </div>
-            <IconPlant2 className="hidden h-24 w-24 shrink-0 text-[#7A426E]/50 lg:block" aria-hidden />
-          </section>
-        </>
-      )}
-      {section === 'Mi seguimiento' && (
+   <div className="flex justify-center">
+      <button
+        type="button"
+        className="nura-btn bg-lila-500 text-white shadow-[0_10px_24px_-10px_rgba(106,74,163,.7)] hover:bg-lila-700"
+        onClick={() => { setSection('Agenda'); setAgendaDialog({ kind: 'book' }) }}
+      >
+        Agendar cita
+      </button>
+    </div>
+  </>
+)}
+     {/* {section === 'Mi seguimiento' && (
         <div className="space-y-6">
           <section aria-labelledby="plan-title" className="relative overflow-hidden rounded-[30px] bg-[#F1ECEF] p-6 sm:p-8">
             <div className="relative z-10 max-w-2xl">
@@ -298,19 +262,15 @@ export default function Dashboard({ profile, onLogout, token }) {
           </div>
 
         </div>
-      )}
-      {section === 'Mi diario' && <DiarySection token={token} Home={DiaryHome} />}
-      {section === 'Mis citas' && (
+      )}*/}
+      {section === 'Diario' && <DiarySection token={token} Home={DiaryHome} />}
+      {section === 'Agenda' && (
         <PatientAgenda appointments={appointments} onChange={setAppointments} dialog={agendaDialog} onDialog={setAgendaDialog} />
       )}
-      {section === 'Mi cohorte' && (
-        <MisCohoras
-          events={eventos}
-          onChangeEvents={setEventos}
-          onAgendar={() => { setSection('Mis citas'); setAgendaDialog({ kind: 'book' }) }}
-        />
+      {section === 'Mis actividades' && (
+        <MisTalleres token={token} />
       )}
-      {section === 'Comunidad' && (
+      {section === 'Foros' && (
         <CommunityFeed
           publications={publicaciones}
           onChange={setPublicaciones}

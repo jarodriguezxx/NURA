@@ -10,7 +10,7 @@ Este documento sirve como **fuente de verdad (System Prompt / Context Master)** 
 * **Filosofía y Enfoque:**
   * **Salud no pesocentrista:** Cero enfoque en restricciones calóricas, menús estrictos, dietas restrictivas o conteo de peso corporal/figura. Apreciación del cuerpo desde la funcionalidad.
   * **Espacio seguro y libre de juicios:** Ambiente empático, cálido y compasivo para evitar culpa o frustración.
-  * **Formato de atención:** Módulos/talleres de 4 semanas en cohortes reducidas (8 a 10 personas), con continuidad post-programa en comunidad y citas individuales.
+  * **Formato de atención:** Talleres con actividades y evidencias a ritmo propio, con continuidad post-programa en comunidad y citas individuales.
 * **Acompañamiento Interdisciplinario:** Co-dirigido por 1 Nutrióloga y 1 Psicóloga que comparten información clínica/emocional protegida.
 
 ---
@@ -39,10 +39,10 @@ Este documento sirve como **fuente de verdad (System Prompt / Context Master)** 
 ## 4. Estructura de Navegación y Vistas por Rol
 
 ### A. Rol Paciente (Sidebar & Vistas)
-1. **Inicio / Dashboard:** Resumen de avance del módulo semanal, próxima cita, notificación de evento y reflexiones pendientes.
-2. **Mi seguimiento:** Historial de automonitoreo diario, hábitos y avance en el programa de 4 semanas.
+1. **Inicio / Dashboard:** Resumen de avance de los talleres, próxima cita, notificación de evento y reflexiones pendientes.
+2. **Mi seguimiento:** Historial de automonitoreo diario, hábitos y avance en el programa.
 3. **Mis citas:** Agendamiento de citas individuales con la nutrióloga o psicóloga en 4 pasos o menos (selección, horario, modalidad y confirmación).
-4. **Cursos:** Lecciones educativas pregrabadas en video sobre nutrición flexible y psicología.
+4. **Talleres:** Actividades de práctica con envío de evidencias (imagen o PDF) a Google Drive y recursos de apoyo de la especialista, sin evaluaciones ni fechas límite; los talleres terminados quedan en el historial como referencia.
 5. **Comunidad:** Muro/Foro privado libre de juicios para publicar reflexiones, celebrar logros y comentar de manera segura.
 6. **Mi perfil:** Configuración de cuenta, metas personales, pseudónimo para la comunidad y cuentas vinculadas.
 
@@ -50,10 +50,10 @@ Este documento sirve como **fuente de verdad (System Prompt / Context Master)** 
 1. **Inicio / Panel General:** Resumen de citas del día, solicitudes pendientes y publicaciones reportadas.
 2. **Agenda y Citas:** Definición de disponibilidad, confirmación, aceptación, rechazo o reagendamiento de citas con avisos automáticos.
 3. **Pacientes y expedientes:** Lista clínica, expedientes nutricionales/psicológicos, adición de notas y generación de resúmenes sintéticos por IA.
-4. **Cursos:** Creación, edición, publicación y desactivación de cursos/talleres.
+4. **Talleres:** Creación, edición y publicación de talleres (con tema y ediciones sucesivas), gestión de inscripciones, preparación gradual de actividades (borrador → activa → deshabilitada), adjunto de recursos de apoyo y revisión de evidencias; los encuentros en vivo se administran como eventos.
 5. **Comunidad:** Moderación de contenidos reportados (mantener, ocultar, eliminar) y aprobación/rechazo de testimonios.
 6. **Panel Interdisciplinario:** Consulta de historial compartido entre nutrición y psicología, adición de notas interdisciplinarias y generación de resumen integral con IA.
-7. **Estadísticas & Perfil:** Métricas de adopción, configuración profesional y gestión de cohortes.
+7. **Perfil:** Configuración profesional de la especialista.
 
 ---
 
@@ -73,8 +73,8 @@ Este documento sirve como **fuente de verdad (System Prompt / Context Master)** 
 * **RF-07:** Configuración de horarios disponibles y modalidades (presencial / remota) por parte del especialista.
 * **RF-08:** Reserva, cancelación y reagendamiento de citas sin traslapes ni reservas dobles.
 
-### Módulo 4: Cohortes, Eventos y Contenidos Educativos
-* **RF-09:** Creación y administración de cohortes (grupos reducidos de 8-10 integrantes) por 4 semanas.
+### Módulo 4: Talleres, Eventos y Contenidos Educativos
+* **RF-09:** Creación y administración de talleres con cupo, modalidad, inscripción/desbaja de participantes y actividades de práctica sin calificación ni fecha límite, con estado por actividad (borrador/activa/deshabilitada), recursos de apoyo (archivo o video) y ediciones sucesivas por tema conservadas en el historial del paciente. Las cohortes quedaron fuera del alcance.
 * **RF-10:** Reproducción de videos pregrabados con tiempos de inicio inmediatos (< 3 segundos).
 * **RF-11:** Organización de talleres/pláticas virtuales en vivo con control de cupos e inscripción.
 
@@ -84,7 +84,7 @@ Este documento sirve como **fuente de verdad (System Prompt / Context Master)** 
 * **RF-14 (IA Ética):** Generación con 1-clic de resúmenes ejecutivos sintéticos usando IA (con >95% de precisión validada) del historial, diario personal o notas interdisciplinarias. Los resúmenes requieren aprobación previa del especialista antes de guardarse.
 
 ### Módulo 6: Comunidad, Moderación y Testimonios
-* **RF-15:** Foro/Muro privado exclusivo para la cohorte activa con opciones de publicar, comentar y apoyar a compañeras.
+* **RF-15:** Foro/Muro privado exclusivo de la comunidad del programa con opciones de publicar, comentar y apoyar a compañeras.
 * **RF-16:** Formulario para reportar contenido ofensivo y panel de moderación profesional (ocultar/restaurar/eliminar).
 * **RF-17:** Envío de testimonios por parte de pacientes y flujo de aprobación/rechazo previo a publicación.
 
