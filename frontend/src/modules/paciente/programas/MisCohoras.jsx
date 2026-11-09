@@ -330,7 +330,7 @@ export default function MisCohoras({ events, onChangeEvents, onAgendar }) {
             </div>
           ))}
         </div>
-        <button type="button" className={primary + ' mt-5'} onClick={onAgendar}>Agendar con ella <IconArrowRight size={18} aria-hidden /></button>
+        <button type="button" className={primary + ' mt-5'} onClick={onAgendar}>Ver especialistas y horarios <IconArrowRight size={18} aria-hidden /></button>
 
       </section>
     </div>

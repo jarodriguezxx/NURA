@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   IconActivity,
   IconArrowRight,
@@ -25,7 +25,8 @@ import PatientProfile from '../perfil/PatientProfile.jsx'
 import { updateProfile } from '../../../services/perfil.js'
 import MisCohoras from '../programas/MisCohoras.jsx'
 import { crearEventosEjemplo } from '../programas/programasModel.js'
-import { createExampleAppointments } from '../agenda/agendaModel.js'
+import { appointmentDate, appointmentTime, isUpcoming, sortedAppointments, specialtyLabel } from '../agenda/agendaModel.js'
+import { agendaZone, bookAppointment, listAppointments, listSpecialists } from '../../../services/agenda.js'
 
 const sections = [
   { name: 'Inicio', icon: IconHome2 },
@@ -90,7 +91,11 @@ function DiaryHome({ entries, onRegister, onHistory }) {
 
 export default function Dashboard({ profile, onLogout, token }) {
   const [section, setSection] = useState('Inicio')
-  const [appointments, setAppointments] = useState(createExampleAppointments)
+  const [appointments, setAppointments] = useState([])
+  const [specialists, setSpecialists] = useState([])
+  const [agendaLoading, setAgendaLoading] = useState(true)
+  const [agendaError, setAgendaError] = useState('')
+  const zone = agendaZone()
   const [agendaDialog, setAgendaDialog] = useState(null)
   const [diaryView, setDiaryView] = useState('inicio')
   const [entries, setEntries] = useState(crearEntradasEjemplo)
@@ -103,6 +108,33 @@ export default function Dashboard({ profile, onLogout, token }) {
   }))
   const displayedProfile = { ...profile, nombre: patientDetails.nombre }
   const name = patientDetails.nombre.split(' ')[0]
+  const nextAppointment = sortedAppointments(appointments).find(isUpcoming)
+  const nextSpecialist = specialists.find(item => item.id_especialista === nextAppointment?.id_especialista)
+
+  const refreshAgenda = useCallback(async () => {
+    if (!zone) { setAgendaError('Tu navegador no informó una zona horaria IANA.'); return }
+    setAgendaLoading(true)
+    setAgendaError('')
+    try {
+      const [catalog, data] = await Promise.all([listSpecialists(token), listAppointments(token, zone)])
+      setSpecialists(catalog.especialistas)
+      setAppointments(data.citas)
+      return data.citas
+    } catch (failure) {
+      setAgendaError(failure.message)
+    } finally { setAgendaLoading(false) }
+  }, [token, zone])
+
+  useEffect(() => {
+    if (section === 'Inicio' || section === 'Mis citas') refreshAgenda()
+  }, [section, refreshAgenda])
+
+  async function reserve(values) {
+    const booked = await bookAppointment(token, values)
+    setAppointments(previous => [booked, ...previous.filter(item => item.id_cita !== booked.id_cita)].slice(0, 100))
+    await refreshAgenda()
+    return booked
+  }
 
   async function guardarPerfil(valores) {
     const data = await updateProfile(token, {
@@ -127,7 +159,7 @@ export default function Dashboard({ profile, onLogout, token }) {
       tag="MI ESPACIO DE BIENESTAR"
 
       headerActions={section === 'Mis citas' && (
-        <button className="agenda-primary" onClick={() => setAgendaDialog({ kind: 'book' })}>
+        <button className="agenda-primary" onClick={() => setAgendaDialog({ kind: 'book' })} disabled={agendaLoading || Boolean(agendaError) || !zone}>
           <IconPlus size={20} aria-hidden="true" /> Agendar cita
         </button>
       )}
@@ -149,12 +181,8 @@ export default function Dashboard({ profile, onLogout, token }) {
             <article className={cardClass}>
               <span className={cardIconClass} aria-hidden="true"><IconCalendarEvent size={20} stroke={1.5} /></span>
               <h2 className={cardTitleClass}>Próxima cita</h2>
-              <strong className="mt-1 block text-[22px] text-[#40373C]">Jueves · 10:00</strong>
-              <p className="mt-2 text-sm leading-relaxed text-[#766C72]">
-                Consulta de nutrición
-                <br />
-                Dra. Andrea Ruiz · En línea
-              </p>
+              <strong className="mt-1 block text-[22px] text-[#40373C]">{agendaLoading ? 'Cargando…' : agendaError ? 'Agenda no disponible' : nextAppointment ? `${appointmentDate(nextAppointment)} · ${appointmentTime(nextAppointment)}` : 'Sin próximas citas'}</strong>
+              <p className="mt-2 text-sm leading-relaxed text-[#766C72]">{agendaError || (nextAppointment ? `${nextSpecialist ? specialtyLabel(nextSpecialist.especialidad) : 'Consulta'} · ${nextSpecialist?.nombre || 'Especialista no disponible'} · ${nextAppointment.modalidad === 'virtual' ? 'En línea' : 'Presencial'}` : 'Consulta tu agenda o reserva una cita.')}</p>
               <button className={actionClass} onClick={() => setSection('Mis citas')}>
                 Ver cita <IconArrowRight size={16} aria-hidden="true" />
               </button>
@@ -286,9 +314,8 @@ export default function Dashboard({ profile, onLogout, token }) {
               <section className={cardClass}>
                 <span className={miniIconClass}><IconCalendarEvent size={20} aria-hidden="true" /></span>
                 <h3 className="mt-4 font-serif text-xl font-semibold text-[#581E4B]">Próxima revisión</h3>
-                <p className="mt-3 text-lg font-semibold text-[#40373C]">Jueves · 10:00</p>
-                <p className="mt-2 text-sm leading-6 text-[#766C72]">Un espacio para conversar sobre cómo te has sentido y ajustar tus próximos pasos.</p>
-                <span className={pillClass + ' mt-4'}>En línea</span>
+                <p className="mt-3 text-lg font-semibold text-[#40373C]">{agendaLoading ? 'Cargando…' : agendaError ? 'Agenda no disponible' : nextAppointment ? `${appointmentDate(nextAppointment)} · ${appointmentTime(nextAppointment)}` : 'Sin próxima cita'}</p>
+                <p className="mt-2 text-sm leading-6 text-[#766C72]">{agendaError || (nextAppointment ? `${nextSpecialist?.nombre || 'Especialista no disponible'} · ${nextAppointment.modalidad === 'virtual' ? 'En línea' : 'Presencial'}` : 'Consulta Mis citas para reservar.')}</p>
               </section>
 
               <div className="px-3 py-2">
@@ -312,7 +339,7 @@ export default function Dashboard({ profile, onLogout, token }) {
             : <DiaryHome entries={entries} onRegister={() => setDiaryView('registro')} onHistory={() => setDiaryView('historial')} />
       )}
       {section === 'Mis citas' && (
-        <PatientAgenda appointments={appointments} onChange={setAppointments} dialog={agendaDialog} onDialog={setAgendaDialog} />
+        <PatientAgenda appointments={appointments} specialists={specialists} token={token} zone={zone} loading={agendaLoading} error={agendaError} onRefresh={refreshAgenda} onBook={reserve} dialog={agendaDialog} onDialog={setAgendaDialog} />
       )}
       {section === 'Mi cohorte' && (
         <MisCohoras

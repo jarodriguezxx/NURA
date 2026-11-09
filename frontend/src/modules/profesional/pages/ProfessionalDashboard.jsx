@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   IconArrowRight,
   IconCalendarEvent,
@@ -24,9 +24,10 @@ import AdminProgramas from '../gestion/AdminProgramas.jsx'
 import Moderacion from '../gestion/Moderacion.jsx'
 import Estadisticas from '../gestion/Estadisticas.jsx'
 import {
-  crearAgendaEjemplo, crearCohortesAdmin, crearCursosAdmin, crearDisponibilidadEjemplo,
+  crearCohortesAdmin, crearCursosAdmin,
   crearEventosAdmin, crearEstadisticasCohorte, REPORTES_INICIALES, TESTIMONIOS_EN_REVISION,
 } from '../gestion/gestionModel.js'
+import { agendaZone, listAppointments } from '../../../services/agenda.js'
 
 const sections = [
   { name: 'Inicio', icon: IconHome2 },
@@ -49,8 +50,10 @@ const noteLabelClass = 'text-[10px] font-semibold tracking-[0.12em] text-[#61722
 
 export default function ProfessionalDashboard({ profile, onLogout, token }) {
   const [section, setSection] = useState('Inicio')
-  const [citas, setCitas] = useState(crearAgendaEjemplo)
-  const [disponibilidad, setDisponibilidad] = useState(crearDisponibilidadEjemplo)
+  const [citas, setCitas] = useState([])
+  const [agendaLoading, setAgendaLoading] = useState(true)
+  const [agendaError, setAgendaError] = useState('')
+  const zone = agendaZone()
   const [expedientes, setExpedientes] = useState(crearExpedientes)
   const [pacienteSeleccionado, setPacienteSeleccionado] = useState(null)
   const [eventos, setEventos] = useState(crearEventosAdmin)
@@ -66,6 +69,22 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
   const [sobreErrorTelefono, setSobreErrorTelefono] = useState('')
   const [sobreOcupado, setSobreOcupado] = useState(false)
   const name = profile.nombre.split(' ')[0]
+
+  const refreshAgenda = useCallback(async () => {
+    if (!zone) { setAgendaError('El navegador no informó una zona horaria IANA.'); setAgendaLoading(false); return }
+    setAgendaLoading(true)
+    setAgendaError('')
+    try { setCitas((await listAppointments(token, zone)).citas) }
+    catch (failure) { setAgendaError(failure.message) }
+    finally { setAgendaLoading(false) }
+  }, [token, zone])
+
+  useEffect(() => {
+    if (section === 'Inicio' || section === 'Agenda y Citas') refreshAgenda()
+  }, [section, refreshAgenda])
+
+  const weekEnd = new Date(Date.now() + 7 * 86400000)
+  const weekAppointments = citas.filter(cita => cita.estado !== 'cancelada' && new Date(cita.inicio_utc) >= new Date() && new Date(cita.inicio_utc) < weekEnd)
 
   useEffect(() => {
     if (profile.must_change_password) setSection('Perfil')
@@ -115,10 +134,10 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
           <div className="grid gap-5 lg:grid-cols-3">
             <article className={cardClass}>
               <span className={cardIconClass} aria-hidden="true"><IconCalendarEvent size={20} stroke={1.5} /></span>
-              <h2 className={cardTitleClass}>Citas de la semana</h2>
-              <strong className="mt-1 block text-[22px] text-[#40373C]">{citas.length} citas</strong>
+              <h2 className={cardTitleClass}>Citas en los próximos siete días</h2>
+              <strong className="mt-1 block text-[22px] text-[#40373C]">{agendaLoading ? 'Cargando…' : agendaError ? 'No disponible' : `${weekAppointments.length} citas`}</strong>
               <p className="mt-2 text-sm leading-relaxed text-[#766C72]">
-                {citas.map(cita => `${cita.cuando.split(' · ')[0]} ${cita.paciente.split(' · ')[0]}`).join('; ')}.
+                {agendaError || (weekAppointments.length ? weekAppointments.map(cita => `${cita.inicio_local.slice(0, 16).replace('T', ' ')} ${cita.nombre_paciente || 'Paciente'}`).join('; ') : 'Sin citas próximas en los siguientes siete días.')}
               </p>
               <button className={actionClass} onClick={() => setSection('Agenda y Citas')}>
                 Ver agenda <IconArrowRight size={16} aria-hidden="true" />
@@ -126,9 +145,9 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
             </article>
             <article className={cardClass}>
               <span className={cardIconClass} aria-hidden="true"><IconClock size={20} stroke={1.5} /></span>
-              <h2 className={cardTitleClass}>Solicitudes pendientes</h2>
-              <strong className="mt-1 block text-[22px] text-[#40373C]">{citas.filter(cita => cita.estado === 'Pendiente').length} solicitudes</strong>
-              <p className="mt-2 text-sm leading-relaxed text-[#766C72]">Citas por confirmar o reagendar.</p>
+              <h2 className={cardTitleClass}>Citas preparando Meet</h2>
+              <strong className="mt-1 block text-[22px] text-[#40373C]">{agendaLoading ? 'Cargando…' : agendaError ? 'No disponible' : `${citas.filter(cita => cita.estado === 'preparando').length} citas`}</strong>
+              <p className="mt-2 text-sm leading-relaxed text-[#766C72]">Si el worker prepara el enlace, confirmará la cita; no requiere aprobación manual.</p>
               <button className={actionClass} onClick={() => setSection('Agenda y Citas')}>
                 Revisar agenda <IconArrowRight size={16} aria-hidden="true" />
               </button>
@@ -162,7 +181,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
         </>
       )}
       {section === 'Agenda y Citas' && (
-        <ProfessionalAgenda citas={citas} onChangeCitas={setCitas} disponibilidad={disponibilidad} onChangeDisponibilidad={setDisponibilidad} />
+        <ProfessionalAgenda citas={citas} token={token} zone={zone} loading={agendaLoading} error={agendaError} onRefresh={refreshAgenda} />
       )}
       {section === 'Pacientes y expedientes' && (
         pacienteSeleccionado ? (
