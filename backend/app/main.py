@@ -5,11 +5,15 @@ from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-# Carga backend/.env antes de importar cualquier módulo que lea variables al
+# Carga backend/.env antes de importar cualquier mÃ³dulo que lea variables al
 # importarse (p. ej. JWT_SECRET en app/modules/autenticacion/service.py).
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 from app.modules.autenticacion.routes import router as auth_router
+from app.modules.diario.routes import router as diary_router
+from app.modules.diario.sharing import router as diary_sharing_router
+from app.modules.paciente.routes import router as patients_router
+
 from app.modules.talleres.routes import router as talleres_router
 
 app = FastAPI(title="NURA API", version="0.2.0")
@@ -17,6 +21,10 @@ app.add_middleware(CORSMiddleware, allow_origins=[os.getenv("FRONTEND_ORIGIN", "
                    allow_methods=["GET", "POST", "PATCH", "DELETE"],
                    allow_headers=["Authorization", "Content-Type"])
 app.include_router(auth_router)
+app.include_router(diary_sharing_router)
+app.include_router(diary_router)
+app.include_router(patients_router)
+
 app.include_router(talleres_router)
 
 @app.get("/health")

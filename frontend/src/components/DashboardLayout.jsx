@@ -133,7 +133,7 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
 
         {status && <p className="mb-2 text-sm text-muted dark:text-[#a89ca2]">{status}</p>}
 
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
+        {title && <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
           <div key={active} className="enter-title">
             <h1 ref={heading} tabIndex={-1} className="text-3xl font-medium leading-tight tracking-tight text-ink dark:text-[#f1e6ee] lg:text-[44px]">
               {title}
@@ -141,7 +141,7 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
             <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted dark:text-[#a89ca2]">{description}</p>
           </div>
           {headerActions}
-        </div>
+        </div>}
 
         <div key={active} className="enter-content">
           {children}

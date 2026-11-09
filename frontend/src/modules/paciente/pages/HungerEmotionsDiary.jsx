@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
   IconArrowLeft,
   IconArrowRight,
@@ -9,8 +9,8 @@ import {
   IconLeaf,
   IconLock,
   IconSparkles,
-  IconUsersGroup,
 } from '@tabler/icons-react'
+import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
 import { EMOCIONES, MOMENTOS, TIPOS_HAMBRE, localDateTimeKey } from '../diario/diarioModel.js'
 
 const label = 'mb-2 block text-sm font-semibold text-[#40373C]'
@@ -86,6 +86,7 @@ function crearFormulario() {
     hambre: 3,
     tipoHambre: 'Fisiológica',
     emociones: [],
+    otraEmocion: '',
     atencion: 3,
     satisfaccion: 5,
     pensamientos: '',
@@ -94,11 +95,26 @@ function crearFormulario() {
   }
 }
 
-export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) {
+export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, initialEntry }) {
+  const { setDirty, requestLeave } = useUnsavedChanges()
+  const baseline = useRef(null)
   const [step, setStep] = useState(0)
-  const [form, setForm] = useState(crearFormulario)
+  const [form, setForm] = useState(() => initialEntry ? { ...initialEntry, otraEmocion: initialEntry.otraEmocion || '' } : crearFormulario())
+  if (baseline.current === null) baseline.current = JSON.stringify(form)
+  const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
+  const solicitud = useRef(crypto.randomUUID())
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
+  const dirty = !saved && JSON.stringify(form) !== baseline.current
+  useEffect(() => {
+    setDirty(dirty, saving)
+    function beforeUnload(event) {
+      if (dirty) { event.preventDefault(); event.returnValue = '' }
+    }
+    window.addEventListener('beforeunload', beforeUnload)
+    return () => { setDirty(false); window.removeEventListener('beforeunload', beforeUnload) }
+  }, [dirty, saving, setDirty])
   useEffect(() => {
     document.getElementById(saved ? 'diary-done-title' : 'diary-step-title')?.focus()
   }, [step, saved])
@@ -108,24 +124,49 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
   }
 
   function continuar() {
-    if (!form.momento) {
-      setError('Elige el momento del día para acompañar mejor tu registro.')
-      requestAnimationFrame(() => document.getElementById('diary-momento')?.focus())
-      return
-    }
+    if (!validate()) return
     setError('')
     setStep(previous => previous + 1)
   }
 
-  function guardar() {
-    const entrada = { id: crypto.randomUUID(), ...form, fecha: form.fecha || localDateTimeKey(new Date()) }
-    onSaved?.(entrada)
-    setSaved(true)
+  function validate() {
+    const date = new Date(form.fecha)
+    let message = ''
+    let field = 'diary-fecha'
+    let page = 0
+    if (!form.fecha || !Number.isFinite(date.getTime())) message = 'Escribe una fecha y hora válidas.'
+    else if (date.getTime() > Date.now() + 60000) message = 'No puedes registrar un momento futuro.'
+    else if (!MOMENTOS.includes(form.momento)) { message = 'Elige el momento del día.'; field = 'diary-momento' }
+    else if (!form.comida.trim() || form.comida.trim().length > 5000) { message = 'Describe qué comiste, hasta 5000 caracteres.'; field = 'diary-comida' }
+    else if (form.lugar.length > 255) { message = 'Usa hasta 255 caracteres para el lugar y la compañía.'; field = 'diary-lugar' }
+    else if (step > 0 && form.emociones.includes('Otro') && !form.otraEmocion.trim()) { message = 'Describe la otra emoción.'; field = 'diary-otra'; page = 1 }
+    else if (form.pensamientos.length > 5000) { message = 'Usa hasta 5000 caracteres para tus pensamientos.'; field = 'diary-pensamientos'; page = 2 }
+    if (message) {
+      setError(message); setStep(page)
+      requestAnimationFrame(() => document.getElementById(field)?.focus())
+      return false
+    }
+    setError(''); return true
+  }
+
+  async function guardar() {
+    if (savingRef.current || !validate()) return
+    savingRef.current = true; setSaving(true); setError('')
+    try {
+      await onSaved({ ...form, visibilidad: 'privada' }, solicitud.current)
+      setDirty(false)
+      setSaved(true)
+    } catch (failure) { setError(failure.message || 'No se pudo guardar. Tu registro sigue aquí para volver a intentar.') }
+    finally { savingRef.current = false; setSaving(false) }
   }
 
   function registrarOtro() {
-    setForm(crearFormulario())
+    solicitud.current = crypto.randomUUID()
+    const fresh = crearFormulario()
+    baseline.current = JSON.stringify(fresh)
+    setForm(fresh)
     setStep(0)
+    setError('')
     setSaved(false)
   }
 
@@ -153,7 +194,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
             <IconHeart size={28} />
           </span>
           <h2 id="diary-done-title" tabIndex={-1} className="mt-5 font-serif text-2xl font-semibold text-[#40373C]">
-            Registro guardado, <em className="font-normal not-italic text-[#7A426E]">con cariño.</em>
+            {form.id ? 'Registro actualizado,' : 'Registro guardado,'} <em className="font-normal not-italic text-[#7A426E]">con cariño.</em>
           </h2>
 
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
@@ -162,7 +203,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
           </div>
 
         </section>
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-2 text-sm font-semibold text-[#581E4B] hover:underline">
+        <button type="button" disabled={saving} onClick={() => requestLeave(onBack)} className="inline-flex items-center gap-2 text-sm font-semibold text-[#581E4B] hover:underline">
           <IconArrowLeft size={18} aria-hidden /> Volver a mi diario
         </button>
       </div>
@@ -171,7 +212,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-8">
-      <button type="button" onClick={onBack} className="inline-flex items-center gap-2 text-sm font-semibold text-[#581E4B] hover:underline">
+      <button type="button" disabled={saving} onClick={() => requestLeave(onBack)} className="inline-flex items-center gap-2 text-sm font-semibold text-[#581E4B] hover:underline">
         <IconArrowLeft size={18} aria-hidden /> Volver a mi diario
       </button>
       {header}
@@ -202,7 +243,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
               <label htmlFor="diary-fecha" className={label}>Fecha y hora</label>
               <div className="relative">
                 <IconCalendar size={18} className="pointer-events-none absolute left-4 top-4 text-[#827780]" aria-hidden />
-                <input id="diary-fecha" type="datetime-local" value={form.fecha}
+                <input id="diary-fecha" type="datetime-local" max={localDateTimeKey(new Date())} value={form.fecha}
                   onChange={event => change('fecha', event.target.value)} className={input + ' pl-11'} />
               </div>
             </div>
@@ -216,13 +257,13 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
             </div>
             <div className="sm:col-span-2">
               <label htmlFor="diary-lugar" className={label}>Lugar y compañía</label>
-              <input id="diary-lugar" value={form.lugar} onChange={event => change('lugar', event.target.value)}
+              <input id="diary-lugar" maxLength={255} value={form.lugar} onChange={event => change('lugar', event.target.value)}
                 placeholder="Ej. En casa, con mi familia, viendo televisión" className={input} />
               <p className={note}>¿Dónde estabas y con quién compartías este momento?</p>
             </div>
             <div className="sm:col-span-2">
               <label htmlFor="diary-comida" className={label}>¿Qué comiste?</label>
-              <textarea id="diary-comida" rows={4} value={form.comida} onChange={event => change('comida', event.target.value)}
+              <textarea id="diary-comida" maxLength={5000} rows={4} value={form.comida} onChange={event => change('comida', event.target.value)}
                 placeholder="Describe tus alimentos con tus propias palabras..." className={input} />
               <p className={note}>No necesitas indicar calorías, porciones exactas ni gramos.</p>
             </div>
@@ -265,6 +306,10 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
                 ))}
               </div>
             </fieldset>
+            {form.emociones.includes('Otro') && <div className="mt-5">
+              <label htmlFor="diary-otra" className={label}>¿Qué otra emoción sentiste?</label>
+              <input id="diary-otra" maxLength={255} value={form.otraEmocion} onChange={event => change('otraEmocion', event.target.value)} className={input} />
+            </div>}
             <fieldset className="mt-7">
               <legend className={label}>¿Qué tanta atención prestaste al comer?</legend>
               <div className="flex flex-wrap gap-2">
@@ -290,35 +335,13 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
               min={0} max={10} low="Sigo con hambre" mid="5 · Satisfecha" high="Malestar físico" />
             <div className="mt-7">
               <label htmlFor="diary-pensamientos" className={label}>¿Qué pensamientos aparecieron después de comer?</label>
-              <textarea id="diary-pensamientos" rows={4} value={form.pensamientos} onChange={event => change('pensamientos', event.target.value)}
+              <textarea id="diary-pensamientos" maxLength={5000} rows={4} value={form.pensamientos} onChange={event => change('pensamientos', event.target.value)}
                 placeholder="Ej. Disfruté mi comida, comí rápido, me sentí tranquila..." className={input} />
               <p className={note}>Este espacio es libre de juicios. Escribe lo que necesites.</p>
             </div>
             <Scale title="¿Experimentaste culpa después de comer?" value={form.culpa} onChange={value => change('culpa', value)}
               min={0} max={5} low="Sin culpa" high="Culpa intensa" />
-            <fieldset className="mt-7">
-              <legend className={label}>¿Quién puede ver este registro?</legend>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <button type="button" onClick={() => change('visibilidad', 'privada')} aria-pressed={form.visibilidad === 'privada'}
-                  className={'rounded-2xl border p-4 text-left text-sm transition ' +
-                    (form.visibilidad === 'privada'
-                      ? 'border-[#7A426E] bg-[#F5EDF3] font-semibold text-[#581E4B]'
-                      : 'border-[#ECE4E7] text-[#62545E] hover:bg-[#FCFAFB]')}
-                >
-                  <IconLock size={18} className="mb-2" aria-hidden /> Solo para mí
-                  <small className="mt-1 block font-normal text-xs text-[#766C72]">Tu registro queda privado en tu historial.</small>
-                </button>
-                <button type="button" onClick={() => change('visibilidad', 'comunidad')} aria-pressed={form.visibilidad === 'comunidad'}
-                  className={'rounded-2xl border p-4 text-left text-sm transition ' +
-                    (form.visibilidad === 'comunidad'
-                      ? 'border-[#7A426E] bg-[#F5EDF3] font-semibold text-[#581E4B]'
-                      : 'border-[#ECE4E7] text-[#62545E] hover:bg-[#FCFAFB]')}
-                >
-                  <IconUsersGroup size={18} className="mb-2" aria-hidden /> Compartir con la comunidad
-                  <small className="mt-1 block font-normal text-xs text-[#766C72]">Aparecería en el muro con tu pseudónimo. (Muro próximamente)</small>
-                </button>
-              </div>
-            </fieldset>
+            <p className="mt-7 flex items-center gap-2 text-sm text-[#62545E]"><IconLock size={18} aria-hidden /> {form.compartida ? 'Este registro está compartido con las especialistas que autorizaste.' : 'Este registro es privado y solo tú puedes consultarlo.'}</p>
           </>
         )}
 
@@ -326,15 +349,15 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
 
         <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-[#ECE4E7] pt-5">
           {step > 0 ? (
-            <button type="button" className={ghost} onClick={() => { setStep(previous => previous - 1); setError('') }}>
+            <button type="button" className={ghost} disabled={saving} onClick={() => { setStep(previous => previous - 1); setError('') }}>
               <IconChevronLeft size={18} aria-hidden /> Atrás
             </button>
           ) : <span aria-hidden="true" />}
           {step < 2 ? (
             <button type="button" className={primary} onClick={continuar}>Continuar <IconArrowRight size={18} aria-hidden /></button>
           ) : (
-            <button type="button" className={primary} onClick={guardar}>
-              <IconCheck size={18} aria-hidden /> Guardar mi registro
+            <button type="button" className={primary} disabled={saving} aria-busy={saving} onClick={guardar}>
+              <IconCheck size={18} aria-hidden /> {saving ? 'Guardando…' : form.id ? 'Guardar cambios' : 'Guardar mi registro'}
             </button>
           )}
         </div>

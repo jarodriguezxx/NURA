@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useUnsavedChanges } from './components/UnsavedChanges.jsx'
 import HomePage from './modules/inicio/pages/HomePage.jsx'
 import LoginPage from './modules/autenticacion/pages/LoginPage.jsx'
 import RegisterPage from './modules/autenticacion/pages/RegisterPage.jsx'
@@ -9,15 +10,20 @@ import { request } from './services/api.js'
 import { loginAdmin } from './services/perfil.js'
 
 export default function App() {
+  const { requestLeave } = useUnsavedChanges()
+  const pathRef = useRef(window.location.pathname)
   const [session, setSession] = useState(null)
   const [path, setPath] = useState(window.location.pathname)
   const previousRoute = useRef({ path, signedIn: false })
 
   useEffect(() => {
-    const syncPath = () => setPath(window.location.pathname)
+    const syncPath = () => {
+      const next = window.location.pathname
+      requestLeave(() => { pathRef.current = next; setPath(next) }, () => window.history.pushState({}, '', pathRef.current))
+    }
     window.addEventListener('popstate', syncPath)
     return () => window.removeEventListener('popstate', syncPath)
-  }, [])
+  }, [requestLeave])
 
   useEffect(() => {
     document.title = path === '/' ? 'NURA · Nutrir mente y cuerpo' : path === '/registro' ? 'NURA · Crear cuenta' : path === '/mi-espacio' && session ? 'NURA · Mi espacio' : 'NURA · Iniciar sesión'
@@ -41,6 +47,7 @@ export default function App() {
 
   function navigate(next, replace = false) {
     window.history[replace ? 'replaceState' : 'pushState']({}, '', next)
+    pathRef.current = next
     setPath(next)
     window.scrollTo(0, 0)
   }
@@ -70,8 +77,10 @@ export default function App() {
   }
 
   function logout() {
-    setSession(null)
-    window.location.replace('/iniciar-sesion')
+    requestLeave(() => {
+      setSession(null)
+      window.location.replace('/iniciar-sesion')
+    })
   }
 
   let page
