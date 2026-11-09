@@ -314,7 +314,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory }) 
                       ? 'border-[#7A426E] bg-[#F5EDF3] font-semibold text-[#581E4B]'
                       : 'border-[#ECE4E7] text-[#62545E] hover:bg-[#FCFAFB]')}
                 >
-                  <IconUsersGroup size={18} className="mb-2" aria-hidden /> Compartir con mi cohorte
+                  <IconUsersGroup size={18} className="mb-2" aria-hidden /> Compartir con la comunidad
                   <small className="mt-1 block font-normal text-xs text-[#766C72]">Aparecería en el muro con tu pseudónimo. (Muro próximamente)</small>
                 </button>
               </div>

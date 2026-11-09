@@ -33,7 +33,7 @@ function NotasLista({ notas, resguardadas }) {
         <IconShieldLock size={19} className="shrink-0 text-[#7A426E]" aria-hidden />
         <span>
           {notas.length
-            ? `${notas.length} ${notas.length === 1 ? 'nota resguardada' : 'notas resguardadas'} de la otra especialidad (RBAC, RF-03). Firman y se custodian con tu consentimiento de cohorte.`
+            ? `${notas.length} ${notas.length === 1 ? 'nota resguardada' : 'notas resguardadas'} de la otra especialidad (RBAC, RF-03). Firman y se custodian con tu consentimiento.`
             : 'No hay notas de esa especialidad todavía.'}
         </span>
       </div>
@@ -104,7 +104,7 @@ export default function ExpedientePaciente({ paciente, expediente, onChange, onV
       <section className={banner}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className={eyebrow}>{paciente.clave} · {paciente.cohorte}</p>
+            <p className={eyebrow}>{paciente.clave}</p>
             <h2 className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">Expediente de {paciente.nombre}</h2>
             <p className="mt-2 text-sm leading-6 text-[#6F636B]">Participante desde el {paciente.inicio}. Expediente digital conforme a notas fechadas (NOM-004-SSA3-2012, en diseño).</p>
           </div>

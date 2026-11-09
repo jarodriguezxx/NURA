@@ -18,6 +18,26 @@ export async function request(path, { token, ...options } = {}) {
   return data
 }
 
+// Binary download through the authenticated proxy: the JWT stays in the header,
+// never in the URL, so preview images can be rendered inline.
+export async function requestBlob(path, { token } = {}) {
+  let response
+  try {
+    response = await fetch(API_URL + path, {
+      headers: token ? { Authorization: 'Bearer ' + token } : {},
+      signal: AbortSignal.timeout(30000),
+    })
+  } catch {
+    throw new Error('No se pudo conectar con el servidor. Comprueba que FastAPI esté encendido.')
+  }
+  if (!response.ok) {
+    let data = null
+    try { data = await response.json() } catch { data = null }
+    throw new Error(messageFrom(data || {}))
+  }
+  return response.blob()
+}
+
 // Pydantic answers validation errors with a detail array; surface it in Spanish.
 function messageFrom(data) {
   const detail = data && data.detail

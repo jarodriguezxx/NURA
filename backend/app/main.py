@@ -10,12 +10,14 @@ from fastapi.middleware.cors import CORSMiddleware
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 from app.modules.autenticacion.routes import router as auth_router
+from app.modules.talleres.routes import router as talleres_router
 
 app = FastAPI(title="NURA API", version="0.2.0")
 app.add_middleware(CORSMiddleware, allow_origins=[os.getenv("FRONTEND_ORIGIN", "http://localhost:5173").rstrip("/")], allow_credentials=True,
-                   allow_methods=["GET", "POST", "PATCH"],
+                   allow_methods=["GET", "POST", "PATCH", "DELETE"],
                    allow_headers=["Authorization", "Content-Type"])
 app.include_router(auth_router)
+app.include_router(talleres_router)
 
 @app.get("/health")
 def health():

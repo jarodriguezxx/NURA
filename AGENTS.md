@@ -7,7 +7,7 @@ Frontend: React + JavaScript (.js/.jsx), Vite and CSS/Tailwind. Backend: Python 
 frontend/src/modules/{autenticacion,paciente,nutriologo,psicologo}: UI by domain. Shared API requests live in frontend/src/services. backend/app/modules has the same domains; app/main.py assembles the API and backend/main.py preserves the uvicorn entry point. Read README.md and DEVELOPING.md before changes. Preserve the existing login design and patient dashboard.
 
 ## Verification
-Run npm --prefix frontend run build and npm --prefix frontend run lint. From backend run .venv/Scripts/python.exe smoke_test.py (Windows) or .venv/bin/python smoke_test.py (Unix). Verify invalid and valid login, protected profile, logout and dashboard navigation in the browser after auth changes.
+Run npm --prefix frontend run build and npm --prefix frontend run lint. From backend run .venv/Scripts/python.exe smoke_test.py (Windows) or .venv/bin/python smoke_test.py (Unix); backend/taller_smoke_test.py additionally needs a temporary database whose DB_NAME starts with nura_auth_test_ (create it with backend/preparar_base_test.py). Verify invalid and valid login, protected profile, logout and dashboard navigation in the browser after auth changes.
 
 ## Scope and secrets
 Demo credentials are public and local-only. Never commit .env, virtual environments, private keys, generated builds or patient data. Keep JWT in memory; validate it server-side. Do not invent clinical features, professional permissions or production readiness. Use develop; do not change main without an explicit request.

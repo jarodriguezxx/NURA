@@ -11,7 +11,7 @@ import {
   IconSendOff,
   IconStar,
 } from '@tabler/icons-react'
-import { COHORTE, TESTIMONIOS_PUBLICADOS } from './comunidadModel.js'
+import { GRUPO, TESTIMONIOS_PUBLICADOS } from './comunidadModel.js'
 
 import { banner, card, eyebrow, pill, pillLavanda, input, label, primary, ghost } from '../../../components/ui.js'
 const etiquetas = ['Reflexión', 'Logro compartido', 'Busca apoyo', 'Acompañamiento', 'Del taller']
@@ -95,7 +95,7 @@ export default function CommunityFeed({ publications, onChange, author }) {
     if (editada) {
       onChange(publications.map(publication => publication.id === editada.id ? { ...publication, texto, etiqueta: form.etiqueta } : publication))
       setSelectedId(editada.id)
-      setAviso('Tu publicación se actualizó en el muro de la cohorte.')
+      setAviso('Tu publicación se actualizó en el muro de la comunidad.')
     } else {
       const nueva = {
         id: crypto.randomUUID(),
@@ -110,7 +110,7 @@ export default function CommunityFeed({ publications, onChange, author }) {
       }
       onChange([nueva, ...publications])
       setSelectedId(nueva.id)
-      setAviso('Tu publicación se compartió con tu cohorte.')
+      setAviso('Tu publicación se compartió con la comunidad.')
     }
     setView('muro')
   }
@@ -132,8 +132,8 @@ export default function CommunityFeed({ publications, onChange, author }) {
         </button>
         <section className={card + ' max-w-2xl'}>
           <p className={eyebrow}>{editada ? 'EDITAR PUBLICACIÓN' : 'NUEVA PUBLICACIÓN'}</p>
-          <h2 className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">{editada ? 'Ajusta tu reflexión' : 'Comparte con tu cohorte'}</h2>
-          <p className="mt-2 text-sm text-[#766C72]">Escribe lo que quieras compartir, con la confianza del muro privado de {COHORTE.nombre}.</p>
+          <h2 className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">{editada ? 'Ajusta tu reflexión' : 'Comparte con la comunidad'}</h2>
+          <p className="mt-2 text-sm text-[#766C72]">Escribe lo que quieras compartir, con la confianza del muro privado de {GRUPO.nombre}.</p>
           <form onSubmit={publicar} className="mt-5">
             <label className={label} htmlFor="community-tag">Etiqueta</label>
             <select id="community-tag" value={form.etiqueta} onChange={event => setForm(previous => ({ ...previous, etiqueta: event.target.value }))} className={input}>
@@ -144,7 +144,7 @@ export default function CommunityFeed({ publications, onChange, author }) {
             <textarea id="community-text" rows={6} maxLength={1200} value={form.texto}
               onChange={event => setForm(previous => ({ ...previous, texto: event.target.value }))}
               placeholder="Escribe con libertad lo que quieras soltar. Este espacio es seguro." className={input} />
-            <p className="mt-2 text-xs text-[#827780]">Solo tu cohorte puede leerlo. Recuerda cuidar tu propia y ajena información clínica.</p>
+            <p className="mt-2 text-xs text-[#827780]">Solo tu comunidad puede leerlo. Recuerda cuidar tu propia y ajena información clínica.</p>
             {form.texto.length < 3 && <p className="mt-4 text-xs font-semibold text-[#A02C41]">Escribe al menos tres letras para compartir.</p>}
             <div className="mt-6 flex flex-wrap gap-3">
               <button type="submit" className={primary} disabled={form.texto.trim().length < 3 || !form.etiqueta}>
@@ -260,16 +260,15 @@ export default function CommunityFeed({ publications, onChange, author }) {
       {aviso && <p role="status" className="rounded-[12px] bg-[#EEF3E9] px-4 py-3 text-sm font-semibold text-[#3E623A]">{aviso}</p>}
       <section className={banner}>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <p className={eyebrow}>Muro de mi cohorte</p>
+          <p className={eyebrow}>Muro de la comunidad</p>
           <span className={pill}><IconLock size={14} aria-hidden /> Espacio privado, sin juicios</span>
         </div>
-        <h2 className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">Comunidad {COHORTE.nombre}</h2>
+        <h2 className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">Comunidad {GRUPO.nombre}</h2>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6F636B]">
-          Un muro de acompañamiento entre tus {COHORTE.integrantes} compañeras del programa de {COHORTE.totalSemanas} semanas: espacio seguro, sin juicios, cero conteos.
+          Un muro de acompañamiento entre tú y tus {GRUPO.integrantes} compañeras del programa: espacio seguro, sin juicios, cero conteos.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <span className={pill}>Semana {COHORTE.semana} de {COHORTE.totalSemanas}</span>
-          <span className={pill}>{COHORTE.integrantes} integrantes</span>
+          <span className={pill}>{GRUPO.integrantes} integrantes</span>
         </div>
       </section>
 
@@ -280,7 +279,7 @@ export default function CommunityFeed({ publications, onChange, author }) {
         <button type="button" onClick={() => { setAviso(''); setView('testimonios') }} className={ghost}>
           <IconStar size={18} aria-hidden /> Testimonios
         </button>
-        <small className="text-[11px] text-[#766C72]">Muro de la cohorte activa: verás esta conversación que históricamente aparece como parte exclusiva del programa.</small>
+        <small className="text-[11px] text-[#766C72]">Muro privado de la comunidad: un espacio exclusivo del programa.</small>
       </div>
 
       <div className="space-y-5">

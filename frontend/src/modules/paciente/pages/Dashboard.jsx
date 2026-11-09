@@ -23,11 +23,8 @@ import { crearEntradasEjemplo } from '../diario/diarioModel.js'
 import HungerEmotionsDiary from './HungerEmotionsDiary.jsx'
 import PatientProfile from '../perfil/PatientProfile.jsx'
 import { updateProfile } from '../../../services/perfil.js'
-import MisCohoras from '../programas/MisCohoras.jsx'
-import { crearEventosEjemplo } from '../programas/programasModel.js'
+import MisTalleres from '../talleres/MisTalleres.jsx'
 import { createExampleAppointments } from '../agenda/agendaModel.js'
-import { IconBarbell, IconBrain } from '@tabler/icons-react'
-import { CURSOS, MIS_COHORTES } from '../programas/programasModel.js'
 
 const sections = [
   { name: 'Inicio', icon: IconHome2 },
@@ -95,7 +92,6 @@ export default function Dashboard({ profile, onLogout, token }) {
   const [diaryView, setDiaryView] = useState('inicio')
   const [entries, setEntries] = useState(crearEntradasEjemplo)
   const [publicaciones, setPublicaciones] = useState(crearPublicacionesEjemplo)
-  const [eventos, setEventos] = useState(crearEventosEjemplo)
   const [patientDetails, setPatientDetails] = useState(() => ({
     nombre: profile.nombre, pseudonym: profile.pseudonimo || '', usePseudonym: profile.usar_pseudonimo ?? true,
     goals: profile.metas ?? [], ocupacion: profile.ocupacion || '', descripcion: profile.descripcion || '',
@@ -122,19 +118,12 @@ export default function Dashboard({ profile, onLogout, token }) {
     }))
   }
 
-  const tonos = ['nura-card--lila', 'nura-card--salvia', 'nura-card--rosa']
-  const iconosCurso = [IconLeaf, IconBrain, IconBarbell]
-  const tusCursos = MIS_COHORTES.flatMap(c => c.cursos.map(id => ({
-    id, titulo: CURSOS[id].titulo,
-    hechas: c.leccionesCompletadas[id] || 0, total: CURSOS[id].lecciones.length,
-  }))).slice(0, 3)
-
   return (
     <DashboardLayout
     onProfile={() => { setAgendaDialog(null); setDiaryView('inicio'); setSection('Mi perfil') }}
 
 
-      headerActions={section === 'Mis citas' && (
+      headerActions={section === 'Agenda' && (
         <button className="agenda-primary" onClick={() => setAgendaDialog({ kind: 'book' })}>
           <IconPlus size={20} aria-hidden="true" /> Agendar cita
         </button>
@@ -155,31 +144,10 @@ export default function Dashboard({ profile, onLogout, token }) {
   <>
     <section className="relative mb-8 overflow-hidden">
       <p className="text-xl leading-snug text-lila-500">Cuídate, aprende y comparte<br />en un solo lugar.</p>
-      <button type="button" className="nura-btn nura-btn-soft mt-6" onClick={() => setSection('Mi cohorte')}>
-        Explorar cursos <IconArrowRight size={16} aria-hidden="true" />
+      <button type="button" className="nura-btn nura-btn-soft mt-6" onClick={() => setSection('Mis actividades')}>
+        Explorar talleres <IconArrowRight size={16} aria-hidden="true" />
       </button>
       <IconLeaf size={220} stroke={0.6} className="pointer-events-none absolute -top-10 right-0 hidden text-lila-300/50 md:block" aria-hidden />
-    </section>
-
-    <section aria-labelledby="tus-cursos" className="mb-8">
-      <div className="mb-4 flex items-center justify-between">
-        <h2 id="tus-cursos" className="text-lg font-medium text-ink">Tus Actividades</h2>
-        <button type="button" className="text-xs text-muted hover:underline" onClick={() => setSection('Mi cohorte')}>Ver todos →</button>
-      </div>
-      <div className="grid gap-4 md:grid-cols-3">
-        {tusCursos.map((c, i) => {
-          const Icon = iconosCurso[i % 3]
-          return (
-            <button key={c.id} type="button" onClick={() => setSection('Mi cohorte')}
-              className={'nura-card ' + tonos[i % 3] + ' relative overflow-hidden p-5 text-left transition hover:-translate-y-0.5'}>
-              <Icon size={96} stroke={1} className="absolute -bottom-3 -right-2 text-ink/10" aria-hidden />
-              <p className="max-w-[70%] text-[15px] font-medium text-ink">{c.titulo}</p>
-              <p className="mt-4 text-xs text-muted">{c.hechas > 0 ? `Avanza ${Math.round(c.hechas / c.total * 100)}%` : 'Comienza ahora'}</p>
-              <div className="nura-progress mt-2 max-w-[70%]"><span style={{ width: `${c.hechas / c.total * 100}%` }} /></div>
-            </button>
-          )
-        })}
-      </div>
     </section>
 
    <div className="flex justify-center">
@@ -297,7 +265,7 @@ export default function Dashboard({ profile, onLogout, token }) {
 
         </div>
       )}*/}
-      {section === 'Mi diario' && (
+      {section === 'Diario' && (
         diaryView === 'registro'
           ? <HungerEmotionsDiary
               onBack={() => setDiaryView('inicio')}
@@ -308,17 +276,13 @@ export default function Dashboard({ profile, onLogout, token }) {
             ? <DiaryHistory entries={entries} onBack={() => setDiaryView('inicio')} onNew={() => setDiaryView('registro')} />
             : <DiaryHome entries={entries} onRegister={() => setDiaryView('registro')} onHistory={() => setDiaryView('historial')} />
       )}
-      {section === 'Mis citas' && (
+      {section === 'Agenda' && (
         <PatientAgenda appointments={appointments} onChange={setAppointments} dialog={agendaDialog} onDialog={setAgendaDialog} />
       )}
-      {section === 'Mi cohorte' && (
-        <MisCohoras
-          events={eventos}
-          onChangeEvents={setEventos}
-          onAgendar={() => { setSection('Mis citas'); setAgendaDialog({ kind: 'book' }) }}
-        />
+      {section === 'Mis actividades' && (
+        <MisTalleres token={token} />
       )}
-      {section === 'Comunidad' && (
+      {section === 'Foros' && (
         <CommunityFeed
           publications={publicaciones}
           onChange={setPublicaciones}

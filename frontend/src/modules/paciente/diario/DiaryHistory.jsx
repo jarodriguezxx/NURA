@@ -18,7 +18,7 @@ const labelHeading = 'text-[10px] font-semibold uppercase tracking-[0.12em] text
 
 function Visibilidad({ visibilidad }) {
   return visibilidad === 'comunidad'
-    ? <span className={pillLavanda}><IconUsersGroup size={14} className="inline align-[-2px]" aria-hidden /> Compartida con mi cohorte</span>
+    ? <span className={pillLavanda}><IconUsersGroup size={14} className="inline align-[-2px]" aria-hidden /> Compartida con el grupo</span>
     : <span className={pill}><IconLock size={14} className="inline align-[-2px]" aria-hidden /> Privada</span>
 }
 

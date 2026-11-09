@@ -93,6 +93,9 @@ class GoogleLoginTests(unittest.TestCase):
         password = "password-de-prueba-123"
         with connection() as conn:
             row = conn.execute("INSERT INTO public.usuario(nombre,correo,contrasena,tipo) VALUES (%s,%s,%s,%s) RETURNING id_usuario", ("Cuenta conservada", self.email, HASHER.hash(password), role)).fetchone()
+            if role.lower() in ("nutrióloga", "psicóloga"):
+                # /perfil joins especialistas for specialist accounts (migration 004).
+                conn.execute("INSERT INTO public.especialistas(id_usuario) VALUES (%s)", (row["id_usuario"],))
         result = self.client.post("/login", json={"correo": self.email, "password": password})
         self.assertEqual(result.status_code, 200)
         return row["id_usuario"], password, {"Authorization": "Bearer " + result.json()["access_token"]}
