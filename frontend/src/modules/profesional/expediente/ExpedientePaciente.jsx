@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { IconArrowLeft } from '@tabler/icons-react'
-import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
+import { usePendingChanges, useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
 import {
   addPatientNote,
   patientAppointments,
@@ -10,6 +10,7 @@ import {
   savePatientGeneralDetails
 } from '../../../services/pacientes.js'
 import SharedDiary from './SharedDiary.jsx'
+import SummaryPanel from './SummaryPanel.jsx'
 
 const card = 'rounded-2xl border border-[#ECE4E7] bg-white p-5 sm:p-7'
 const input = 'mt-2 block w-full rounded-xl border border-[#D6CDD3] bg-white p-3 text-sm text-[#40373C]'
@@ -46,25 +47,6 @@ const states = {
   cancelada: 'Cancelada',
   completada: 'Completada',
   registrada: 'Registrada'
-}
-
-function usePendingChanges(dirty, busy) {
-  const { setDirty, requestLeave } = useUnsavedChanges()
-  useEffect(() => {
-    setDirty(dirty, busy)
-    function beforeUnload(event) {
-      if (dirty || busy) {
-        event.preventDefault()
-        event.returnValue = ''
-      }
-    }
-    window.addEventListener('beforeunload', beforeUnload)
-    return () => {
-      setDirty(false)
-      window.removeEventListener('beforeunload', beforeUnload)
-    }
-  }, [dirty, busy, setDirty])
-  return { requestLeave, setDirty }
 }
 
 export default function ExpedientePaciente({ token, userId, onBack }) {
@@ -149,7 +131,7 @@ export default function ExpedientePaciente({ token, userId, onBack }) {
                 aria-label="Secciones del expediente"
                 className="flex flex-wrap gap-6 border-b border-[#ECE4E7]"
               >
-                {['Información', 'Consultas', 'Notas', 'Diario'].map((name) => (
+                {['Información', 'Consultas', 'Notas', 'Diario', 'Resumen con IA'].map((name) => (
                   <button
                     key={name}
                     type="button"
@@ -297,6 +279,10 @@ export default function ExpedientePaciente({ token, userId, onBack }) {
               <Consultations key={userId} token={token} userId={userId} patientName={data.paciente.nombre} />
             )}
             {tab === 'Notas' && <Notes key={userId} token={token} userId={userId} />}
+            {tab === 'Resumen con IA' && (
+              <SummaryPanel key={userId} token={token} userId={userId} enabled={data.resumen_ia_activo}
+                card={card} input={input} />
+            )}
             {tab === 'Diario' && (
               <SharedDiary
                 key={data.paciente.id_paciente}

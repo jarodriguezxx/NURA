@@ -10,7 +10,8 @@ from psycopg import sql
 from app.modules.autenticacion.database import connection as auth_connection
 from app.modules.autenticacion.service import _telefono_opcional
 from app.modules.diario.routes import database
-from app.modules.diario.sharing import professional, no_store
+from app.modules.diario.sharing import professional, no_store, shared_summary_entries
+from app.modules.paciente.summary import MAX_NOTES, NOTE_CHARS, generate_summary, redact_note, summary_enabled
 
 router = APIRouter(prefix='/pacientes', tags=['Pacientes y expedientes'], dependencies=[Depends(no_store)])
 
@@ -118,7 +119,7 @@ def detail(user_id: int, specialist=Depends(professional)):
                ORDER BY fecha DESC, id_medicion DESC''',
             (patient['id_expediente'],),
         ).fetchall() if record else []
-    return {'paciente': patient, 'expediente': record, 'mediciones': measurements}
+    return {'paciente': patient, 'expediente': record, 'mediciones': measurements, 'resumen_ia_activo': summary_enabled()}
 
 
 class GeneralDetails(BaseModel):
@@ -286,6 +287,72 @@ def notes(user_id: int, limit: int = Query(50, ge=1, le=100), offset: int = Quer
             (*params, limit, offset),
         ).fetchall()
     return {'notas': rows, 'total': total}
+
+
+SummarySource = Literal['seguimientos', 'diario']
+
+
+class SummaryPeriod(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    desde: date
+    hasta: date
+    fuentes: set[SummarySource] = Field(default_factory=lambda: {'seguimientos'}, min_length=1)
+    enfoque: Literal['general', 'habitos', 'acuerdos'] = 'general'
+    indicaciones: str = Field(default='', max_length=250)
+
+    @model_validator(mode='after')
+    def validate_period(self):
+        if self.hasta < self.desde or (self.hasta - self.desde).days > 365:
+            raise ValueError('Selecciona un periodo válido de hasta un año.')
+        return self
+
+
+def summary_follow_ups(record_id, period, limit):
+    with patients_db() as conn:
+        return conn.execute(
+            '''SELECT (creada_en AT TIME ZONE 'America/Mazatlan')::date AS fecha,
+                      left(texto, %s) AS texto, length(texto) > %s AS recortada
+               FROM public.expediente_nota
+               WHERE id_expediente=%s AND id_cita IS NOT NULL
+                 AND starts_with(texto, %s)
+                 AND creada_en >= (%s::date::timestamp AT TIME ZONE 'America/Mazatlan')
+                 AND creada_en < ((%s::date + 1)::timestamp AT TIME ZONE 'America/Mazatlan')
+               ORDER BY creada_en DESC, id_nota DESC LIMIT %s''',
+            (NOTE_CHARS, NOTE_CHARS, record_id, 'Seguimiento de consulta\n\n',
+             period.desde, period.hasta, limit),
+        ).fetchall()
+
+
+@router.post('/{user_id}/resumen-ia')
+def draft_summary(user_id: int, period: SummaryPeriod, specialist=Depends(professional)):
+    if not summary_enabled():
+        raise HTTPException(503, 'Activa el resumen con IA en la configuración local de NURA.')
+    patient = patient_record(user_id)
+    if patient['id_expediente'] is None:
+        raise HTTPException(404, 'Crea el expediente antes de generar un resumen.')
+    limit = MAX_NOTES // len(period.fuentes)
+    groups = {}
+    if 'seguimientos' in period.fuentes:
+        groups['seguimientos'] = summary_follow_ups(patient['id_expediente'], period, limit + 1)
+    if 'diario' in period.fuentes:
+        groups['diario'] = shared_summary_entries(
+            patient['id_paciente'], specialist, period.desde, period.hasta, limit + 1, NOTE_CHARS,
+        )
+    if not any(groups.values()):
+        raise HTTPException(422, 'No hay seguimientos o entradas compartidas para las fuentes y fechas elegidas.')
+    names = (patient['nombre'], account(user_id)['nombre'])
+    sources = []
+    limited = False
+    for kind, rows in groups.items():
+        selected = rows[:limit]
+        limited |= len(rows) > limit or any(row['recortada'] for row in selected)
+        sources.extend({'tipo': kind, 'fecha': row['fecha'].isoformat(), 'texto': redact_note(row['texto'], names)}
+                       for row in reversed(selected))
+    sources.sort(key=lambda source: source['fecha'])
+    draft = generate_summary(sources, period.enfoque, redact_note(period.indicaciones.strip(), names))
+    return {'borrador': draft, 'fechas': [source['fecha'] for source in sources], 'limitado': limited,
+            'fuentes': {kind: [source['fecha'] for source in sources if source['tipo'] == kind]
+                        for kind in groups}}
 
 
 @router.post('/{user_id}/notas',status_code=201)

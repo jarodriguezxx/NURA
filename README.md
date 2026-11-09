@@ -193,3 +193,11 @@ Las notas guardan autora, fecha y una consulta opcional. Las solicitudes repetid
 Rutas profesionales disponibles en /docs. GET /pacientes admite q, orden, limit y offset. GET /pacientes/{usuario} abre el expediente. POST /pacientes/{usuario}/expediente crea uno si aún no existe. POST /pacientes/{usuario}/expediente/editar actualiza los campos con control de versión. GET /pacientes/{usuario}/consultas consulta la agenda. GET y POST /pacientes/{usuario}/notas consultan y agregan notas.
 
 El lector de agenda admite el esquema nuevo con fecha_inicio y estados explícitos, y el esquema anterior con fecha_cita, estado_cita y consulta.fecha_consulta. Las citas antiguas se presentan como Registrada porque su booleano no expresa los estados nuevos. El desbloqueo por primera cita confirmada se mantiene pendiente para la fase final de pruebas acordada.
+
+## Resumen de seguimiento con Ollama local
+
+Instala Ollama en el equipo donde corre FastAPI. En PowerShell ejecuta `ollama pull qwen3:4b`. Para usar Ollama solo en local, configura `OLLAMA_NO_CLOUD=1` en las variables de usuario y reinicia Ollama. NURA envía solicitudes únicamente al servidor local.
+
+En `backend/.env`, agrega `AI_SUMMARY_ENABLED=true` y, si hace falta, `OLLAMA_BASE_URL=http://127.0.0.1:11434`. Reinicia FastAPI. Cada compañero usa su propia instalación y modelo descargado. Para un equipo que tarde mucho con el modelo predeterminado, ejecuta `ollama pull qwen3:1.7b` y agrega `OLLAMA_MODEL=qwen3:1.7b` a `backend/.env`. La función está desactivada por defecto.
+
+Como nutrióloga, abre **Pacientes → Ver expediente → Resumen con IA**. Selecciona el periodo, las fuentes y el enfoque. Puedes incluir notas de seguimiento vinculadas a citas y entradas del diario compartidas con la nutrióloga. El borrador usa hasta diez registros en total (hasta cinco por fuente si eliges ambas) y un máximo de 750 caracteres por registro. Revisa el texto y pulsa **Aprobar y guardar** para añadirlo a **Notas**. El modelo recibe texto libre de las fuentes seleccionadas con enmascaramiento básico de datos identificativos, que no equivale a anonimizarlo. Para probar, usa expedientes ficticios.

@@ -1,13 +1,13 @@
 export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '')
 
-export async function request(path, { token, ...options } = {}) {
+export async function request(path, { token, timeoutMs = 15000, ...options } = {}) {
   let response
   try {
     response = await fetch(API_URL + path, {
       ...options,
       headers: { 'Content-Type': 'application/json', ...options.headers,
         ...(token ? { Authorization: 'Bearer ' + token } : {}) },
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(timeoutMs),
     })
   } catch {
     throw new Error('No se pudo conectar con el servidor. Comprueba que FastAPI esté encendido.')

@@ -84,15 +84,46 @@ def consent(entry_id: int, specialist_id: int, data: Permission, owner=Depends(p
     return permissions(entry_id, owner)
 
 
+SHARED_DIARY_SCOPE = ''' FROM public.diario d JOIN public.diario_permiso p USING(id_diario,id_paciente)
+                         JOIN public.diario_asignacion a USING(id_paciente,id_especialista)
+                         '''
+SHARED_DIARY_PERMISSION = ' WHERE p.id_especialista=%s AND p.revocada_en IS NULL AND a.activa'
+
+
+def shared_summary_entries(patient_id, specialist, start, end, limit, max_chars):
+    with database(os.getenv('DIARY_DB_NAME', 'diary_db')) as conn:
+        return conn.execute(
+            '''SELECT (d.fecha_hora AT TIME ZONE 'America/Mazatlan')::date AS fecha,
+                      left(entry.texto, %s) AS texto,
+                      (length(entry.texto) > %s OR coalesce(length(d.alimentos), 0) > 260
+                       OR coalesce(length(d.otro_estado_emocional), 0) > 100
+                       OR coalesce(length(d.pensamientos_post_comida), 0) > 260) AS recortada'''
+            + SHARED_DIARY_SCOPE + '''
+                CROSS JOIN LATERAL (SELECT concat_ws(chr(10),
+                    'Momento: ' || d.tipo_toma,
+                    'Alimentos: ' || left(d.alimentos, 260),
+                    'Hambre: ' || d.hambre_inicial || '/10, tipo: ' || d.tipo_hambre,
+                    'Emociones: ' || coalesce(nullif(array_to_string(d.emociones, ', '), ''), d.estado_emocional),
+                    'Otra emoción: ' || nullif(left(d.otro_estado_emocional, 100), ''),
+                    'Saciedad: ' || d.saciedad_final || '/10',
+                    'Reflexión: ' || left(d.pensamientos_post_comida, 260)
+                ) AS texto) entry
+                ''' + SHARED_DIARY_PERMISSION
+            + ''' AND d.id_paciente=%s
+                  AND d.fecha_hora >= (%s::date::timestamp AT TIME ZONE 'America/Mazatlan')
+                  AND d.fecha_hora < ((%s::date + 1)::timestamp AT TIME ZONE 'America/Mazatlan')
+                ORDER BY d.fecha_hora DESC, d.id_diario DESC LIMIT %s''',
+            (max_chars, max_chars, specialist, patient_id, start, end, limit),
+        ).fetchall()
+
+
 @router.get('/especialista/diario')
 def shared_entries(specialist=Depends(professional), limit: int = Query(50,ge=1,le=100), offset: int = Query(0,ge=0),
                    paciente: int | None = Query(default=None,gt=0), desde: datetime | None = None, hasta: datetime | None = None, momento: str | None = None):
     validate_filters(desde,hasta,momento)
     params = [specialist]
     with database(os.getenv('DIARY_DB_NAME', 'diary_db')) as conn:
-        query = """ FROM public.diario d JOIN public.diario_permiso p USING(id_diario,id_paciente)
-                    JOIN public.diario_asignacion a USING(id_paciente,id_especialista)
-                    WHERE p.id_especialista=%s AND p.revocada_en IS NULL AND a.activa"""
+        query = SHARED_DIARY_SCOPE + SHARED_DIARY_PERMISSION
         for condition,value in (('d.id_paciente=%s',paciente),('d.fecha_hora >= %s',desde),('d.fecha_hora < %s',hasta),('d.tipo_toma=%s',momento)):
             if value is not None:
                 query += ' AND ' + condition
@@ -107,7 +138,7 @@ def shared_entries(specialist=Depends(professional), limit: int = Query(50,ge=1,
 @router.get('/especialista/diario/{entry_id}')
 def shared_detail(entry_id: int, specialist=Depends(professional), paciente: int | None = Query(default=None,gt=0)):
     with database(os.getenv('DIARY_DB_NAME', 'diary_db')) as conn:
-        row = conn.execute('SELECT d.* FROM public.diario d JOIN public.diario_permiso p USING(id_diario,id_paciente) JOIN public.diario_asignacion a USING(id_paciente,id_especialista) WHERE d.id_diario=%s AND p.id_especialista=%s AND p.revocada_en IS NULL AND a.activa', (entry_id,specialist)).fetchone()
+        row = conn.execute('SELECT d.*' + SHARED_DIARY_SCOPE + SHARED_DIARY_PERMISSION + ' AND d.id_diario=%s', (specialist,entry_id)).fetchone()
     if row is None or (paciente is not None and row['id_paciente'] != paciente):
         raise HTTPException(404, 'El registro no está disponible para tu cuenta.')
     return {**public(row),'compartida':True}

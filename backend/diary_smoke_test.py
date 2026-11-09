@@ -9,7 +9,9 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode
@@ -29,6 +31,25 @@ def run():
                   user=os.getenv('DB_USER', 'admin'), password=os.getenv('DB_PASSWORD', ''), connect_timeout=5)
     prefix = 'nura_diary_test_' + secrets.token_hex(5)
     names = [prefix + suffix for suffix in ('_auth', '_patients', '_diary', '_schedule')]
+    ollama_requests = []
+
+    class OllamaFixture(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            assert self.path == '/api/chat'
+            request = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+            ollama_requests.append(request)
+            reply = json.dumps({'message': {'content': 'Resumen ficticio para revisar.'}}).encode()
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(reply)))
+            self.end_headers()
+            self.wfile.write(reply)
+
+    ollama = ThreadingHTTPServer(('127.0.0.1', 0), OllamaFixture)
+    Thread(target=ollama.serve_forever, daemon=True).start()
     created = []
     process = None
     secret = secrets.token_urlsafe(48)
@@ -86,6 +107,7 @@ def run():
         with psycopg.connect(**config, dbname=names[2]) as conn:
             conn.execute((base/'migrations/006_diario_permisos.sql').read_text(encoding='utf-8'))
         env={**os.environ,'AUTH_MODE':'postgres','JWT_SECRET':secret,'DB_NAME':names[0], 'PATIENTS_DB_NAME':names[1],'DIARY_DB_NAME':names[2], 'SCHEDULE_DB_NAME':names[3], 'GOOGLE_CLIENT_ID':'', 'FRONTEND_ORIGIN':'http://localhost:5174'}
+        env.update(AI_SUMMARY_ENABLED='true', OLLAMA_MODEL='qwen3:4b', OLLAMA_BASE_URL=f'http://127.0.0.1:{ollama.server_port}')
         process=subprocess.Popen([sys.executable,'-m','uvicorn','main:app','--host','127.0.0.1','--port',str(port)],cwd=base,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         for _ in range(80):
             try:
@@ -285,6 +307,31 @@ def run():
         assert matching['total'] == 1 and matching['notas'][0]['id_nota'] == notes[0][1]['id_nota']
         assert call(note_query + str(visit_ids[2]), bearer=professional)[1]['total'] == 0
         assert call(note_query + str(visit_ids[0]), bearer=a)[0] == 403
+        summary_url = '/pacientes/101/resumen-ia'
+        day = (datetime.now(timezone.utc) - timedelta(hours=7)).date()
+        period = {'desde': day.isoformat(), 'hasta': day.isoformat()}
+        assert call(summary_url, period, a)[0] == 403
+        assert call(summary_url, period, unassigned)[0] == 403
+        assert call(summary_url, period, professional)[0] == 422
+        assert call(summary_url, {'desde': '2000-01-01', 'hasta': day.isoformat()}, professional)[0] == 422
+        assert not ollama_requests
+        follow_up = {'texto': 'Seguimiento de consulta\n\nPaciente A: horarios de prueba. a@example.invalid',
+                     'id_cita': visit_ids[2], 'solicitud': str(uuid4())}
+        assert call('/pacientes/101/notas', follow_up, professional)[0] == 201
+        status, result = call(summary_url, period, professional)
+        assert status == 200 and result == {
+            'borrador': 'Resumen ficticio para revisar.', 'fechas': [day.isoformat()], 'limitado': False,
+            'fuentes': {'seguimientos': [day.isoformat()]}
+        }, result
+        request = ollama_requests[-1]
+        assert request['model'] == 'qwen3:4b' and request['think'] is False
+        sources = json.loads(request['messages'][1]['content'])['registros']
+        assert len(sources) == 1 and 'horarios de prueba' in sources[0]['texto']
+        assert 'Paciente A' not in sources[0]['texto'] and 'a@example.invalid' not in sources[0]['texto']
+        assert call('/pacientes/101/notas', bearer=professional)[1]['total'] == 2
+        assert call('/pacientes/202/resumen-ia', period, professional)[0] == 422
+        assert len(ollama_requests) == 1
+        print('OK: borrador local, permisos, periodo, exclusión de otras notas y enmascaramiento.')
         # Shared diary filters only include the selected patient's authorized entries.
         own = call('/diario',bearer=a)[1]['entradas'][0]
         assert call('/diario/'+own['id']+'/permisos/303',{'autorizar':True},a)[0] == 200
@@ -293,6 +340,27 @@ def run():
         assert call('/especialista/diario?paciente='+str(owner_a)+'&momento=Cena',bearer=professional)[1]['total'] == 0
         assert call('/especialista/diario/'+own['id']+'?paciente='+str(owner_b),bearer=professional)[0] == 404
         assert call('/especialista/diario?desde=2026-01-01T00:00',bearer=professional)[0] == 422
+        diary_period = {**period, 'desde': (day - timedelta(days=1)).isoformat(), 'fuentes': ['diario'],
+                        'enfoque': 'habitos', 'indicaciones': 'Destaca lo que sintió Paciente A.'}
+        status, private_entry = call('/diario', {**body, 'comida': 'EXCLUIR REGISTRO PRIVADO',
+                                                'solicitud': str(uuid4())}, a)
+        assert status == 201, private_entry
+        status, other_entry = call('/diario', {**body, 'comida': 'EXCLUIR OTRA PACIENTE',
+                                              'solicitud': str(uuid4())}, b)
+        assert status == 201, other_entry
+        assert call('/diario/'+other_entry['id']+'/permisos/303', {'autorizar': True}, b)[0] == 200
+        status, result = call(summary_url, diary_period, professional)
+        assert status == 200 and len(result['fuentes']['diario']) == 1, result
+        prompt = json.loads(ollama_requests[-1]['messages'][1]['content'])
+        assert 'Hábitos' in prompt['enfoque'] and '[paciente]' in prompt['indicaciones']
+        assert len(prompt['registros']) == 1 and prompt['registros'][0]['tipo'] == 'diario'
+        assert 'EXCLUIR' not in json.dumps(prompt)
+        status, result = call(summary_url, {**diary_period, 'fuentes': ['diario','seguimientos']}, professional)
+        assert status == 200 and set(result['fuentes']) == {'diario','seguimientos'}, result
+        assert call('/diario/'+own['id']+'/permisos/303', {'autorizar': False}, a)[0] == 200
+        assert call(summary_url, diary_period, professional)[0] == 422
+        assert call(summary_url, {**period, 'fuentes': []}, professional)[0] == 422
+        print('OK: fuentes de resumen, enfoque, exclusión de diario privado y revocación.')
         # Legacy schedule data remains readable without inventing confirmation states.
         with psycopg.connect(**config, dbname=names[3]) as conn:
             conn.execute('ALTER TABLE cita RENAME TO cita_moderna')
@@ -312,6 +380,8 @@ def run():
             print('BROWSER_TEST_API_PORT:',port,flush=True)
             input('Enter para finalizar la prueba y retirar las bases temporales: ')
     finally:
+        ollama.shutdown()
+        ollama.server_close()
         if process:
             process.terminate(); process.wait(timeout=10)
         with psycopg.connect(**config, dbname='postgres', autocommit=True) as admin:

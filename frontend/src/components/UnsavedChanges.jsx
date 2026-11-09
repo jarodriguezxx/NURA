@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useRef } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef } from 'react'
 
 const NavigationContext = createContext(null)
 
@@ -43,4 +43,23 @@ export function UnsavedChangesProvider({ children }) {
 
 export function useUnsavedChanges() {
   return useContext(NavigationContext)
+}
+
+export function usePendingChanges(dirty, busy) {
+  const { setDirty, requestLeave } = useUnsavedChanges()
+  useEffect(() => {
+    setDirty(dirty, busy)
+    function beforeUnload(event) {
+      if (dirty || busy) {
+        event.preventDefault()
+        event.returnValue = ''
+      }
+    }
+    window.addEventListener('beforeunload', beforeUnload)
+    return () => {
+      setDirty(false)
+      window.removeEventListener('beforeunload', beforeUnload)
+    }
+  }, [dirty, busy, setDirty])
+  return { requestLeave, setDirty }
 }

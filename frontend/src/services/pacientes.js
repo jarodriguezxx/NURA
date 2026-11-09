@@ -34,3 +34,9 @@ export function addPatientNote(token, id, data) {
 export function savePatientGeneralDetails(token, id, data) {
   return request(`/pacientes/${id}/datos-generales`, { token, method: 'POST', body: JSON.stringify(data) })
 }
+
+export function generatePatientSummary(token, id, period) {
+  return request(`/pacientes/${id}/resumen-ia`, {
+    token, method: 'POST', body: JSON.stringify(period), timeoutMs: 165000
+  })
+}
