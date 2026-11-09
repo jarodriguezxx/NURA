@@ -39,11 +39,15 @@ macOS/Linux: crear el entorno con python3 -m venv .venv y usar .venv/bin/python;
 ## Carpetas
 
 - frontend/src/modules/autenticacion/pages/LoginPage.jsx: acceso visual conectado a FastAPI.
-- frontend/src/modules/paciente/pages/Dashboard.jsx: Inicio, Mi perfil, Citas y Seguimiento.
+- frontend/src/modules/paciente/pages/Dashboard.jsx: Inicio, Mi perfil, Citas, Talleres y Seguimiento.
+- frontend/src/modules/profesional/talleres y frontend/src/modules/paciente/talleres: administración, recursos de apoyo y envío de evidencias.
+- frontend/src/components/SelectorArchivo.jsx: dropzone compartido (clic o arrastrar) para evidencias y recursos; frontend/src/modules/profesional/talleres/BuscarPaciente.jsx: autocompletado de inscripción por nombre, alias o correo.
 - frontend/src/modules/nutriologo y psicologo: módulos reservados.
-- frontend/src/services/api.js: peticiones HTTP compartidas.
+- frontend/src/services/api.js: peticiones HTTP compartidas; frontend/src/services/talleres.js agrega el envío multipart de evidencias y recursos.
+- frontend/src/components/RecursosApoyo.jsx: render compartido de recursos (video embebido o enlace).
 - backend/app/main.py: montaje de FastAPI y CORS.
 - backend/app/modules/autenticacion: rutas, validación y JWT.
+- backend/app/modules/talleres: talleres, actividades con estados, recursos de apoyo, inscripciones y evidencias en Google Drive.
 - backend/app/modules/paciente, nutriologo y psicologo: módulos reservados.
 - backend/main.py: entrada compatible con uvicorn main:app.
 
@@ -51,13 +55,15 @@ macOS/Linux: crear el entorno con python3 -m venv .venv y usar .venv/bin/python;
 
 POST /registro guarda pacientes en PostgreSQL con contraseñas Argon2id. POST /login valida sus credenciales y entrega JWT de una hora; GET /perfil requiere JWT válido y consulta el usuario guardado. Las cuentas profesionales deben existir previamente en la base; el registro público no asigna esos roles. Citas, metas y datos clínicos de los paneles siguen siendo ejemplos; recuperación de contraseña e IA real están pendientes.
 
+El módulo de Talleres sí está conectado a PostgreSQL: `GET/POST /api/v1/workshops`, `GET /api/v1/workshops/{id}`, `PATCH` de taller y actividad, `POST /api/v1/workshops/{id}/activities`, `DELETE /api/v1/activities/{id}` (solo sin evidencias), inscripciones en `POST/DELETE /api/v1/workshops/{id}/participants`, listado de pacientes en `GET /api/v1/patients`, recursos de apoyo en `POST /api/v1/activities/{id}/resources` (multipart), `POST /api/v1/activities/{id}/resources/link`, `PATCH/DELETE /api/v1/activities/{id}/resources/{recurso_id}` y su vista previa en `GET /api/v1/activities/{id}/resources/{recurso_id}/archivo`, envío de evidencias en `POST /api/v1/activities/{id}/submit` (multipart), su revisión en `GET /api/v1/activities/{id}/submissions`, y `PATCH/DELETE /api/v1/activities/{id}/evidencias/{evidencia_id}` con vista previa en `GET /api/v1/activities/{id}/evidencias/{evidencia_id}/archivo` (solo la dueña edita su comentario o borra su evidencia; los `GET .../archivo` sirven los bytes validando el JWT en el encabezado, que es como se previsualizan las imágenes en línea). Solo las especialistas administran; la paciente solo ve los talleres publicados en los que está inscrita y, dentro de ellos, las actividades en estado `Activa`.
+
 Sesión solo en memoria: recargar o cerrar sesión vuelve al acceso. Recordar mi correo guarda únicamente el correo en el navegador. No se guardan contraseñas ni JWT. JWT_SECRET es opcional: vacío genera una clave efímera; definir una clave privada estable en backend/.env para evitar que un reinicio invalide tokens. Las credenciales públicas son exclusivamente para demo local; no desplegar como autenticación de producción.
 
 La migración retira de la ejecución Agent-Native, Nitro, TypeScript y Drizzle. El código previo se conserva en legacy/agent-native/ para referencia; no se instala ni compila. El historial de Git también conserva la versión anterior. No se migran ni borran archivos locales de datos del antiguo framework.
 
 ## Ejecución del perfil: cuentas conectadas y notificaciones
 
-En **Mi perfil** hay dos secciones nuevas de diseño: **Cuentas conectadas**, con tarjetas para Google y correo/calendario marcadas "Próximamente" (OAuth RF-02), y **Notificaciones y preferencias**, con toggles de recordatorios (diario, citas, cohorte, comunidad, cursos) y frecuencia. Las preferencias son de ejemplo: no se envían notificaciones ni se conecta ninguna autorización real.
+En **Mi perfil** hay dos secciones nuevas de diseño: **Cuentas conectadas**, con tarjetas para Google y correo/calendario marcadas "Próximamente" (OAuth RF-02), y **Notificaciones y preferencias**, con toggles de recordatorios (diario, citas, talleres, comunidad) y frecuencia. Las preferencias son de ejemplo: no se envían notificaciones ni se conecta ninguna autorización real.
 
 ## Perfil editable, foto, contraseña y eliminación de cuenta
 
@@ -68,6 +74,17 @@ GET /perfil ahora entrega también ocupacion, descripcion, tiene_avatar, creada_
 Desde la raíz: npm.cmd run build y npm.cmd run lint.
 Desde backend: .\.venv\Scripts\python.exe smoke_test.py.
 La prueba HTTP arranca su propia API en un puerto libre y valida health, credenciales incorrectas/correctas, perfil protegido, JWT ausente/inválido/expirado/falsificado y CORS.
+
+Para el módulo de talleres, sobre una base temporal (nunca `auth_db`):
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe preparar_base_test.py nura_auth_test_talleres
+$env:DB_NAME = "nura_auth_test_talleres"
+.\.venv\Scripts\python.exe taller_smoke_test.py
+```
+
+`taller_smoke_test.py` comprueba 401 sin JWT, 403 para la paciente administradora, estados de actividad (ocultas para pacientes en borrador/deshabilitadas y bloqueo de envío), CRUD de recursos de apoyo con validación de enlaces, borrado de actividad (409 cuando ya hay evidencias, sin huérfanos en Drive: la carpeta borrada se lleva su contenido), vista previa por proxy (dueña/especialista/401/404), edición de comentario y borrado de evidencia solo por su dueña, edición y renombre de recursos (el nombre sigue a Drive), numeración de ediciones por tema, que el historial solo muestre los talleres inscritos, cupo y duplicados de inscripción, archivos rechazados (422/413), el envío feliz con enlace de Drive, la lista de evidencias y que un fallo de Drive o de la base no deje archivos ni filas huérfanas. Google Drive está simulado en memoria.
 
 ## Demo D3
 
@@ -83,13 +100,17 @@ Con una cuenta persistente de paciente vinculada, **Mis citas** consulta el cat�
 
 Para arrancar esta función, mantener PostgreSQL migrado, la API principal y `backend/schedule_service` activos. Compartir `JWT_SECRET` estable en ambas APIs y configurar `VITE_AGENDA_URL` (por defecto `http://localhost:8001`) y `FRONTEND_ORIGIN` (por defecto `http://localhost:5173`). La API controla las reservas concurrentes; el worker separado prepara enlaces de Meet. No hay notificaciones, cancelación ni reagendamiento. `AUTH_MODE=demo` no crea identidades persistentes de agenda. Consultar [operación y pruebas del servicio](backend/schedule_service/README.md).
 
-## Comunidad de cohorte (prototipo local)
+## Comunidad (prototipo local)
 
-En **Comunidad** está el muro privado de la cohorte activa (RF-15): publicaciones de ejemplo con etiquetas, botón de apoyo, comentarios en línea y detalle de cada publicación. El paciente puede escribir y editar sus propias publicaciones (11) y reportar contenido solo como vista deshabilitada (RF-16). En **Testimonios** hay historias publicadas de ejemplo y un formulario de envío que marca el flujo de revisión previa de las especialistas (RF-17). Todo es de ejemplo: los cambios duran mientras navega la cuenta y se reinician al cerrar sesión o recargar; el muro real, los traslapes de moderación y la revisión de testimonios llegan con el backend.
+En **Comunidad** está el muro privado de la comunidad (RF-15): publicaciones de ejemplo con etiquetas, botón de apoyo, comentarios en línea y detalle de cada publicación. El paciente puede escribir y editar sus propias publicaciones (11) y reportar contenido solo como vista deshabilitada (RF-16). En **Testimonios** hay historias publicadas de ejemplo y un formulario de envío que marca el flujo de revisión previa de las especialistas (RF-17). Todo es de ejemplo: los cambios duran mientras navega la cuenta y se reinician al cerrar sesión o recargar; el muro real, los traslapes de moderación y la revisión de testimonios llegan con el backend.
 
-## Mi cohorte: programa unificado (prototipo local)
+## Talleres (conectado a PostgreSQL y Google Drive)
 
-La sección **Mi cohorte** unifica cohorte y cursos en un solo concepto: cada cohorte (8 a 10 integrantes por 4 semanas, RF-09) integra sus propios cursos, talleres y ritmo. Un paciente puede participar en varias cohortes a la vez, y cada tarjeta muestra el avance de la cohorte, el progreso de lecciones por curso y el próximo encuentro. Al abrirla se ven las actividades de la semana, el detalle de cada curso con reproductor de ejemplo y lecciones con estados ilustrativos (RF-10), y los eventos propios de esa cohorte con vista de detalle de participantes e inscripción de ejemplo (RF-11). El tablero **Mi equipo** sigue siendo ilustrativo; «Ver especialistas y horarios» abre el selector general de Mis citas, sin asignar una especialista del ejemplo al paciente. El control real de cupos y la reproducción de video quedan pendientes.
+La sección **Talleres** del paciente sustituyó a "Mi cohorte": muestra los talleres en los que está inscrita, separando los vigentes de la sección **Historial** (los terminados se conservan como retroalimentación futura, en modo solo lectura). Al abrir uno aparecen sus actividades con las instrucciones de la especialista, los **recursos de apoyo** (PDF, imágenes y videos: YouTube/Vimeo se embeben, las imágenes se previsualizan en línea y el resto abre como enlace), sus propias evidencias enviadas —con vista previa de imágenes y con las acciones de editar su comentario o quitar la evidencia— y un área de arrastrar y soltar para adjuntar una imagen o PDF de hasta 10 MB con un comentario opcional; todo se sube junto con la actividad al publicarla. Cuando el taller tiene tema, el detalle enlaza las otras ediciones en las que esté inscrita. No hay calificaciones ni fechas límite: cada participante avanza a su ritmo.
+
+La especialista administra todo desde **Talleres** en su panel, con pestañas **Talleres** y **Eventos** (los eventos se conservaron como estaban): crear y editar talleres (nombre, tema opcional, fechas, modalidad, cupo y estado), inscribir pacientes con un buscador por nombre, alias o correo que autocompleta la dirección al elegir (también acepta correo o identificador), dar de baja inscripciones, crear y editar actividades —con dropzone opcional para adjuntar un archivo de apoyo junto con la actividad—, habilitarlas/deshabilitarlas o eliminarlas, adjuntarles recursos de apoyo (el archivo se sube solo al elegirlo, o enlace de video; con edición de nombre/enlace y borrado) y revisar las evidencias recibidas con vista previa de imágenes en línea y enlace a Drive. Las actividades nacen en `Borrador` (solo las ve la especialista), se publican como `Activa` y pueden quedar `Deshabilitada`; una actividad con evidencias no se puede eliminar (409): se deshabilita para ocultarla sin perder envíos. El campo **tema** agrupa ediciones sucesivas del mismo curso: la numeración es automática (`Alimentación · Edición 2`) y no se edita a mano.
+
+Las tablas `taller`, `taller_actividad`, `taller_inscripcion` y `taller_evidencia` se crean con `backend/migrations/005_talleres.sql` (o `docker-init/08-talleres.sql` en volúmenes nuevos); `006_talleres_recursos.sql` agrega el estado de actividad y la tabla `taller_recurso`, y `007_talleres_ediciones.sql` agrega `tema` y `edicion` (o `docker-init/09` y `10` en volúmenes nuevos). Los archivos viven en Google Drive dentro de `NURA/<taller>/<actividad>/` (OAuth de la cuenta que autoriza con `backend/autorizar_drive.py`; `DRIVE_MODE=auto|real|mock` —default `auto`— decide entre Google real o enlaces simulados para que la demo nunca truene); en la base solo queda el enlace. Ver [docs/GOOGLE_DRIVE.md](docs/GOOGLE_DRIVE.md). Verificación: `backend/taller_smoke_test.py` sobre una base temporal `nura_auth_test_*`, con Drive simulado.
 
 ## Perfil del paciente (prototipo local)
 
@@ -99,17 +120,16 @@ Los cambios solo viven en memoria y se reinician al cerrar sesión o recargar. L
 
 ## Diario del paciente (prototipo local)
 
-En **Mi diario** el paciente registra su alimentación y emociones en 3 pasos (contexto y alimento; antes y durante la comida; después de comer), con barra de progreso, opción de visibilidad (privada o compartir con la cohorte, RF-04/RF-05) y una pantalla de cierre amable. **Mi historial** muestra los registros por fecha con detalle completo. El guardado es de ejemplo: los cambios duran mientras navega la cuenta y se reinician al cerrar sesión o recargar. El compartir en el muro de cohorte y la edición/eliminación de registros quedan pendientes para la comunidad y el backend.
+En **Mi diario** el paciente registra alimentación y emociones en tres pasos, con validaciones y registros privados guardados en PostgreSQL. **Mi historial** consulta los registros propios por fecha y permite ver detalle, editar y eliminar con confirmación. La información permanece al volver a iniciar sesión. La paciente puede autorizar entradas individuales a sus especialistas asignadas desde el detalle del registro. Ver la sección Diario privado con persistencia para las migraciones necesarias.
 
 ## Panel profesional (agenda conectada; otras vistas de ejemplo)
 
 La agenda profesional exige una cuenta de especialista persistente y activa; las otras subvistas conservan sus prototipos locales:
 
 - **Agenda y Citas (30–31):** consulta de citas propias con nombre del paciente, registro de franjas concretas o repetidas y configuración de modalidad/consultorio de franjas sin citas vigentes. No permite aprobar, rechazar, reagendar ni eliminar franjas.
-- **Pacientes y expedientes (23–28):** lista navegable; el expediente abre con resumen, diario autorizado (25), notas nutricionales y psicológicas fechadas y firmadas (RF-12) con resguardo por rol (RBAC, RF-03), y panel interdisciplinario con notas compartidas (RF-13).
+- **Pacientes:** lista de cuentas reales con búsqueda y orden por citas de PostgreSQL. Cada paciente tiene un expediente único, con Información, Consultas, Notas y Diario autorizado.
 - **Resumen con IA (29):** generación de un clic, edición del borrador y aprobación previa antes de guardarlo (RF-14, ISO/IEC 42001 en diseño).
-- **Administración (32–37):** pestañas de "Cohortes y cursos" (con asignación cruzada: cada cohorte integra los cursos de su programa, y un curso puede servir a varias cohortes) y "Eventos" con formularios de crear/editar; las listas se actualizan en la sesión, sin persistencia real.
-- **Estadísticas por cohorte:** pestañas por cohorte con 6 métricas del grupo (participación, asistencia a citas y talleres, diario, cursos integrados y avance del programa), avance de lecciones por curso y una nota de observación; los valores son ilustrativos y se calcularán en el backend.
+- **Talleres (32–37):** pestaña "Talleres" conectada a PostgreSQL para crear, editar e inscribir en talleres, administrar el ciclo de vida y los recursos de apoyo de cada actividad, y revisar evidencias, y pestaña "Eventos" con formularios de crear/editar; solo los talleres persisten.
 - **Comunidad (38–39):** cola de moderación con mantener/ocultar/eliminar (RF-16) y revisión de testimonios antes de publicarlos (RF-17).
 
 Fuera de la agenda, las vistas de ejemplo viven en la sesión activa y se restablecen al cerrar sesión o recargar. La autorización clínica y la IA no quedan implementadas por esta integración.
@@ -139,12 +159,15 @@ Los archivos `.env` de cada servicio deben usar `DB_HOST=127.0.0.1`, `DB_PORT=54
 
 El backend activo (`backend/main.py`) usa PostgreSQL por defecto (`AUTH_MODE=postgres`). Configurar `backend/.env` desde `backend/.env.example`, con las credenciales privadas de la base ya creada. Instalar de nuevo `backend/requirements.txt` y reiniciar Uvicorn con `--env-file .env`. Las carpetas `*_service` siguen siendo estructuras iniciales; el acceso persistente esta integrado en `backend/app/modules/autenticacion`.
 
-`POST /registro` crea una cuenta de paciente en `auth_db.public.usuario`; valida nombre, correo y contrasena de 12 a 128 caracteres. Guarda un hash Argon2id, nunca la contrasena original. No admite elegir roles profesionales desde el formulario publico. `POST /login` consulta PostgreSQL y emite un JWT; `GET /perfil` resuelve el usuario y su rol desde la misma base. El frontend conserva la sesion en memoria: recargar requiere volver a iniciar sesion, pero la cuenta permanece guardada. Los datos de citas, diario y demas paneles siguen siendo ejemplos.
+`POST /registro` crea una cuenta de paciente en `auth_db.public.usuario`; valida nombre, correo y contrasena de 12 a 128 caracteres. Guarda un hash Argon2id, nunca la contrasena original. No admite elegir roles profesionales desde el formulario publico. `POST /login` consulta PostgreSQL y emite un JWT; `GET /perfil` resuelve el usuario y su rol desde la misma base. El frontend conserva la sesion en memoria: recargar requiere volver a iniciar sesion, pero la cuenta permanece guardada. El diario tiene persistencia propia en PostgreSQL; revisar su sección de instalación. Otros paneles todavía pueden mostrar ejemplos.
 
-Para instalaciones existentes, aplicar una vez el indice de correos sin distincion de mayusculas (no borra registros):
+Para instalaciones existentes, aplicar una vez el indice de correos sin distincion de mayusculas (no borra registros) y, para el modulo de talleres, sus migraciones en orden (005, 006 y 007). Las migraciones con acentos (005_talleres.sql) deben enviarse como bytes crudos: PowerShell reencodea `Get-Content` y romperia el CHECK de modalidad. `cmd /c type ... |` evita esa reencoding:
 
 ```powershell
 Get-Content -Raw backend/migrations/001_usuario_correo_normalizado.sql | docker exec -i NURApostgres psql -U admin -d auth_db -v ON_ERROR_STOP=1
+cmd /c "type backend\migrations\005_talleres.sql | docker exec -i NURApostgres psql -U admin -d auth_db -v ON_ERROR_STOP=1"
+cmd /c "type backend\migrations\006_talleres_recursos.sql | docker exec -i NURApostgres psql -U admin -d auth_db -v ON_ERROR_STOP=1"
+cmd /c "type backend\migrations\007_talleres_ediciones.sql | docker exec -i NURApostgres psql -U admin -d auth_db -v ON_ERROR_STOP=1"
 ```
 
 Los volumenes nuevos ya incluyen ese indice. Si hay correos duplicados anteriores, la migracion falla y se deben revisar antes de continuar; no elimina usuarios. Para abrir las cuentas de ejemplo antiguas, usar explicitamente `AUTH_MODE=demo`; ese modo deshabilita el registro y no consulta PostgreSQL. En modo PostgreSQL no existe acceso alternativo con `demo123`.
@@ -164,3 +187,40 @@ backend\.venv\Scripts\python.exe backend\seed_demo.py --local-demo
 ```
 
 Crea `nutriologa@nura.com` / `demo123` con rol Nutrióloga, exclusivamente para pruebas locales. Si el correo ya existe, no modifica su contraseña ni su rol. Ver [guía de la cuenta de demostración](docs/CUENTA_DEMO.md).
+
+
+## Diario privado con persistencia
+
+El diario del paciente guarda y consulta registros reales en `diary_db.public.diario` usando el backend principal (puerto 8000). No requiere arrancar el esqueleto de `diary_service`. La cuenta autenticada se resuelve contra `patients_db.public.paciente`; si no tiene perfil de paciente, se crea uno al abrir el diario. Una cuenta profesional no puede utilizar estas rutas. Cada entrada puede autorizarse individualmente a una especialista asignada. La especialista consulta las entradas autorizadas desde Diarios compartidos, con acceso de lectura.
+
+Para una base existente, ejecutar una vez desde `backend`: `.\.venv\Scripts\python.exe migrate_diary.py`. Lee las credenciales privadas de `backend/.env` y aplica las migraciones 004 y 007 de especialistas en auth_db, las migraciones 004 y 006 en diary_db y las migraciones 005, 008, 009 (datos generales) y 010 (valoración nutricional) en patients_db, sin borrar registros. Si existen varios pacientes para una cuenta, primero debe revisarse esa relación; la migración no los fusiona. Los volúmenes nuevos aplican automáticamente los scripts de diario y expediente de `docker-init/`, incluidos `12-datos-generales.sql` y `13-valoracion-nutricional.sql`. No eliminar el volumen Docker para actualizar.
+
+Opcionalmente definir `PATIENTS_DB_NAME` y `DIARY_DB_NAME` en backend/.env; los valores predeterminados son patients_db y diary_db y comparten DB_HOST, DB_PORT, DB_USER y DB_PASSWORD del backend. MongoDB conserva el alcance del equipo; este módulo utiliza el esquema PostgreSQL ya existente.
+
+Rutas autenticadas: GET /diario (limit y offset), GET /diario/{id}, POST /diario, POST /diario/{id}/editar y POST /diario/{id}/eliminar. Todas filtran por el paciente propietario. POST /diario exige una UUID solicitud para que reintentar el mismo envío no duplique el registro. La fecha lleva zona horaria; la pantalla la convierte a la hora local. La fecha futura se rechaza con un margen de un minuto por diferencias de reloj. Se exige momento del día y alimento; emociones y reflexiones son opcionales, pero seleccionar Otro exige describirlo. La lista carga 50 registros por página. Editar/eliminar requiere propiedad del registro; eliminar pide confirmación dentro de la pantalla.
+
+Prueba aislada: `.\.venv\Scripts\python.exe diary_smoke_test.py`. Crea tres bases temporales con prefijo nura_diary_test_, verifica CRUD, aislamiento entre pacientes, JWT, validaciones y reintentos concurrentes, y retira sus bases al terminar. No escribe en las bases clínicas locales.
+
+Al abrir los permisos de una entrada, NURA relaciona automáticamente a la paciente con la única nutrióloga activa. La paciente autoriza o revoca cada entrada desde su detalle. La relación automática conserva la decisión de la paciente y no concede acceso por sí sola. Si cambia la nutrióloga, se revocan los permisos anteriores y se requiere nueva autorización. Si no hay una nutrióloga activa o hay varias, se muestra un aviso y no se elige una automáticamente. GET /diario/{id}/permisos y POST /diario/{id}/permisos/{especialista} requieren la paciente propietaria. GET /especialista/diario y GET /especialista/diario/{id} comprueban la nutrióloga activa, la relación y el consentimiento vigente. Las autorizaciones conservan fecha de concesión y revocación.
+
+El formulario avisa al abandonar cambios pendientes dentro de NURA y al recargar o cerrar la pestaña. Seguir escribiendo conserva las respuestas en memoria. Un fallo de guardado permite reintentar con el mismo identificador de solicitud. El aviso no sustituye un borrador recuperable después de cerrar el navegador.
+
+## Pacientes y expedientes persistentes
+
+La nutrióloga activa entra en Pacientes para buscar por nombre o correo y ordenar por próxima cita, última consulta registrada o nombre. Las pacientes sin fechas quedan al final. La lista y la pestaña Consultas leen las citas de PostgreSQL mediante SCHEDULE_DB_NAME, cuyo valor predeterminado es schedule_db. El calendario general del panel profesional todavía utiliza sus propios ejemplos.
+
+El expediente conserva su relación en patients_db.paciente.id_expediente. La creación bloquea la fila de la paciente durante la transacción para evitar duplicados. La edición de motivo de consulta y antecedentes exige la versión leída y rechaza una versión desactualizada. Los campos anteriores del expediente permanecen guardados. Los expedientes antiguos sin fecha original muestran Fecha no registrada.
+
+Las notas guardan autora, fecha y una consulta opcional. Las solicitudes repetidas de la misma nota usan una UUID y producen una sola nota. El diario está dentro del expediente y únicamente muestra las entradas de esa paciente autorizadas a la nutrióloga, con filtros por fecha y momento del día. Los controles de acceso se validan en cada petición.
+
+Rutas profesionales disponibles en /docs. GET /pacientes admite q, orden, limit y offset. GET /pacientes/{usuario} abre el expediente. POST /pacientes/{usuario}/expediente crea uno si aún no existe. POST /pacientes/{usuario}/expediente/editar actualiza los campos con control de versión. GET /pacientes/{usuario}/consultas consulta la agenda. GET y POST /pacientes/{usuario}/notas consultan y agregan notas.
+
+El lector de agenda admite el esquema nuevo con fecha_inicio y estados explícitos, y el esquema anterior con fecha_cita, estado_cita y consulta.fecha_consulta. Las citas antiguas se presentan como Registrada porque su booleano no expresa los estados nuevos. El desbloqueo por primera cita confirmada se mantiene pendiente para la fase final de pruebas acordada.
+
+## Resumen de seguimiento con Ollama local
+
+Instala Ollama en el equipo donde corre FastAPI. En PowerShell ejecuta `ollama pull qwen3:4b`. Para usar Ollama solo en local, configura `OLLAMA_NO_CLOUD=1` en las variables de usuario y reinicia Ollama. NURA envía solicitudes únicamente al servidor local.
+
+En `backend/.env`, agrega `AI_SUMMARY_ENABLED=true` y, si hace falta, `OLLAMA_BASE_URL=http://127.0.0.1:11434`. Reinicia FastAPI. Cada compañero usa su propia instalación y modelo descargado. Para un equipo que tarde mucho con el modelo predeterminado, ejecuta `ollama pull qwen3:1.7b` y agrega `OLLAMA_MODEL=qwen3:1.7b` a `backend/.env`. La función está desactivada por defecto.
+
+Como nutrióloga, abre **Pacientes → Ver expediente → Resumen con IA**. Selecciona el periodo, las fuentes y el enfoque. Puedes incluir notas de seguimiento vinculadas a citas y entradas del diario compartidas con la nutrióloga. El borrador usa hasta diez registros en total (hasta cinco por fuente si eliges ambas) y un máximo de 750 caracteres por registro. Revisa el texto y pulsa **Aprobar y guardar** para añadirlo a **Notas**. El modelo recibe texto libre de las fuentes seleccionadas con enmascaramiento básico de datos identificativos, que no equivale a anonimizarlo. Para probar, usa expedientes ficticios.

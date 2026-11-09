@@ -1,13 +1,13 @@
 export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '')
 
-export async function request(path, { token, ...options } = {}) {
+export async function request(path, { token, timeoutMs = 15000, ...options } = {}) {
   let response
   try {
     response = await fetch(API_URL + path, {
       ...options,
       headers: { 'Content-Type': 'application/json', ...options.headers,
         ...(token ? { Authorization: 'Bearer ' + token } : {}) },
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(timeoutMs),
     })
   } catch {
     throw new Error('No se pudo conectar con el servidor. Comprueba que FastAPI esté encendido.')
@@ -16,6 +16,26 @@ export async function request(path, { token, ...options } = {}) {
   try { data = await response.json() } catch { throw new Error('El servidor devolvió una respuesta inesperada.') }
   if (!response.ok) throw new Error(messageFrom(data))
   return data
+}
+
+// Binary download through the authenticated proxy: the JWT stays in the header,
+// never in the URL, so preview images can be rendered inline.
+export async function requestBlob(path, { token } = {}) {
+  let response
+  try {
+    response = await fetch(API_URL + path, {
+      headers: token ? { Authorization: 'Bearer ' + token } : {},
+      signal: AbortSignal.timeout(30000),
+    })
+  } catch {
+    throw new Error('No se pudo conectar con el servidor. Comprueba que FastAPI esté encendido.')
+  }
+  if (!response.ok) {
+    let data = null
+    try { data = await response.json() } catch { data = null }
+    throw new Error(messageFrom(data || {}))
+  }
+  return response.blob()
 }
 
 // Pydantic answers validation errors with a detail array; surface it in Spanish.

@@ -2,11 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   IconArrowRight,
   IconCalendarEvent,
-  IconChartBar,
   IconClock,
   IconFolders,
   IconHome2,
-  IconPlant2,
   IconSchool,
   IconShieldCheck,
   IconUser,
@@ -18,24 +16,22 @@ import { updateSpecialistProfile } from '../../../services/perfil.js'
 import { normalizarTelefono, telefonoValido, formatTelefono, TELEFONO_MENSAJE } from '../../../services/telefono.js'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import ProfessionalAgenda from '../agenda/ProfessionalAgenda.jsx'
-import ExpedientePaciente from '../expediente/ExpedientePaciente.jsx'
-import { PACIENTES_EXPEDIENTE, crearExpedientes } from '../expediente/expedienteModel.js'
-import AdminProgramas from '../gestion/AdminProgramas.jsx'
+import PatientsSection from '../expediente/PatientsSection.jsx'
+import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
+import GestionTalleres from '../talleres/GestionTalleres.jsx'
 import Moderacion from '../gestion/Moderacion.jsx'
-import Estadisticas from '../gestion/Estadisticas.jsx'
+import { fetchWorkshops } from '../../../services/talleres.js'
 import {
-  crearCohortesAdmin, crearCursosAdmin,
-  crearEventosAdmin, crearEstadisticasCohorte, REPORTES_INICIALES, TESTIMONIOS_EN_REVISION,
+  crearEventosAdmin, REPORTES_INICIALES, TESTIMONIOS_EN_REVISION,
 } from '../gestion/gestionModel.js'
 import { agendaZone, listAppointments } from '../../../services/agenda.js'
 
 const sections = [
   { name: 'Inicio', icon: IconHome2 },
   { name: 'Agenda y Citas', icon: IconCalendarEvent },
-  { name: 'Pacientes y expedientes', icon: IconFolders },
-  { name: 'Cursos', icon: IconSchool },
+  { name: 'Pacientes', icon: IconFolders },
+  { name: 'Talleres', icon: IconSchool },
   { name: 'Comunidad', icon: IconShieldCheck },
-  { name: 'Estadísticas', icon: IconChartBar },
   { name: 'Perfil', icon: IconUser },
 ]
 
@@ -49,17 +45,15 @@ const footerClass = 'mt-7 text-center text-xs text-[#796B77]'
 const noteLabelClass = 'text-[10px] font-semibold tracking-[0.12em] text-[#617223]'
 
 export default function ProfessionalDashboard({ profile, onLogout, token }) {
-  const [section, setSection] = useState('Inicio')
+  const { requestLeave } = useUnsavedChanges()
+  const [section, setSectionDirect] = useState('Inicio')
+  function setSection(next) { if (next !== section) requestLeave(() => setSectionDirect(next)) }
   const [citas, setCitas] = useState([])
   const [agendaLoading, setAgendaLoading] = useState(true)
   const [agendaError, setAgendaError] = useState('')
   const zone = agendaZone()
-  const [expedientes, setExpedientes] = useState(crearExpedientes)
-  const [pacienteSeleccionado, setPacienteSeleccionado] = useState(null)
   const [eventos, setEventos] = useState(crearEventosAdmin)
-  const [cohortes, setCohortes] = useState(crearCohortesAdmin)
-  const [cursos, setCursos] = useState(crearCursosAdmin)
-  const [estadisticasCohorte] = useState(crearEstadisticasCohorte)
+  const [talleres, setTalleres] = useState(null)
   const [reportes, setReportes] = useState(REPORTES_INICIALES)
   const [testimonios, setTestimonios] = useState(TESTIMONIOS_EN_REVISION.map(testimonio => ({ ...testimonio, estado: 'En revisión' })))
   const [avatarTiene, setAvatarTiene] = useState(null)
@@ -90,6 +84,14 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
     if (profile.must_change_password) setSection('Perfil')
   }, [profile.must_change_password])
 
+  useEffect(() => {
+    let vigente = true
+    fetchWorkshops(token)
+      .then(lista => { if (vigente) setTalleres(lista) })
+      .catch(() => { if (vigente) setTalleres([]) })
+    return () => { vigente = false }
+  }, [token])
+
   async function guardarSobre(event) {
     event.preventDefault()
     setSobreError('')
@@ -117,15 +119,15 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
       subtitle="Tu panel profesional."
       tag="PANEL PROFESIONAL"
 
-      title={section === 'Inicio' ? <>Hola, <em className="font-normal not-italic text-[#7A426E]">{name}.</em></> : section}
+      title={section === 'Inicio' ? <>Hola, <em className="font-normal not-italic text-[#7A426E]">{name}.</em></> : section === 'Pacientes' ? null : section}
       description={
         section === 'Inicio'
-          ? 'Tu agenda, tu cohorte y la moderación, en un vistazo.'
+          ? 'Tu agenda, tus talleres y la moderación, en un vistazo.'
           : 'Tu acompañamiento profesional, en un solo lugar.'
       }
       sections={sections}
       active={section}
-      onSelect={(next) => { setPacienteSeleccionado(null); setSection(next) }}
+      onSelect={setSection}
       profile={profile}
       onLogout={onLogout}
     >
@@ -157,7 +159,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
               <h2 className={cardTitleClass}>Publicaciones reportadas</h2>
               <strong className="mt-1 block text-[22px] text-[#40373C]">{reportes.filter(reporte => reporte.estado === 'En revisión').length} publicaciones</strong>
               <p className="mt-2 text-sm leading-relaxed text-[#766C72]">
-                Esperando tu decisión en el muro de la cohorte.
+                Esperando tu decisión en el muro de la comunidad.
               </p>
               <button className={actionClass} onClick={() => setSection('Comunidad')}>
                 Ver comunidad <IconArrowRight size={16} aria-hidden="true" />
@@ -166,74 +168,35 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
           </div>
           <section className="mt-7 flex items-center justify-between gap-6 rounded-[32px] bg-[#EEE9E8] p-6 lg:p-8">
             <div>
-              <span className={eyebrowClass}>TU COHORTE</span>
+              <span className={eyebrowClass}>TUS TALLERES</span>
               <h2 className="mt-2 font-serif text-2xl font-semibold leading-tight text-[#581E4B]">
-                {cohortes[0].nombre} · Semana {cohortes[0].semana} de {cohortes[0].totalSemanas}
+                {talleres === null
+                  ? 'Cargando tus talleres…'
+                  : `${talleres.length} ${talleres.length === 1 ? 'taller' : 'talleres'} para administrar`}
               </h2>
               <p className="text-sm leading-relaxed text-[#796B77]">
-                {cohortes[0].integrantes} de {cohortes[0].cupo} personas activas esta semana, con {cohortes[0].cursos.length} cursos de su programa.
+                {(talleres || []).filter(item => item.estado === 'Publicado').length} publicados ·{' '}
+                {(talleres || []).reduce((total, item) => total + (item.actividades || 0), 0)} actividades abiertas
+                para practicar.
               </p>
-              <progress aria-label="Actividad de la cohorte" value={cohortes[0].integrantes} max={cohortes[0].cupo} className="mt-3 h-2.5 w-full accent-[#581E4B]" />
+              <button className={actionClass} onClick={() => setSection('Talleres')}>
+                Administrar talleres <IconArrowRight size={16} aria-hidden="true" />
+              </button>
             </div>
-            <IconPlant2 className="hidden h-24 w-24 shrink-0 text-[#7A426E]/50 lg:block" aria-hidden />
+            <IconSchool className="hidden h-24 w-24 shrink-0 text-[#7A426E]/50 lg:block" aria-hidden />
           </section>
-          <p className={demoNoteClass}>El avance del grupo es ilustrativo; el seguimiento real del programa todavía no está conectado.</p>
+          <p className={demoNoteClass}>Los talleres se guardan en PostgreSQL y las evidencias viven en Google Drive.</p>
         </>
       )}
       {section === 'Agenda y Citas' && (
         <ProfessionalAgenda citas={citas} token={token} zone={zone} loading={agendaLoading} error={agendaError} onRefresh={refreshAgenda} />
       )}
-      {section === 'Pacientes y expedientes' && (
-        pacienteSeleccionado ? (
-          <ExpedientePaciente
-            paciente={PACIENTES_EXPEDIENTE.find(item => item.clave === pacienteSeleccionado)}
-            expediente={expedientes[pacienteSeleccionado]}
-            onChange={next => setExpedientes({ ...expedientes, [pacienteSeleccionado]: next })}
-            onVolver={() => setPacienteSeleccionado(null)}
-            profile={profile}
-          />
-        ) : (
-          <>
-            <div className="grid gap-5 lg:grid-cols-3">
-              {PACIENTES_EXPEDIENTE.map(paciente => {
-                const expediente = expedientes[paciente.clave]
-                const totalNotas = expediente.notasNutricion.length + expediente.notasPsicologia.length + expediente.notasCompartidas.length
-                return (
-                  <article key={paciente.clave} className={cardClass}>
-                    <span
-                      className="grid size-11 place-items-center rounded-full bg-[#ECEFDF] text-[13px] font-bold text-[#617223]"
-                      aria-hidden="true"
-                    >
-                      {paciente.nombre.split(' ').map(word => word[0]).slice(0, 2).join('').toUpperCase()}
-                    </span>
-                    <h2 className={cardTitleClass}>{paciente.clave} · {paciente.nombre}</h2>
-                    <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">
-                      {paciente.cohorte} · Desde el {paciente.inicio}<br />
-                      {expediente.diario.length} entradas compartidas · {totalNotas} notas de equipo
-                    </p>
-                    <button className={actionClass} onClick={() => setPacienteSeleccionado(paciente.clave)}>
-                      Ver expediente <IconArrowRight size={16} aria-hidden="true" />
-                    </button>
-                  </article>
-                )
-              })}
-            </div>
-
-          </>
-        )
-      )}
-      {section === 'Cursos' && (
-        <AdminProgramas
-          eventos={eventos} onEventos={setEventos}
-          cohortes={cohortes} onCohortes={setCohortes}
-          cursos={cursos} onCursos={setCursos}
-        />
+      {section === 'Pacientes' && <PatientsSection key={token} token={token} />}
+      {section === 'Talleres' && (
+        <GestionTalleres token={token} eventos={eventos} onEventos={setEventos} />
       )}
       {section === 'Comunidad' && (
         <Moderacion reportes={reportes} onReportes={setReportes} testimonios={testimonios} onTestimonios={setTestimonios} />
-      )}
-      {section === 'Estadísticas' && (
-        <Estadisticas cohortes={cohortes} cursos={cursos} estadisticas={estadisticasCohorte} />
       )}
       {section === 'Perfil' && (
         <div className="grid gap-5 max-w-[720px]">

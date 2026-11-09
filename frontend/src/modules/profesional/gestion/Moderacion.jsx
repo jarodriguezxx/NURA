@@ -46,7 +46,7 @@ export default function Moderacion({ reportes, onReportes, testimonios, onTestim
     <div className="space-y-5">
       <section className={banner}>
         <p className={eyebrow}>Comunidad y revisión</p>
-        <h2 className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">Muro de la cohorte y testimonios</h2>
+        <h2 className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">Muro de la comunidad y testimonios</h2>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6F636B]">
           Decide con calma: mantener, ocultar o eliminar publicaciones reportadas (RF-16) y aprobar testimonios (RF-17).
         </p>

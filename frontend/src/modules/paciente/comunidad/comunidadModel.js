@@ -1,11 +1,10 @@
-export const COHORTE = {
-  nombre: 'Cohorte Tara',
-  semana: 2,
-  totalSemanas: 4,
+// Etiqueta neutra del muro privado de la comunidad (RF-15).
+export const GRUPO = {
+  nombre: 'NURA',
   integrantes: 9,
 }
 
-// Publicaciones de ejemplo para el muro privado de la cohorte activa (RF-15).
+// Publicaciones de ejemplo para el muro privado de la comunidad.
 export function crearPublicacionesEjemplo() {
   return [
     {
@@ -52,7 +51,7 @@ export function crearPublicacionesEjemplo() {
       initials: ['N', 'Z'],
       cuando: 'Hace 3 días · 16:52',
       etiqueta: 'Comida compartida',
-      texto: 'Cociné los guisos de la casa con la receta del curso y fue más placentero que apurarme con un sándwich frente a la laptop. Se los recomiendo de corazón.',
+      texto: 'Cociné los guisos de la casa con la receta del taller y fue más placentero que apurarme con un sándwich frente a la laptop. Se los recomiendo de corazón.',
       apoyos: 8,
       apoyado: true,
       comentarios: [
@@ -66,12 +65,12 @@ export function crearPublicacionesEjemplo() {
 export const TESTIMONIOS_PUBLICADOS = [
   {
     id: 'testimonio-1',
-    autor: 'Alumna de la cohorte Jade · 2025',
+    autor: 'Participante · 2025',
     texto: 'Llegué buscando una dieta y me encontré con un espacio donde nadie me pidió una báscula. Aprendí que mis comidas podían ser descanso, no un examen.',
   },
   {
     id: 'testimonio-2',
-    autor: 'Alumna de la cohorte Jade · 2025',
+    autor: 'Participante · 2025',
     texto: 'La psicóloga me ayudó a separar mi cuerpo de mi historia, y la nutrióloga a entender mi hambre sin miedo. Juntas hacen algo que ninguna sola podría.',
   },
 ]
