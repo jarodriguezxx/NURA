@@ -296,6 +296,7 @@ export default function Dashboard({ profile, onLogout, token }) {
       )}
       {section === 'Foros' && (
         <CommunityFeed
+          token={token}
           publications={publicaciones}
           onChange={setPublicaciones}
           author={{

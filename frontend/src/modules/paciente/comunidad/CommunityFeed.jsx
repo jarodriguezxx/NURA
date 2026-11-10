@@ -12,6 +12,7 @@ import {
   IconStar,
 } from '@tabler/icons-react'
 import { GRUPO, TESTIMONIOS_PUBLICADOS } from './comunidadModel.js'
+import FacebookFeed from './FacebookFeed.jsx'
 
 import { banner, card, eyebrow, pill, pillLavanda, input, label, primary, ghost } from '../../../components/ui.js'
 const etiquetas = ['Reflexión', 'Logro compartido', 'Busca apoyo', 'Acompañamiento', 'Del taller']
@@ -53,7 +54,7 @@ function Acciones({ publication, onApoyar, onDetalle }) {
   )
 }
 
-export default function CommunityFeed({ publications, onChange, author }) {
+export default function CommunityFeed({ publications, onChange, author, token }) {
   const [view, setView] = useState('muro')
   const [selectedId, setSelectedId] = useState(null)
   const [editedId, setEditedId] = useState(null)
@@ -122,6 +123,17 @@ export default function CommunityFeed({ publications, onChange, author }) {
     actualizar(seleccionada.id, { comentarios })
     setComment('')
     setAviso('Tu comentario se agregó.')
+  }
+
+  if (view === 'facebook') {
+    return (
+      <div className="space-y-5">
+        <button type="button" onClick={() => setView('muro')} className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-[#581E4B] hover:underline">
+          <IconArrowLeft size={18} aria-hidden /> Volver al muro
+        </button>
+        <FacebookFeed token={token} />
+      </div>
+    )
   }
 
   if (view === 'crear') {
@@ -278,6 +290,9 @@ export default function CommunityFeed({ publications, onChange, author }) {
         </button>
         <button type="button" onClick={() => { setAviso(''); setView('testimonios') }} className={ghost}>
           <IconStar size={18} aria-hidden /> Testimonios
+        </button>
+        <button type="button" onClick={() => { setAviso(''); setView('facebook') }} className={ghost}>
+          Publicaciones de Facebook
         </button>
         <small className="text-[11px] text-[#766C72]">Muro privado de la comunidad: un espacio exclusivo del programa.</small>
       </div>
