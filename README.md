@@ -88,17 +88,17 @@ $env:DB_NAME = "nura_auth_test_talleres"
 
 ## Demo D3
 
-Mostrar /health; intentar contraseña incorrecta; entrar con el usuario demo; recorrer Inicio, Mi perfil, Citas y Seguimiento; mostrar /perfil protegido en Swagger; cerrar sesión. Explicar que React consume FastAPI y JWT protege el perfil, mientras PostgreSQL y los módulos clínicos quedan pendientes.
+Mostrar /health; intentar contraseña incorrecta; entrar con el usuario demo; recorrer Inicio y Mi perfil; mostrar /perfil protegido en Swagger; cerrar sesión. La agenda no tiene citas ficticias como respaldo: para operarla se necesitan cuentas persistentes, vínculos y el servicio independiente. Los demás módulos clínicos siguen fuera del alcance de la agenda.
 
 ## Portada pública
 
 / muestra la portada NURA. /iniciar-sesion abre el formulario existente y /mi-espacio muestra el dashboard tras validar credenciales en FastAPI. /registro muestra el diseño de Crear cuenta: nombre, correo, contraseña y confirmación. Valida campos solo en el navegador y muestra un aviso de vista previa; no envía datos, no guarda información y no crea usuarios. La portada vive en frontend/src/modules/inicio/. La sesión sigue en memoria y se pierde al recargar.
 
-## Agenda del paciente (prototipo local)
+## Agenda del paciente (etapa 2A)
 
-Entra con `demo@nura.com / demo123` y selecciona **Mis citas**. La agenda ofrece calendario mensual, vista de lista, detalle, solicitud, reprogramación y cancelación de citas de ejemplo, con los colores de nutrición y psicología. Los horarios disponibles son ilustrativos; se impiden reservas locales en la misma hora y fechas pasadas o de fin de semana.
+Con una cuenta persistente de paciente vinculada, **Mis citas** consulta el catálogo de especialistas activas, bloques reales y hasta 100 citas recientes (también pasadas). Se puede reservar un bloque disponible, ver el estado y obtener un enlace de Meet únicamente cuando una cita virtual propia esté confirmada y vigente. La fecha, duración, modalidad y zona corresponden a la API; no se prohíben fines de semana por defecto.
 
-Los cambios se mantienen al navegar entre secciones de la cuenta, pero se reinician al cerrar sesión o recargar. No hay reservas, avisos ni modificaciones de disponibilidad en el servidor. La confirmación de citas, persistencia y validación de concurrencia requieren integrar el backend y la base de datos.
+Para arrancar esta función, mantener PostgreSQL migrado, la API principal y `backend/schedule_service` activos. Compartir `JWT_SECRET` estable en ambas APIs y configurar `VITE_AGENDA_URL` (por defecto `http://localhost:8001`) y `FRONTEND_ORIGIN` (por defecto `http://localhost:5173`). La API controla las reservas concurrentes; el worker separado prepara enlaces de Meet. No hay notificaciones, cancelación ni reagendamiento. `AUTH_MODE=demo` no crea identidades persistentes de agenda. Consultar [operación y pruebas del servicio](backend/schedule_service/README.md).
 
 ## Comunidad (prototipo local)
 
@@ -122,17 +122,17 @@ Los cambios solo viven en memoria y se reinician al cerrar sesión o recargar. L
 
 En **Mi diario** el paciente registra alimentación y emociones en tres pasos, con validaciones y registros guardados en PostgreSQL. **Mi historial** consulta los registros propios por fecha y permite ver detalle, editar y eliminar con confirmación. La información permanece al volver a iniciar sesión. La nutrióloga activa puede consultar el diario completo en el expediente de la paciente. Ver la sección Diario con persistencia para las migraciones necesarias.
 
-## Panel profesional (prototipo local)
+## Panel profesional (agenda conectada; otras vistas de ejemplo)
 
-La vista profesional funciona con credenciales demo (mismo usuario de la API) y subvistas de diseño:
+La agenda profesional exige una cuenta de especialista persistente y activa; las otras subvistas conservan sus prototipos locales:
 
-- **Agenda y Citas (30–31):** confirmación y rechazo de citas en memoria, y editor de disponibilidad por franja y modalidad (RF-07/RF-08 solo en diseño).
+- **Agenda y Citas (30–31):** consulta de citas propias con nombre del paciente, registro de franjas concretas o repetidas y configuración de modalidad/consultorio de franjas sin citas vigentes. No permite aprobar, rechazar, reagendar ni eliminar franjas.
 - **Pacientes:** lista de cuentas reales con búsqueda y orden por citas de PostgreSQL. Cada paciente tiene un expediente único, con Información, Consultas, Notas y Diario compartido.
 - **Resumen con IA (29):** generación de un clic, edición del borrador y aprobación previa antes de guardarlo (RF-14, ISO/IEC 42001 en diseño).
 - **Talleres (32–37):** pestaña "Talleres" conectada a PostgreSQL para crear, editar e inscribir en talleres, administrar el ciclo de vida y los recursos de apoyo de cada actividad, y revisar evidencias, y pestaña "Eventos" con formularios de crear/editar; solo los talleres persisten.
 - **Comunidad (38–39):** cola de moderación con mantener/ocultar/eliminar (RF-16) y revisión de testimonios antes de publicarlos (RF-17).
 
-Los cambios del panel profesional viven en la sesión activa y se restablecen al cerrar sesión o recargar. Agenda real, traslapes, base de datos y IA quedan para el backend.
+Fuera de la agenda, las vistas de ejemplo viven en la sesión activa y se restablecen al cerrar sesión o recargar. La autorización clínica y la IA no quedan implementadas por esta integración.
 
 ## Logo
 

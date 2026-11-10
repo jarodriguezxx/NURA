@@ -1,17 +1,13 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
-  IconActivity,
   IconArrowRight,
   IconCalendarEvent,
   IconChartLine,
   IconHeart,
   IconHome2,
   IconLeaf,
-  IconMoon,
   IconPlant2,
   IconPlus,
-  IconTarget,
-  IconUser,
   IconUsersGroup,
 } from '@tabler/icons-react'
 import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
@@ -23,7 +19,7 @@ import DiarySection from '../diario/DiarySection.jsx'
 import PatientProfile from '../perfil/PatientProfile.jsx'
 import { updateProfile } from '../../../services/perfil.js'
 import MisTalleres from '../talleres/MisTalleres.jsx'
-import { createExampleAppointments } from '../agenda/agendaModel.js'
+import { agendaZone, bookAppointment, listAppointments, listSpecialists } from '../../../services/agenda.js'
 
 const sections = [
   { name: 'Inicio', icon: IconHome2 },
@@ -33,11 +29,10 @@ const sections = [
   { name: 'Mis actividades', icon: IconPlant2 },
 ]
 
-import { eyebrow as eyebrowClass, pill as pillClass } from '../../../components/ui.js'
+import { pill as pillClass } from '../../../components/ui.js'
 
 const cardClass = 'nura-card p-6'
 const cardIconClass = 'flex size-11 items-center justify-center rounded-[14px] bg-lila-100 text-lila-700 dark:bg-[#3a2f4d] dark:text-[#e6d9f7]'
-const miniIconClass = 'flex size-10 items-center justify-center rounded-[12px] bg-lila-100 text-lila-700 dark:bg-[#3a2f4d] dark:text-[#e6d9f7]'
 const cardTitleClass = 'mt-5 text-[19px] font-medium leading-[1.25] text-ink'
 const actionClass = 'inline-flex items-center gap-2 pt-3 text-[13px] font-medium text-lila-500 hover:underline'
 const footerClass = 'mt-10 text-center text-xs text-muted'
@@ -88,7 +83,11 @@ export default function Dashboard({ profile, onLogout, token }) {
   const { requestLeave } = useUnsavedChanges()
   const [section, setSectionDirect] = useState('Inicio')
   function setSection(next) { requestLeave(() => setSectionDirect(next)) }
-  const [appointments, setAppointments] = useState(createExampleAppointments)
+  const [appointments, setAppointments] = useState([])
+  const [specialists, setSpecialists] = useState([])
+  const [agendaLoading, setAgendaLoading] = useState(true)
+  const [agendaError, setAgendaError] = useState('')
+  const zone = agendaZone()
   const [agendaDialog, setAgendaDialog] = useState(null)
   const [publicaciones, setPublicaciones] = useState(crearPublicacionesEjemplo)
   const [patientDetails, setPatientDetails] = useState(() => ({
@@ -98,6 +97,31 @@ export default function Dashboard({ profile, onLogout, token }) {
   }))
   const displayedProfile = { ...profile, nombre: patientDetails.nombre }
   const name = patientDetails.nombre.split(' ')[0]
+
+  const refreshAgenda = useCallback(async () => {
+    if (!zone) { setAgendaError('Tu navegador no informó una zona horaria IANA.'); return }
+    setAgendaLoading(true)
+    setAgendaError('')
+    try {
+      const [catalog, data] = await Promise.all([listSpecialists(token), listAppointments(token, zone)])
+      setSpecialists(catalog.especialistas)
+      setAppointments(data.citas)
+      return data.citas
+    } catch (failure) {
+      setAgendaError(failure.message)
+    } finally { setAgendaLoading(false) }
+  }, [token, zone])
+
+  useEffect(() => {
+    if (section === 'Inicio' || section === 'Agenda') refreshAgenda()
+  }, [section, refreshAgenda])
+
+  async function reserve(values) {
+    const booked = await bookAppointment(token, values)
+    setAppointments(previous => [booked, ...previous.filter(item => item.id_cita !== booked.id_cita)].slice(0, 100))
+    await refreshAgenda()
+    return booked
+  }
 
   async function guardarPerfil(valores) {
     const data = await updateProfile(token, {
@@ -122,7 +146,7 @@ export default function Dashboard({ profile, onLogout, token }) {
       onProfile={() => requestLeave(() => { setAgendaDialog(null); setSectionDirect('Mi perfil') })}
 
       headerActions={section === 'Agenda' && (
-        <button className="agenda-primary" onClick={() => setAgendaDialog({ kind: 'book' })}>
+        <button className="agenda-primary" onClick={() => setAgendaDialog({ kind: 'book' })} disabled={agendaLoading || Boolean(agendaError) || !zone}>
           <IconPlus size={20} aria-hidden="true" /> Agendar cita
         </button>
       )}
@@ -265,7 +289,7 @@ export default function Dashboard({ profile, onLogout, token }) {
       )}*/}
       {section === 'Diario' && <DiarySection token={token} Home={DiaryHome} />}
       {section === 'Agenda' && (
-        <PatientAgenda appointments={appointments} onChange={setAppointments} dialog={agendaDialog} onDialog={setAgendaDialog} />
+        <PatientAgenda appointments={appointments} specialists={specialists} token={token} zone={zone} loading={agendaLoading} error={agendaError} onRefresh={refreshAgenda} onBook={reserve} dialog={agendaDialog} onDialog={setAgendaDialog} />
       )}
       {section === 'Mis actividades' && (
         <MisTalleres token={token} />

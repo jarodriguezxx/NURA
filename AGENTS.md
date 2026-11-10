@@ -11,3 +11,18 @@ Run npm --prefix frontend run build and npm --prefix frontend run lint. From bac
 
 ## Scope and secrets
 Demo credentials are public and local-only. Never commit .env, virtual environments, private keys, generated builds or patient data. Keep JWT in memory; validate it server-side. Do not invent clinical features, professional permissions or production readiness. Use develop; do not change main without an explicit request.
+
+## Forma de trabajar
+- Haz solo lo que se pide: no añadas funcionalidades por tu cuenta.
+- Cambios pequeños y enfocados; no reescribas lo que ya funciona.
+- Al terminar, resume qué has cambiado y cualquier decisión que deba revisar.
+
+## Memoria
+- Al empezar, lee `MEMORY.md` de cada microservicio para conocer el estado del proyecto y las decisiones
+tomadas.
+- Al terminar una tarea, actualízalo: estado actual, decisiones importantes (con su
+porqué) y errores a evitar.
+- Mantenlo breve (máximo ~50 líneas): resume o elimina lo que ya no aporte.
+- Si algo se convierte en una regla permanente, propón moverlo a `AGENTS.md` en lugar de
+dejarlo en la memoria.
+- No guardes nunca datos sensibles (claves, tokens, datos personales).

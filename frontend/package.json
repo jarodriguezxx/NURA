@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "oxlint src vite.config.js"
+    "lint": "oxlint src vite.config.js",
+    "test:agenda": "node --test tests/agenda.test.mjs"
   },
   "engines": {
     "node": ">=22.22.0"

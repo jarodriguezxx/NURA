@@ -7,22 +7,25 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     AsyncSession,
 )
+from sqlalchemy.engine import URL
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-DB_USER = os.getenv("DB_USER", "admin")
-DB_PASSWORD = os.getenv("DB_PASSWORD")
-DB_HOST = os.getenv("DB_HOST", "localhost")
-DB_PORT = os.getenv("DB_PORT", "5433")
-DB_NAME = os.getenv("DB_NAME", "schedule_db")
+def make_engine(database):
+    return create_async_engine(URL.create(
+        "postgresql+asyncpg",
+        username=os.getenv("DB_USER", "admin"),
+        password=os.getenv("DB_PASSWORD"),
+        host=os.getenv("DB_HOST", "localhost"),
+        port=int(os.getenv("DB_PORT", "5433")),
+        database=database,
+    ))
 
-DATABASE_URL = (
-    f"postgresql+asyncpg://{DB_USER}:{DB_PASSWORD}"
-    f"@{DB_HOST}:{DB_PORT}/{DB_NAME}"
-)
 
-engine = create_async_engine(DATABASE_URL, echo=True)
+engine = make_engine(os.getenv("DB_NAME", "schedule_db"))
+auth_engine = make_engine(os.getenv("AUTH_DB_NAME", "auth_db"))
+patients_engine = make_engine(os.getenv("PATIENTS_DB_NAME", "patients_db"))
 
 AsyncSessionLocal = async_sessionmaker(
     bind=engine,
@@ -33,4 +36,20 @@ AsyncSessionLocal = async_sessionmaker(
 
 async def get_db():
     async with AsyncSessionLocal() as session:
+        yield session
+
+
+AuthSessionLocal = async_sessionmaker(bind=auth_engine, expire_on_commit=False)
+
+
+async def get_auth_db():
+    async with AuthSessionLocal() as session:
+        yield session
+
+
+PatientsSessionLocal = async_sessionmaker(bind=patients_engine, expire_on_commit=False)
+
+
+async def get_patients_db():
+    async with PatientsSessionLocal() as session:
         yield session
