@@ -91,7 +91,6 @@ function crearFormulario() {
     satisfaccion: 5,
     pensamientos: '',
     culpa: 0,
-    visibilidad: 'privada',
   }
 }
 
@@ -153,7 +152,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
     if (savingRef.current || !validate()) return
     savingRef.current = true; setSaving(true); setError('')
     try {
-      await onSaved({ ...form, visibilidad: 'privada' }, solicitud.current)
+      await onSaved(form, solicitud.current)
       setDirty(false)
       setSaved(true)
     } catch (failure) { setError(failure.message || 'No se pudo guardar. Tu registro sigue aquí para volver a intentar.') }
@@ -216,6 +215,9 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
         <IconArrowLeft size={18} aria-hidden /> Volver a mi diario
       </button>
       {header}
+      <p className="flex items-center gap-2 text-sm text-[#62545E]">
+        <IconLock size={18} aria-hidden /> Tu nutrióloga puede consultar tus registros en el expediente.
+      </p>
 
       <div className="grid gap-3 sm:grid-cols-3">
         {steps.map(({ title }, index) => (
@@ -341,7 +343,6 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
             </div>
             <Scale title="¿Experimentaste culpa después de comer?" value={form.culpa} onChange={value => change('culpa', value)}
               min={0} max={5} low="Sin culpa" high="Culpa intensa" />
-            <p className="mt-7 flex items-center gap-2 text-sm text-[#62545E]"><IconLock size={18} aria-hidden /> {form.compartida ? 'Este registro está compartido con las especialistas que autorizaste.' : 'Este registro es privado y solo tú puedes consultarlo.'}</p>
           </>
         )}
 

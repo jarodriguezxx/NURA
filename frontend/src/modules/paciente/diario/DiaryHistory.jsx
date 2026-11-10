@@ -4,20 +4,13 @@ import {
   IconCalendarEvent,
   IconChevronRight,
   IconClock,
-  IconLock,
   IconMapPin,
   IconPencil,
   IconTrash,
 } from '@tabler/icons-react'
-import DiarySharing from './DiarySharing.jsx'
 import { formatoDia, formatoHora, ordenarEntradas } from './diarioModel.js'
 
-const pill = 'inline-block rounded-full bg-[#EAF0D8] px-3 py-1.5 text-[11px] font-semibold text-[#617223]'
 const labelHeading = 'text-[10px] font-semibold uppercase tracking-[0.12em] text-[#617223]'
-
-function Visibilidad({ compartida = false }) {
-  return <span className={pill}><IconLock size={14} className="inline align-[-2px]" aria-hidden /> {compartida ? 'Compartida' : 'Privada'}</span>
-}
 
 function EscalaLeida({ title, value, max, low, high }) {
   return (
@@ -37,7 +30,7 @@ function EscalaLeida({ title, value, max, low, high }) {
   )
 }
 
-export default function DiaryHistory({ entries, onBack, onEdit, onDelete, busy, filtered = false, controls, loading = false, token, onSharingChange, readOnly = false, initialSelectedId = null, embedded = false, onOpen }) {
+export default function DiaryHistory({ entries, onBack, onEdit, onDelete, busy, filtered = false, controls, loading = false, readOnly = false, initialSelectedId = null, embedded = false, onOpen }) {
   const [selectedId, setSelectedId] = useState(initialSelectedId)
   const [confirming, setConfirming] = useState(false)
   const ordenadas = ordenarEntradas(entries)
@@ -68,7 +61,6 @@ export default function DiaryHistory({ entries, onBack, onEdit, onDelete, busy, 
                 {seleccionada.lugar && <span className="inline-flex items-center gap-1.5"><IconMapPin size={16} aria-hidden /> {seleccionada.lugar}</span>}
               </p>
             </div>
-            <Visibilidad compartida={seleccionada.compartida} />
           </div>
 
           <div className="mt-6 grid gap-8 md:grid-cols-2">
@@ -99,7 +91,6 @@ export default function DiaryHistory({ entries, onBack, onEdit, onDelete, busy, 
             </div>
           </div>
 
-          {!readOnly && token && <DiarySharing key={seleccionada.id} token={token} entryId={seleccionada.id} onChange={shared => onSharingChange(seleccionada.id, shared)} />}
           {!readOnly && confirming && <div role="alert" className="mt-6 rounded-2xl border border-[#D6CDD3] p-5">
             <p className="font-semibold text-[#581E4B]">¿Eliminar este registro?</p>
             <p className="mt-2 text-sm">Esta acción no se puede deshacer.</p>
@@ -133,8 +124,8 @@ export default function DiaryHistory({ entries, onBack, onEdit, onDelete, busy, 
       {controls}
       {loading ? <p role="status" className="py-8 text-sm text-[#766C72]">Cargando tu historial…</p>
         : !ordenadas.length ? <section className="rounded-2xl border border-[#ECE4E7] bg-white p-8 text-center">
-          <h3 className="font-serif text-xl text-[#40373C]">{filtered ? 'No hay registros para estos filtros' : readOnly ? 'No hay registros autorizados' : 'Tu historial está vacío por ahora'}</h3>
-          <p className="mt-2 text-sm text-[#766C72]">{filtered ? 'Prueba con otras fechas o selecciona todos los momentos.' : readOnly ? 'La paciente decide qué entradas de su diario compartir.' : 'Puedes comenzar un registro desde el inicio de Mi diario.'}</p>
+          <h3 className="font-serif text-xl text-[#40373C]">{filtered ? 'No hay registros para estos filtros' : readOnly ? 'Esta paciente aún no tiene registros' : 'Tu historial está vacío por ahora'}</h3>
+          <p className="mt-2 text-sm text-[#766C72]">{filtered ? 'Prueba con otras fechas o selecciona todos los momentos.' : readOnly ? 'Los registros de esta paciente se mostrarán aquí automáticamente.' : 'Puedes comenzar un registro desde el inicio de Mi diario.'}</p>
         </section> : <div className="space-y-4">
           {ordenadas.map((entrada, index) => {
             const nuevaEtiqueta = index === 0 || formatoDia(entrada.fecha) !== formatoDia(ordenadas[index - 1].fecha)
@@ -147,7 +138,6 @@ export default function DiaryHistory({ entries, onBack, onEdit, onDelete, busy, 
                     <h3 className="font-serif text-lg font-bold text-[#40373C]">{entrada.momento}</h3>
                     <p className="mt-1 truncate text-sm text-[#766C72]">{formatoHora(entrada.fecha)} · {entrada.comida}</p>
                   </div>
-                  <Visibilidad compartida={entrada.compartida} />
                   <IconChevronRight size={18} className="shrink-0 text-[#581E4B]" aria-hidden />
                   <span className="sr-only">Ver detalle</span>
                 </button>

@@ -73,7 +73,7 @@ function DiaryAccount({ token, Home }) {
       onViewHistory={() => { resetFilters(); setView('historial') }} />
       : view === 'historial' ? <>
         <DiaryHistory controls={<DiaryFilters filters={filters} onChange={setFilters} loading={loading} busy={busy} total={total} />} loading={loading} filtered={Boolean(filters.desde || filters.hasta || filters.momento)} entries={entries} onBack={() => { resetFilters(); setView('inicio') }}
-          onEdit={entry => { setEditing(entry); setView('registro') }} onDelete={remove} busy={busy} token={token} onSharingChange={(id, shared) => setEntries(previous => previous.map(entry => entry.id === id ? { ...entry, compartida: shared } : entry))} />
+          onEdit={entry => { setEditing(entry); setView('registro') }} onDelete={remove} busy={busy} />
         {!loading && entries.length < total && <button disabled={busy} className="agenda-primary mt-5" onClick={more}>{busy ? 'Cargando…' : 'Cargar más registros'}</button>}
       </> : <Home entries={entries} total={total} onRegister={newEntry} onHistory={() => setView('historial')} />}
   </div>

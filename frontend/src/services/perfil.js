@@ -88,7 +88,3 @@ export function setAdminSpecialistEstado(token, idUsuario, estado) {
 export function fetchAdminProfile(token) {
   return request('/admin/perfil', { token })
 }
-
-export function loginAdmin(correo, password) {
-  return request('/admin/login', { method: 'POST', body: JSON.stringify({ correo, password }) })
-}
