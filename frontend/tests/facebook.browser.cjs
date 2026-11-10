@@ -1,4 +1,5 @@
-// Run with API in AUTH_MODE=demo and the frontend pointing to it.
+// Run with API in AUTH_MODE=demo, FACEBOOK_PAGE_ID=sin-configurar (no Meta calls),
+// and the frontend pointing to it. The final scenario checks the real API's 503.
 // Install playwright-core outside the repo; set PLAYWRIGHT_MODULE to its absolute path.
 // Optional: NURA_WEB_URL, NURA_API_URL, EVIDENCE_DIR (existing external directory).
 const assert = require('node:assert/strict')
