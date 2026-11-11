@@ -39,6 +39,9 @@ Basadas en `requirements.md`. Marcar solo lo comprobado; registrar bloqueos real
 - [x] I02. Integrar develop conservando ambas rutas y paneles, sin perder cambios del equipo.
 - [x] I03. Adaptar pruebas propias al login unificado, Actividades y migraciones actuales.
 - [x] I04. Validar regresión completa en bases desechables y navegador.
-- [ ] I05. Comparar alcance, comprobar carpeta original, actualizar memorias y publicar rama.
+- [x] I05. Comparar alcance, comprobar carpeta original, actualizar memorias y publicar rama.
+
+Merge `1038531` publicado y verificado en `origin/integracion/facebook-comunidad`;
+develop `8f518b1` es ancestro del resultado. Develop/main remotos no se modificaron.
 
 Resultado actualizado y criterios de integridad: [INTEGRACION_DEVELOP.md](INTEGRACION_DEVELOP.md).

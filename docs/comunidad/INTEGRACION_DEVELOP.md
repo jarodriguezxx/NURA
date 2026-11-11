@@ -5,6 +5,8 @@ En `NURA-facebook-review`, rama `integracion/facebook-comunidad`, se integra
 `origin/develop` **8f518b14c30fc02721a8953f6adad16bd76ddc70** con Comunidad
 **c152692e91136099ce272b72ec423e5337300c3f** mediante merge sin reescribir historia.
 Se publica únicamente la rama de integración; no se fusiona hacia develop/main.
+Merge **1038531** publicado y comprobado en el remoto; `8f518b1` es ancestro del
+resultado y los HEAD remotos de develop/main permanecen sin cambios.
 
 ## Trabajo del equipo preservado
 - Agenda backend/frontend idéntica a develop; no se incorpora la agenda divergente

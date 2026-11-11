@@ -2,6 +2,7 @@
 
 ## Estado actual
 - 11 nov 2026: incorporado develop `8f518b1` en `integracion/facebook-comunidad`; carpeta original y ramas develop/main se preservan.
+- Merge `1038531` publicado y verificado en origin; develop es ancestro de la rama actual. Pendiente únicamente revisión/PR si se autoriza integrar hacia develop.
 - Comunidad abre Facebook, luego Testimonios y Muro privado; seis iniciales y carga progresiva de seis.
 - Admin fija/desfija hasta tres para todos; PostgreSQL guarda selección y auditoría, no contenido ni tokens.
 - Añadida migración aditiva 008 y bootstrap Docker 14; aplicar `backend/migrate_facebook.py` explícitamente en la base real.
