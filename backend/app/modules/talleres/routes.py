@@ -6,8 +6,9 @@ from fastapi.security import HTTPAuthorizationCredentials
 
 from ..autenticacion.service import security
 from . import service
-from .schemas import (ActividadCreate, ActividadUpdate, EvidenciaUpdate, InscripcionCreate, RecursoCreate,
-                      RecursoUpdate, TallerCreate, TallerUpdate)
+from .schemas import (ActividadCreate, ActividadUpdate, ComentarioCreate, ComentarioUpdate, EvidenciaUpdate,
+                      OrdenActividades, RecursoCreate, RecursoUpdate, SolicitudDecision, TallerCreate,
+                      TallerUpdate)
 
 router = APIRouter(prefix="/api/v1", tags=["Talleres"])
 
@@ -35,6 +36,11 @@ def ver_taller(id_taller: int, credentials: HTTPAuthorizationCredentials | None 
     return service.get_workshop(credentials, id_taller)
 
 
+@router.get("/workshops/{id_taller}/preview")
+def vista_previa_taller(id_taller: int, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    return service.preview_workshop(credentials, id_taller)
+
+
 @router.patch("/workshops/{id_taller}")
 def editar_taller(id_taller: int, datos: TallerUpdate,
                   credentials: HTTPAuthorizationCredentials | None = Depends(security)):
@@ -47,10 +53,21 @@ def crear_actividad(id_taller: int, datos: ActividadCreate,
     return service.create_activity(credentials, id_taller, datos)
 
 
-@router.post("/workshops/{id_taller}/participants", status_code=201)
-def inscribir(id_taller: int, datos: InscripcionCreate,
-              credentials: HTTPAuthorizationCredentials | None = Depends(security)):
-    return service.enroll(credentials, id_taller, datos)
+@router.put("/workshops/{id_taller}/activities/order")
+def reordenar_actividades(id_taller: int, datos: OrdenActividades,
+                          credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    return service.reorder_activities(credentials, id_taller, datos)
+
+
+@router.post("/workshops/{id_taller}/requests", status_code=201)
+def solicitar_ingreso(id_taller: int, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    return service.request_join(credentials, id_taller)
+
+
+@router.patch("/workshops/{id_taller}/requests/{id_paciente}")
+def decidir_solicitud(id_taller: int, id_paciente: int, datos: SolicitudDecision,
+                      credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    return service.decide_request(credentials, id_taller, id_paciente, datos)
 
 
 @router.delete("/workshops/{id_taller}/participants/{id_paciente}")
@@ -116,6 +133,29 @@ def enviar_actividad(id_actividad: int, archivo: UploadFile | None = File(None),
 @router.get("/activities/{id_actividad}/submissions")
 def evidencias(id_actividad: int, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
     return service.list_submissions(credentials, id_actividad)
+
+
+@router.get("/activities/{id_actividad}/comments")
+def listar_comentarios(id_actividad: int, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    return service.list_comments(credentials, id_actividad)
+
+
+@router.post("/activities/{id_actividad}/comments", status_code=201)
+def crear_comentario(id_actividad: int, datos: ComentarioCreate,
+                     credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    return service.add_comment(credentials, id_actividad, datos)
+
+
+@router.patch("/activities/{id_actividad}/comments/{id_comentario}")
+def editar_comentario(id_actividad: int, id_comentario: int, datos: ComentarioUpdate,
+                      credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    return service.update_comment(credentials, id_actividad, id_comentario, datos)
+
+
+@router.delete("/activities/{id_actividad}/comments/{id_comentario}")
+def eliminar_comentario(id_actividad: int, id_comentario: int,
+                        credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    return service.delete_comment(credentials, id_actividad, id_comentario)
 
 
 @router.delete("/activities/{id_actividad}/evidencias/{id_evidencia}")

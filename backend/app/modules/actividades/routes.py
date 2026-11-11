@@ -1,9 +1,9 @@
 """Published activity catalogue and patient applications."""
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 
 from app.modules.autenticacion.service import security
 from app.modules.talleres.database import connection
-from app.modules.talleres.service import _paciente
+from app.modules.talleres.service import _paciente, request_join
 
 router = APIRouter(prefix="/api/v1/actividades", tags=["Actividades próximas"])
 UPCOMING = """t.estado = 'Publicado'
@@ -27,47 +27,21 @@ def upcoming(response: Response, q: str = Query("", max_length=120),
                              (term, term)).fetchone()["n"]
         rows = conn.execute(
             """SELECT t.id_taller AS id, t.nombre, t.descripcion, t.fecha_inicio, t.fecha_fin,
-                      t.modalidad, t.cupo_maximo,
+                      t.modalidad, t.cupo_maximo, t.palabras_clave,
                       greatest(t.cupo_maximo - (SELECT count(*) FROM public.taller_inscripcion i
-                        WHERE i.id_taller = t.id_taller), 0) AS lugares_disponibles,
-                      EXISTS(SELECT 1 FROM public.taller_inscripcion i
-                        WHERE i.id_taller = t.id_taller AND i.id_paciente = %s) AS inscrita,
-                      (SELECT s.estado FROM public.taller_solicitud s
-                        WHERE s.id_taller = t.id_taller AND s.id_paciente = %s) AS solicitud
-               FROM public.taller t WHERE """ + match
+                        WHERE i.id_taller = t.id_taller AND i.estado = 'Aceptada'), 0) AS lugares_disponibles,
+                      coalesce(inscripcion.estado = 'Aceptada', false) AS inscrita,
+                      inscripcion.estado AS solicitud
+               FROM public.taller t
+               LEFT JOIN public.taller_inscripcion inscripcion
+                 ON inscripcion.id_taller = t.id_taller AND inscripcion.id_paciente = %s
+               WHERE """ + match
             + " ORDER BY t.fecha_inicio NULLS LAST, t.id_taller LIMIT %s OFFSET %s",
-            (account["id_usuario"], account["id_usuario"], term, term, limit, offset),
+            (account["id_usuario"], term, term, limit, offset),
         ).fetchall()
     return {"actividades": rows, "total": total}
 
 
 @router.post("/{activity_id}/solicitudes", status_code=201)
-def apply(activity_id: int, account=Depends(patient_account)):
-    patient_id = account["id_usuario"]
-    with connection() as conn:
-        activity = conn.execute(
-            "SELECT t.id_taller, t.cupo_maximo, (" + UPCOMING
-            + ") AS disponible FROM public.taller t WHERE t.id_taller = %s FOR UPDATE",
-            (activity_id,),
-        ).fetchone()
-        if activity is None:
-            raise HTTPException(404, "La actividad no está disponible.")
-        if conn.execute("SELECT 1 FROM public.taller_inscripcion WHERE id_taller=%s AND id_paciente=%s",
-                        (activity_id, patient_id)).fetchone():
-            return {"estado": "inscrita"}
-        existing = conn.execute(
-            "SELECT estado FROM public.taller_solicitud WHERE id_taller=%s AND id_paciente=%s",
-            (activity_id, patient_id),
-        ).fetchone()
-        if existing:
-            return existing
-        if not activity["disponible"]:
-            raise HTTPException(409, "La actividad ya no admite solicitudes.")
-        occupied = conn.execute("SELECT count(*) AS n FROM public.taller_inscripcion WHERE id_taller=%s",
-                                (activity_id,)).fetchone()["n"]
-        if occupied >= activity["cupo_maximo"]:
-            raise HTTPException(409, "Esta actividad ya no tiene lugares disponibles.")
-        return conn.execute(
-            """INSERT INTO public.taller_solicitud(id_taller, id_paciente)
-               VALUES (%s, %s) RETURNING estado""", (activity_id, patient_id),
-        ).fetchone()
+def apply(activity_id: int, credentials=Depends(security)):
+    return request_join(credentials, activity_id, upcoming_only=True)

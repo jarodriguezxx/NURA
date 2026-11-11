@@ -40,7 +40,7 @@ export default function RespuestasRecibidas({ token, actividad, onVolver }) {
   return (
     <div className="space-y-5">
       <button type="button" onClick={onVolver} className={actionLink}>
-        <IconArrowLeft size={18} aria-hidden /> Volver al taller
+        <IconArrowLeft size={18} aria-hidden /> Volver al curso
       </button>
 
       <section className={card}>

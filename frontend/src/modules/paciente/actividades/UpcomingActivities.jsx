@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react'
 import { IconArrowLeft, IconArrowRight, IconCalendarEvent, IconSchool, IconSearch, IconUsers } from '@tabler/icons-react'
 import { actionLink, card, ghost, input, label, pill, primary } from '../../../components/ui.js'
+import VistaPreviaCurso from '../../../components/VistaPreviaCurso.jsx'
 import { applyToActivity, upcomingActivities } from '../../../services/actividades.js'
 
 const states = {
-  en_revision: 'Solicitud en revisión',
-  pendiente_pago: 'Pendiente de pago',
-  pago_en_revision: 'Pago en revisión',
-  inscrita: 'Inscrita',
-  rechazada: 'Solicitud rechazada',
+  Pendiente: 'Solicitud en revisión',
+  Aceptada: 'Inscrita',
+  Rechazada: 'Solicitud rechazada',
 }
 
 function dateLabel(value) {
@@ -36,6 +35,7 @@ export default function UpcomingActivities({ token, profile, onMyActivities }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [selectedId, setSelectedId] = useState(null)
+  const [preview, setPreview] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const selected = items.find((item) => item.id === selectedId)
@@ -79,8 +79,8 @@ export default function UpcomingActivities({ token, profile, onMyActivities }) {
     setNotice('')
     try {
       const result = await applyToActivity(token, selected.id)
-      setItems((previous) => previous.map((item) => item.id === selected.id ? { ...item, solicitud: result.estado } : item))
-      setNotice(result.estado === 'inscrita' ? 'Ya estás inscrita. Puedes abrir Mis actividades.' : 'Tu solicitud está en revisión por la especialista.')
+      setItems((previous) => previous.map((item) => item.id === selected.id ? { ...item, solicitud: result.solicitud, inscrita: result.solicitud === 'Aceptada' } : item))
+      setNotice(result.solicitud === 'Aceptada' ? 'Ya estás inscrita. Puedes abrir Mis actividades.' : 'Tu solicitud está en revisión por la especialista.')
     } catch (failure) {
       setError(failure.message)
     } finally {
@@ -96,7 +96,10 @@ export default function UpcomingActivities({ token, profile, onMyActivities }) {
   }
 
   if (selected) {
-    const status = selected.inscrita ? 'inscrita' : selected.solicitud
+    if (preview) {
+      return <VistaPreviaCurso token={token} tallerId={selected.id} onVolver={() => setPreview(false)} />
+    }
+    const status = selected.solicitud
     return (
       <div className="mx-auto max-w-4xl space-y-5">
         <button type="button" className={actionLink} disabled={busy} onClick={back}><IconArrowLeft size={18} aria-hidden /> Volver a actividades próximas</button>
@@ -104,17 +107,22 @@ export default function UpcomingActivities({ token, profile, onMyActivities }) {
           <span className={pill}><IconSchool size={15} aria-hidden /> Actividad</span>
           <h2 id="upcoming-detail-title" tabIndex={-1} className="text-3xl font-medium text-ink">{selected.nombre}</h2>
           <ActivityInfo activity={selected} />
+          {selected.palabras_clave.length > 0 && (
+            <ul className="flex flex-wrap gap-2">{selected.palabras_clave.map((word) => <li key={word} className={pill}>{word}</li>)}</ul>
+          )}
+          <button type="button" className={actionLink} onClick={() => setPreview(true)}>Ver vista previa del curso</button>
           <p className="whitespace-pre-wrap break-words text-muted">{selected.descripcion || 'La especialista compartirá más información sobre esta actividad.'}</p>
           {selected.fecha_fin && <p className="text-sm text-muted">Finaliza el {dateLabel(selected.fecha_fin)}</p>}
-          {status ? (
+          {status === 'Rechazada' && <p className="text-sm text-muted">Tu solicitud anterior fue rechazada.</p>}
+          {status === 'Pendiente' || status === 'Aceptada' ? (
             <div className="space-y-3 rounded-2xl bg-lila-100/60 p-5 dark:bg-[#3a2f4d]">
               <p className="font-medium">{states[status] || 'Solicitud registrada'}</p>
-              {status === 'inscrita' ? <button type="button" className={primary} onClick={onMyActivities}>Ir a Mis actividades</button>
-                : <p className="text-sm text-muted">{status === 'rechazada' ? 'La especialista revisó tu solicitud y decidió no aprobarla.' : 'Tu solicitud fue registrada. La inscripción se confirma después de la aprobación y del pago correspondiente.'}</p>}
+              {status === 'Aceptada' ? <button type="button" className={primary} onClick={onMyActivities}>Ir a Mis actividades</button>
+                : <p className="text-sm text-muted">La especialista revisará tu solicitud. Puedes volver a esta pantalla para consultar su estado.</p>}
             </div>
           ) : selected.lugares_disponibles > 0 ? (
             <form onSubmit={apply} className="space-y-4 border-t border-current/10 pt-5">
-              <h3 className="text-lg font-medium">Solicitar acceso</h3>
+              <h3 className="text-lg font-medium">{status === 'Rechazada' ? 'Volver a solicitar acceso' : 'Solicitar acceso'}</h3>
               <dl className="grid gap-3 text-sm sm:grid-cols-2">
                 <div><dt className="text-muted">Nombre</dt><dd>{profile.nombre}</dd></div>
                 <div><dt className="text-muted">Correo electrónico</dt><dd className="break-words">{profile.correo}</dd></div>

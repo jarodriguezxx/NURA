@@ -6,13 +6,13 @@ import {
   IconHeart,
   IconHome2,
   IconLeaf,
-  IconPlant2,
-  IconSchool,
   IconPlus,
+  IconSchool,
   IconUsersGroup,
 } from '@tabler/icons-react'
 import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
+import SeccionEnPreparacion from '../../../components/SeccionEnPreparacion.jsx'
 import PatientAgenda from '../agenda/PatientAgenda.jsx'
 import CommunityFeed from '../comunidad/CommunityFeed.jsx'
 import { crearPublicacionesEjemplo } from '../comunidad/comunidadModel.js'
@@ -28,9 +28,13 @@ const sections = [
   { name: 'Agenda', icon: IconCalendarEvent },
   { name: 'Diario', icon: IconHeart },
   { name: 'Foros', icon: IconUsersGroup },
-  { name: 'Actividades próximas', icon: IconSchool },
-  { name: 'Mis actividades', icon: IconPlant2 },
+  { name: 'Actividades próximas', icon: IconCalendarEvent },
+  { name: 'Mis actividades', icon: IconSchool },
 ]
+
+// Inside "Actividades" the three areas unfold as tabs, just like the specialists' panel.
+const ACTIVIDADES_TABS = ['Cursos', 'Talleres', 'Eventos']
+const buttonTab = 'inline-flex min-h-[44px] items-center rounded-[12px] px-4 text-[13px] font-semibold'
 
 import { pill as pillClass } from '../../../components/ui.js'
 
@@ -86,6 +90,10 @@ export default function Dashboard({ profile, onLogout, token }) {
   const { requestLeave } = useUnsavedChanges()
   const [section, setSectionDirect] = useState('Inicio')
   function setSection(next) { requestLeave(() => setSectionDirect(next)) }
+  const [actividadTab, setActividadTabDirect] = useState('Cursos')
+  function setActividadTab(next) { requestLeave(() => setActividadTabDirect(next)) }
+  // Jump straight to one of the three areas from the home screen.
+  function irAActividades(tab) { requestLeave(() => { setActividadTabDirect(tab); setSectionDirect('Mis actividades') }) }
   const [appointments, setAppointments] = useState([])
   const [specialists, setSpecialists] = useState([])
   const [agendaLoading, setAgendaLoading] = useState(true)
@@ -157,7 +165,8 @@ export default function Dashboard({ profile, onLogout, token }) {
       description={
         section === 'Inicio'
           ? ''
-          : section === 'Mi perfil' ? 'Tu espacio, tus metas y tu manera de cuidarte.' : 'Tu acompañamiento, en un solo lugar.'
+          : section === 'Mi perfil' ? 'Tu espacio, tus metas y tu manera de cuidarte.'
+            : section === 'Mis actividades' ? 'Cursos, talleres y eventos: elige por dónde seguir.' : 'Tu acompañamiento, en un solo lugar.'
       }
       sections={sections}
       active={section}
@@ -294,9 +303,29 @@ export default function Dashboard({ profile, onLogout, token }) {
       {section === 'Agenda' && (
         <PatientAgenda appointments={appointments} specialists={specialists} token={token} zone={zone} loading={agendaLoading} error={agendaError} onRefresh={refreshAgenda} onBook={reserve} dialog={agendaDialog} onDialog={setAgendaDialog} />
       )}
-      {section === 'Actividades próximas' && <UpcomingActivities token={token} profile={displayedProfile} onMyActivities={() => setSection('Mis actividades')} />}
+      {section === 'Actividades próximas' && <UpcomingActivities token={token} profile={displayedProfile} onMyActivities={() => irAActividades('Cursos')} />}
       {section === 'Mis actividades' && (
-        <MisTalleres token={token} />
+        <div className="space-y-5">
+          <nav aria-label="Áreas de actividades"
+            className="flex flex-wrap gap-2 rounded-[16px] border border-[#ECE4E7] bg-white p-1.5">
+            {ACTIVIDADES_TABS.map(nombre => (
+              <button key={nombre} type="button" aria-pressed={actividadTab === nombre}
+                onClick={() => setActividadTab(nombre)}
+                className={buttonTab + ' ' + (actividadTab === nombre ? 'bg-[#F5EDF3] text-[#581E4B]' : 'text-[#617223] hover:bg-[#FCFAF2]')}>
+                {nombre}
+              </button>
+            ))}
+          </nav>
+          {actividadTab === 'Cursos' && <MisTalleres token={token} onExplore={() => setSection('Actividades próximas')} />}
+          {actividadTab === 'Talleres' && (
+            <SeccionEnPreparacion titulo="Talleres"
+              descripcion="Los talleres en vivo aparecerán aquí: podrás ver su descripción y pedir unirte cuando estén abiertos." />
+          )}
+          {actividadTab === 'Eventos' && (
+            <SeccionEnPreparacion titulo="Eventos"
+              descripcion="Los eventos y encuentros en vivo aparecerán aquí con su fecha, modalidad y forma de participar." />
+          )}
+        </div>
       )}
       {section === 'Foros' && (
         <CommunityFeed
