@@ -2,7 +2,6 @@ import { useState } from 'react'
 import {
   IconArrowLeft,
   IconCheck,
-  IconChevronLeft,
   IconFlag,
   IconHeart,
   IconLock,
@@ -12,7 +11,7 @@ import {
   IconStar,
 } from '@tabler/icons-react'
 import { GRUPO, TESTIMONIOS_PUBLICADOS } from './comunidadModel.js'
-import FacebookFeed from './FacebookFeed.jsx'
+import FacebookFeed from '../../../components/comunidad/FacebookFeed.jsx'
 
 import { banner, card, eyebrow, pill, pillLavanda, input, label, primary, ghost } from '../../../components/ui.js'
 const etiquetas = ['Reflexión', 'Logro compartido', 'Busca apoyo', 'Acompañamiento', 'Del taller']
@@ -54,8 +53,26 @@ function Acciones({ publication, onApoyar, onDetalle }) {
   )
 }
 
-export default function CommunityFeed({ publications, onChange, author, token }) {
-  const [view, setView] = useState('muro')
+export default function CommunityFeed(props) {
+  const [view, setView] = useState('facebook')
+  const active = ['crear', 'detalle'].includes(view) ? 'muro' : view
+  return (
+    <div className="space-y-6">
+      <nav aria-label="Secciones de Comunidad" className="flex flex-wrap gap-2 rounded-[20px] border border-[#ECE4E7] bg-white p-2">
+        {[['facebook', 'Facebook'], ['testimonios', 'Testimonios'], ['muro', 'Muro privado']].map(([key, name]) => (
+          <button key={key} type="button" aria-pressed={active === key} onClick={() => setView(key)}
+            className={'min-h-11 rounded-[14px] px-5 py-2 text-sm font-semibold transition ' +
+              (active === key ? 'bg-[#581E4B] text-white' : 'text-[#766C72] hover:bg-[#F5F0F5]')}>
+            {name}
+          </button>
+        ))}
+      </nav>
+      <CommunityContent {...props} view={view} setView={setView} />
+    </div>
+  )
+}
+
+function CommunityContent({ publications, onChange, author, token, view, setView }) {
   const [selectedId, setSelectedId] = useState(null)
   const [editedId, setEditedId] = useState(null)
   const [aviso, setAviso] = useState('')
@@ -126,14 +143,7 @@ export default function CommunityFeed({ publications, onChange, author, token })
   }
 
   if (view === 'facebook') {
-    return (
-      <div className="space-y-5">
-        <button type="button" onClick={() => setView('muro')} className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-[#581E4B] hover:underline">
-          <IconArrowLeft size={18} aria-hidden /> Volver al muro
-        </button>
-        <FacebookFeed token={token} />
-      </div>
-    )
+    return <FacebookFeed token={token} />
   }
 
   if (view === 'crear') {
@@ -227,9 +237,6 @@ export default function CommunityFeed({ publications, onChange, author, token })
   if (view === 'testimonios') {
     return (
       <div className="space-y-5">
-        <button type="button" onClick={() => setView('muro')} className="inline-flex items-center gap-2 text-sm font-semibold text-[#581E4B] hover:underline">
-          <IconChevronLeft size={18} aria-hidden /> Volver al muro
-        </button>
         <section className={banner}>
           <p className={eyebrow}>Historias que inspiran</p>
           <h2 className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">Testimonios de la comunidad</h2>
@@ -287,12 +294,6 @@ export default function CommunityFeed({ publications, onChange, author, token })
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" onClick={abrirCrear} className={primary}>
           <IconPencil size={18} aria-hidden /> Escribir en el muro
-        </button>
-        <button type="button" onClick={() => { setAviso(''); setView('testimonios') }} className={ghost}>
-          <IconStar size={18} aria-hidden /> Testimonios
-        </button>
-        <button type="button" onClick={() => { setAviso(''); setView('facebook') }} className={ghost}>
-          Publicaciones de Facebook
         </button>
         <small className="text-[11px] text-[#766C72]">Muro privado de la comunidad: un espacio exclusivo del programa.</small>
       </div>

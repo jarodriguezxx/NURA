@@ -15,6 +15,7 @@ Demo credentials are public and local-only. Never commit .env, virtual environme
 ## Forma de trabajar
 - Haz solo lo que se pide: no añadas funcionalidades por tu cuenta.
 - Cambios pequeños y enfocados; no reescribas lo que ya funciona.
+- Para nuevas implementaciones, describir primero el producto final y documentar requisitos en `requirements.md`; derivar `tasks.md` de esos requisitos y desarrollar siguiendo ambos. Mantener `MEMORY.md` con estado actual, decisiones tomadas y errores a evitar.
 - Al terminar, resume qué has cambiado y cualquier decisión que deba revisar.
 
 ## Memoria

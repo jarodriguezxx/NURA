@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { IconShieldCheck, IconUser } from '@tabler/icons-react'
+import { IconShieldCheck, IconUser, IconUsersGroup } from '@tabler/icons-react'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
+import FacebookFeed from '../../../components/comunidad/FacebookFeed.jsx'
 import { createAdminSpecialist, fetchAdminSpecialists, resetAdminSpecialistPassword, setAdminSpecialistEstado, unlinkAdminSpecialistGoogle, updateAdminSpecialist } from '../../../services/perfil.js'
 import { formatTelefono, normalizarTelefono, TELEFONO_MENSAJE, telefonoValido } from '../../../services/telefono.js'
 
@@ -176,16 +177,17 @@ export default function AdminDashboard({ profile, token, onLogout }) {
 
   return (
     <DashboardLayout
-      subtitle="Gestiona las cuentas de las especialistas NURA."
+      subtitle="Administra las especialistas y las publicaciones destacadas de NURA."
       tag="PANEL ADMINISTRATIVO"
       title={section}
-      description="Alta, edición y gobierno de los perfiles de nutricólogas y psicólogas."
-      sections={[{ name: 'Especialistas', icon: IconUser }]}
+      description={section === 'Comunidad' ? 'Destaca las publicaciones públicas que verá la comunidad.' : 'Alta, edición y gobierno de los perfiles de nutricólogas y psicólogas.'}
+      sections={[{ name: 'Especialistas', icon: IconUser }, { name: 'Comunidad', icon: IconUsersGroup }]}
       active={section}
       onSelect={(next) => setSection(next)}
       profile={profile}
       onLogout={onLogout}
     >
+      {section === 'Comunidad' && <FacebookFeed token={token} canManage />}
       {section === 'Especialistas' && (
         <>
           <section className={cardClass}>

@@ -1,5 +1,9 @@
 # Revisión de integración · 10 noviembre 2026
 
+> Informe histórico de la primera integración. La ampliación del 11 de noviembre
+> (seis por lote, fijadas y administración) se documenta en [comunidad/tasks.md](comunidad/tasks.md)
+> y [FACEBOOK.md](FACEBOOK.md).
+
 ## Git y alcance
 
 - Base verificada con `git ls-remote` y `git fetch`: `origin/develop`,

@@ -25,7 +25,7 @@ const sections = [
   { name: 'Inicio', icon: IconHome2 },
   { name: 'Agenda', icon: IconCalendarEvent },
   { name: 'Diario', icon: IconHeart },
-  { name: 'Foros', icon: IconUsersGroup },
+  { name: 'Comunidad', icon: IconUsersGroup },
   { name: 'Mis actividades', icon: IconPlant2 },
 ]
 
@@ -294,7 +294,7 @@ export default function Dashboard({ profile, onLogout, token }) {
       {section === 'Mis actividades' && (
         <MisTalleres token={token} />
       )}
-      {section === 'Foros' && (
+      {section === 'Comunidad' && (
         <CommunityFeed
           token={token}
           publications={publicaciones}

@@ -2,14 +2,16 @@
 
 ## Estado actual
 - `app/main.py` está vacío; esta carpeta es una estructura inicial, no una API social operativa.
-- La comunidad descrita en el frontend es un prototipo local.
-- 10 nov 2026: la API principal sirve `GET /api/facebook/posts` desde `app/modules/comunidad`, con sesión NURA y hasta diez publicaciones públicas de la página configurada. No se activa este esqueleto de microservicio.
-- En paciente, `Foros → Publicaciones de Facebook` es independiente del muro y testimonios existentes. Hay carga, error, reintento y lista vacía.
-- Pasaron 14 pruebas Python sin Meta real y escenarios de navegador en Edge (escritorio/móvil). La consulta real detectó token expirado (Meta 190/463).
+- Muro privado y testimonios conservan sus prototipos locales; Facebook y fijadas sí tienen backend.
+- 11 nov 2026: `GET /api/facebook/posts` en la API principal sirve seis por lote con cursor firmado y fijadas antiguas por ID. Este esqueleto no se activa.
+- Paciente: Comunidad abre Facebook, después Testimonios y Muro privado. Admin: Comunidad permite fijar/desfijar hasta tres globales persistentes.
+- Selección y auditoría en auth_db mediante migración 008/Docker 14; aplicación explícita, no ejecutada contra bases reales.
+- Pasaron 35 pruebas sin Meta real y 12 de integración PostgreSQL, incluyendo Edge escritorio/móvil y talleres. La página oficial/token real siguen pendientes.
 
 ## Decisiones tomadas
 - Adaptar el prototipo Express a FastAPI y reutilizar el cliente API compartido; no añadir servidor Node, login Facebook ni escritura en la página.
 - Mantener credenciales de página únicamente en el `.env` privado del backend; no seguir redirecciones ni devolver errores o paginación de Meta. Ver `docs/FACEBOOK.md`.
+- Caché/cuotas por proceso, URLs restringidas y proof opcional; no confundir estos controles con auditoría de NURA. Documentos de trabajo en `docs/comunidad/`.
 
 ## Errores a evitar
 - No asumir moderación, persistencia ni permisos implementados; no guardar datos personales en memoria o pruebas.
