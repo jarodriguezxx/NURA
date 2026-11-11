@@ -100,7 +100,7 @@ export default function SharedDiary({ token, patientId }) {
         onOpen={open}
         filtered={Boolean(filters.desde || filters.hasta || filters.momento)}
         controls={
-          <DiaryFilters filters={filters} onChange={setFilters} loading={loading} total={total} authorized />
+          <DiaryFilters filters={filters} onChange={setFilters} loading={loading} total={total} />
         }
       />
       {entries.length < total && (
@@ -108,7 +108,7 @@ export default function SharedDiary({ token, patientId }) {
           Cargar más registros
         </button>
       )}
-      <p className="text-xs text-[#766C72]">Acceso de lectura autorizado por la paciente.</p>
+      <p className="text-xs text-[#766C72]">El diario de esta paciente se comparte automáticamente contigo.</p>
     </section>
   )
 }

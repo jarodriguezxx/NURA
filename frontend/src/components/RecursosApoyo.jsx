@@ -75,7 +75,8 @@ function esImagen(nombre) {
 // Support resources of one activity, shared by the specialist and the patient views.
 // Images preview inline through the authenticated proxy, videos embed as iframes.
 // onQuitar/onEditar (specialist only) add delete and rename actions to every resource.
-export default function RecursosApoyo({ token, recursos, onQuitar, onEditar }) {
+// sinTitulo hides the "Recursos de apoyo" label when the ficha itself is a Recurso.
+export default function RecursosApoyo({ token, recursos, onQuitar, onEditar, sinTitulo = false }) {
   const [editando, setEditando] = useState(null) // id_recurso en edición
   const [borrador, setBorrador] = useState({ nombre: '', url: '' })
   const [error, setError] = useState('')
@@ -103,7 +104,9 @@ export default function RecursosApoyo({ token, recursos, onQuitar, onEditar }) {
 
   return (
     <div className="mt-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#617223]">Recursos de apoyo</p>
+      {!sinTitulo && (
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#617223]">Recursos de apoyo</p>
+      )}
       <ul className="mt-2 space-y-3">
         {recursos.map(recurso => {
           const embeber = recurso.tipo === 'Enlace' ? embebible(recurso.url) : null
@@ -116,10 +119,13 @@ export default function RecursosApoyo({ token, recursos, onQuitar, onEditar }) {
                     <IconoRecurso tipo={recurso.tipo} nombre={recurso.nombre} />
                     <span className="truncate">{recurso.nombre}</span>
                   </p>
-                  <div className="mt-2 aspect-video px-3 pb-3">
-                    <iframe src={embeber} title={recurso.nombre} loading="lazy" allowFullScreen
-                      className="h-full w-full rounded-[10px] border-0"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" />
+                  {/* Embeds stay bounded (max width + 16:9) so a link never takes over the page. */}
+                  <div className="mx-auto mt-2 w-full max-w-[520px] px-3 pb-3">
+                    <div className="aspect-video">
+                      <iframe src={embeber} title={recurso.nombre} loading="lazy" allowFullScreen
+                        className="h-full w-full rounded-[10px] border-0"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" />
+                    </div>
                   </div>
                 </div>
               ) : imagen ? (

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { IconShieldCheck, IconUser, IconUsersGroup } from '@tabler/icons-react'
+import ReviewModeration from './ReviewModeration.jsx'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import FacebookFeed from '../../../components/comunidad/FacebookFeed.jsx'
 import { createAdminSpecialist, fetchAdminSpecialists, resetAdminSpecialistPassword, setAdminSpecialistEstado, unlinkAdminSpecialistGoogle, updateAdminSpecialist } from '../../../services/perfil.js'
@@ -181,13 +182,14 @@ export default function AdminDashboard({ profile, token, onLogout }) {
       tag="PANEL ADMINISTRATIVO"
       title={section}
       description={section === 'Comunidad' ? 'Destaca las publicaciones públicas que verá la comunidad.' : 'Alta, edición y gobierno de los perfiles de nutricólogas y psicólogas.'}
-      sections={[{ name: 'Especialistas', icon: IconUser }, { name: 'Comunidad', icon: IconUsersGroup }]}
+      sections={[{ name: 'Especialistas', icon: IconUser }, { name: 'Reseñas', icon: IconShieldCheck }, { name: 'Comunidad', icon: IconUsersGroup }]}
       active={section}
       onSelect={(next) => setSection(next)}
       profile={profile}
       onLogout={onLogout}
     >
       {section === 'Comunidad' && <FacebookFeed token={token} canManage />}
+      {section === 'Reseñas' && <ReviewModeration token={token} />}
       {section === 'Especialistas' && (
         <>
           <section className={cardClass}>

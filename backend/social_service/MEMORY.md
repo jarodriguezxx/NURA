@@ -6,7 +6,7 @@
 - 11 nov 2026: `GET /api/facebook/posts` en la API principal sirve seis por lote con cursor firmado y fijadas antiguas por ID. Este esqueleto no se activa.
 - Paciente: Comunidad abre Facebook, después Testimonios y Muro privado. Admin: Comunidad permite fijar/desfijar hasta tres globales persistentes.
 - Selección y auditoría en auth_db mediante migración 008/Docker 14; aplicación explícita, no ejecutada contra bases reales.
-- Pasaron 35 pruebas sin Meta real y 12 de integración PostgreSQL, incluyendo Edge escritorio/móvil y talleres. La página oficial/token real siguen pendientes.
+- Integrado develop `8f518b1`: login unificado y panel Admin con Reseñas + Comunidad. Pasaron 35 pruebas Facebook y 15 de integración (Edge, cursos, diario y reseñas); página/token real pendientes.
 
 ## Decisiones tomadas
 - Adaptar el prototipo Express a FastAPI y reutilizar el cliente API compartido; no añadir servidor Node, login Facebook ni escritura en la página.

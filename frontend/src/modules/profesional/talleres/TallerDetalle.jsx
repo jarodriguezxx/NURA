@@ -5,6 +5,8 @@ import {
   IconEye,
   IconEyeOff,
   IconFileText,
+  IconGripVertical,
+  IconMessageCircle,
   IconPaperclip,
   IconPencil,
   IconPlus,
@@ -16,17 +18,20 @@ import {
   createActivity,
   createResource,
   deleteActivity,
-  enrollPatient,
-  fetchPatients,
+  decideRequest,
   fetchWorkshop,
+  reorderActivities,
   unrollPatient,
   updateActivity,
 } from '../../../services/talleres.js'
 import TallerForm from './TallerForm.jsx'
 import RespuestasRecibidas from './RespuestasRecibidas.jsx'
 import RecursosActividad from './RecursosActividad.jsx'
-import BuscarPaciente from './BuscarPaciente.jsx'
 import SelectorArchivo from '../../../components/SelectorArchivo.jsx'
+import VistaPreviaCurso from '../../../components/VistaPreviaCurso.jsx'
+import { chipConteo, chipDuracion, chipModalidad, chipPalabra } from '../../../components/chips.js'
+import ChatFicha from '../../../components/ChatFicha.jsx'
+import { PREVIA_POR_DEFECTO, TIPOS_EVIDENCIA, TIPOS_FICHA } from '../../../components/Ficha.jsx'
 
 const banner = 'rounded-[30px] bg-[#F1ECEF] p-6 sm:p-8'
 const card = 'rounded-[26px] border border-[#ECE4E7] bg-white p-5 sm:p-6'
@@ -34,20 +39,22 @@ const eyebrow = 'text-xs font-semibold uppercase tracking-[0.12em] text-[#617223
 const pill = 'inline-flex items-center gap-1.5 rounded-full bg-[#EAF0D8] px-3 py-1.5 text-[11px] font-semibold text-[#617223]'
 const pillLavanda = 'inline-flex items-center gap-1.5 rounded-full bg-[#F5EDF3] px-3 py-1.5 text-[11px] font-semibold text-[#7A426E]'
 const pillGris = 'inline-flex items-center gap-1.5 rounded-full border border-[#D6CDD3] px-3 py-1.5 text-[11px] font-semibold text-[#766C72]'
+const pillSolicitud = 'inline-flex items-center gap-1.5 rounded-full bg-[#FDF0E4] px-3 py-1.5 text-[11px] font-semibold text-[#9A5B1E]'
 const primary = 'inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[16px] bg-[#581E4B] px-6 text-sm font-semibold text-white transition hover:bg-[#71305F] disabled:cursor-not-allowed disabled:opacity-60'
 const ghost = 'inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[16px] border border-[#D6CDD3] px-5 text-sm font-semibold text-[#581E4B] hover:bg-[#FCFAF2]'
+const primaryChico = 'inline-flex items-center gap-1.5 rounded-[10px] bg-[#581E4B] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[#71305F] disabled:opacity-60'
+const ghostChico = 'inline-flex items-center gap-1.5 rounded-[10px] border border-[#D6CDD3] px-3 py-1.5 text-[12px] font-semibold text-[#581E4B] hover:bg-[#FCFAF2] disabled:opacity-60'
 const input = 'w-full rounded-[12px] border border-[#D6CDD3] bg-[#FFFEFD] px-3 py-2.5 text-sm text-[#40373C] outline-none focus:border-[#7A426E]'
 const label = 'mb-1.5 block text-[12px] font-semibold text-[#40373C]'
 const actionLink = 'inline-flex items-center gap-2 text-[13px] font-semibold text-[#581E4B] hover:underline'
 const errorClass = 'rounded-[12px] border border-[#E4C3C9] bg-[#FCF1F3] px-4 py-3 text-[13px] text-[#8B2C41]'
 const avisoClass = 'rounded-[12px] border border-[#DCE7C4] bg-[#F3F7E8] px-4 py-3 text-[13px] text-[#4C5C1B]'
+// Reorder rail: drag handle plus the position badge (one control per action: dragging only).
+const asa = 'cursor-grab text-[#A9A0A6] hover:text-[#581E4B] active:cursor-grabbing'
+const posicion = 'grid size-6 shrink-0 place-items-center rounded-full border border-[#D6CDD3] bg-[#FFFEFD] text-[11px] font-semibold text-[#766C72]'
 
-const VACIA_ACTIVIDAD = { titulo: '', instrucciones: '', tipo: 'Actividad', permite_archivo: true, estado: 'Borrador', archivo: null }
-
-// Free text resolution: exact match on name, alias or email (accents and case ignored).
-function normalizar(valor) {
-  return String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
-}
+const VACIA_ACTIVIDAD = { titulo: '', instrucciones: '', tipo: 'Actividad', permite_archivo: true,
+                          vista_previa: false, estado: 'Borrador', archivo: null }
 
 // Only Activa activities reach the patients; drafts stay gray, disabled ones lavender.
 function estadoClase(estado) {
@@ -65,17 +72,17 @@ function Fecha(iso) {
 
 export default function TallerDetalle({ token, tallerId, onVolver }) {
   const [taller, setTaller] = useState(null)
-  const [pacientes, setPacientes] = useState([])
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('')
   const [editando, setEditando] = useState(false)
-  const [correo, setCorreo] = useState('')
-  const [elegido, setElegido] = useState(null) // paciente elegida del autocompletado
-  const [inscribiendo, setInscribiendo] = useState(false)
   const [formActividad, setFormActividad] = useState(null) // { ...VACIA_ACTIVIDAD, id_actividad al editar }
   const [guardandoActividad, setGuardandoActividad] = useState(false)
   const [respuestas, setRespuestas] = useState(null) // actividad seleccionada
   const [recursosDe, setRecursosDe] = useState(null) // id_actividad con el panel de recursos abierto
+  const [chatDe, setChatDe] = useState(null) // id_actividad con el chat abierto (moderación)
+  const [previa, setPrevia] = useState(false) // pantalla "así lo verán las pacientes"
+  const [arrastrando, setArrastrando] = useState(null) // id_actividad que se arrastra
+  const [sobre, setSobre] = useState(null) // id_actividad destino del arrastre
 
   const cargar = useCallback(async () => {
     try {
@@ -89,43 +96,18 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
 
   useEffect(() => { cargar() }, [cargar])
 
-  useEffect(() => {
-    fetchPatients(token).then(setPacientes).catch(() => setPacientes([]))
-  }, [token])
-
-  // The specialist may pick a suggestion (id), type a full email, or type a name/alias
-  // exactly as it appears in the list; anything else is rejected with a clear message.
-  function inscribible() {
-    if (elegido) return { id_paciente: elegido.id }
-    const texto = correo.trim()
-    if (texto.includes('@')) return { correo: texto }
-    const coincidencia = pacientes.find(item => normalizar(item.nombre) === normalizar(texto)
-      || (item.pseudonimo && normalizar(item.pseudonimo) === normalizar(texto.replace(/^@/, ''))))
-    if (coincidencia) return { id_paciente: coincidencia.id }
-    return null
-  }
-
-  async function inscribir(event) {
-    event.preventDefault()
-    setInscribiendo(true)
+  // Patients ask to join; the specialist accepts (capacity checked) or rejects here.
+  async function decidir(solicitud, accion) {
     setError('')
     setAviso('')
-    const destino = inscribible()
-    if (!destino) {
-      setInscribiendo(false)
-      setError('Elige a una paciente de la lista o escribe su correo electrónico completo.')
-      return
-    }
     try {
-      const nueva = await enrollPatient(token, tallerId, destino)
-      setAviso(`${nueva.nombre} ya está inscrita en el taller.`)
-      setCorreo('')
-      setElegido(null)
+      await decideRequest(token, tallerId, solicitud.id, accion)
+      setAviso(accion === 'aceptar'
+        ? `${solicitud.nombre} ya está inscrita en el curso.`
+        : `Se rechazó la solicitud de ${solicitud.nombre}: podrá solicitar ingresar de nuevo más adelante.`)
       await cargar()
     } catch (failure) {
       setError(failure.message)
-    } finally {
-      setInscribiendo(false)
     }
   }
 
@@ -147,11 +129,14 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
     setError('')
     setAviso('')
     const archivoAdjunto = formActividad.archivo || null
+    const admite = TIPOS_EVIDENCIA.includes(formActividad.tipo)
     const payload = {
       titulo: formActividad.titulo.trim(),
       instrucciones: (formActividad.instrucciones || '').trim() || null,
       tipo: formActividad.tipo,
-      permite_archivo: Boolean(formActividad.permite_archivo),
+      // The server enforces the same rule: only Actividad/Autoevaluación keep uploads.
+      permite_archivo: admite && Boolean(formActividad.permite_archivo),
+      vista_previa: Boolean(formActividad.vista_previa),
       estado: formActividad.estado,
     }
     try {
@@ -163,13 +148,13 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
           // The file travels together with the activity, right after it is saved.
           await createResource(token, guardada.id_actividad, archivoAdjunto)
         } catch (subida) {
-          // The activity is already saved: say so and keep the rest usable.
-          setError(`La actividad se guardó, pero el archivo no se pudo subir: ${subida.message}`)
+          // The ficha is already saved: say so and keep the rest usable.
+          setError(`La ficha se guardó, pero el archivo no se pudo subir: ${subida.message}`)
           setFormActividad(null)
           await cargar()
           return
         }
-        setAviso('Actividad guardada: su archivo de apoyo ya está en la carpeta de Drive.')
+        setAviso('Ficha guardada: su archivo de apoyo ya está en la carpeta de Drive.')
       }
       setFormActividad(null)
       await cargar()
@@ -195,15 +180,49 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
     }
   }
 
+  // The specialist reorders the flow: drag & drop or the ↑↓ arrows, both send the full list.
+  async function guardarOrden(ids) {
+    setError('')
+    setAviso('')
+    try {
+      await reorderActivities(token, tallerId, ids)
+      await cargar()
+    } catch (failure) {
+      setError(failure.message)
+      await cargar() // restore the order the server actually has
+    }
+  }
+
+  function moverActividad(id, destino) {
+    const ids = (taller.actividades || []).map(item => item.id_actividad)
+    const desde = ids.indexOf(id)
+    if (desde < 0 || destino < 0 || destino >= ids.length || destino === desde) return
+    const nuevos = [...ids]
+    nuevos.splice(desde, 1)
+    nuevos.splice(destino, 0, id)
+    guardarOrden(nuevos)
+  }
+
+  // Drop point of a drag: the ficha lands where the cursor was released.
+  function soltarActividad(idDestino) {
+    const origen = arrastrando
+    setArrastrando(null)
+    setSobre(null)
+    if (!origen || origen === idDestino) return
+    const ids = (taller.actividades || []).map(item => item.id_actividad)
+    moverActividad(origen, ids.indexOf(idDestino))
+  }
+
   async function eliminarActividad(actividad) {
-    const seguro = window.confirm(`¿Eliminar la actividad «${actividad.titulo}»? Esta acción no se puede deshacer.`)
+    const seguro = window.confirm(`¿Eliminar la ficha «${actividad.titulo}»? Esta acción no se puede deshacer.`)
     if (!seguro) return
     setError('')
     setAviso('')
     try {
       await deleteActivity(token, actividad.id_actividad)
       if (recursosDe === actividad.id_actividad) setRecursosDe(null)
-      setAviso(`Se eliminó la actividad «${actividad.titulo}».`)
+      if (chatDe === actividad.id_actividad) setChatDe(null)
+      setAviso(`Se eliminó la ficha «${actividad.titulo}».`)
       await cargar()
     } catch (failure) {
       // 409: ya hay evidencias; la solución sugerida es deshabilitar en su lugar.
@@ -219,7 +238,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
     return (
       <div className="space-y-5">
         <button type="button" onClick={() => setEditando(false)} className={actionLink}>
-          <IconArrowLeft size={18} aria-hidden /> Volver al taller
+          <IconArrowLeft size={18} aria-hidden /> Volver al curso
         </button>
         <TallerForm token={token} taller={taller} onGuardado={() => { setEditando(false); cargar() }}
           onCancel={() => setEditando(false)} />
@@ -227,86 +246,125 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
     )
   }
 
-  if (!taller) {
-    return <p className="text-sm text-[#766C72]">{error || 'Cargando taller…'}</p>
+  if (previa) {
+    return (
+      <VistaPreviaCurso token={token} tallerId={tallerId}
+        nota="Así se ve tu curso desde fuera: solo las fichas activas que marcaste para la vista previa."
+        onVolver={() => setPrevia(false)} />
+    )
   }
 
-  const inscritos = new Set((taller.participantes || []).map(item => item.id))
-  const disponibles = pacientes.filter(item => !inscritos.has(item.id))
+  if (!taller) {
+    return <p className="text-sm text-[#766C72]">{error || 'Cargando el curso…'}</p>
+  }
+
   const lleno = (taller.participantes || []).length >= taller.cupo_maximo
+  const solicitudes = taller.solicitudes || []
+  // La ficha que se está editando, con sus recursos actuales (para embeberlos en el editor).
+  const fichaEditada = formActividad?.id_actividad
+    ? (taller.actividades || []).find(item => item.id_actividad === formActividad.id_actividad)
+    : null
 
   return (
     <div className="space-y-5">
       <button type="button" onClick={onVolver} className={actionLink}>
-        <IconArrowLeft size={18} aria-hidden /> Volver a mis talleres
+        <IconArrowLeft size={18} aria-hidden /> Volver a mis cursos
       </button>
 
       <section className={banner}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className={eyebrow}>ADMINISTRAR TALLER</p>
+          <p className={eyebrow}>ADMINISTRAR CURSO</p>
           <span className="flex flex-wrap items-center gap-2">
-            {taller.serie && <span className={pillGris}>{taller.serie}</span>}
             <span className={taller.estado === 'Publicado' ? pill : pillLavanda}>{taller.estado}</span>
           </span>
         </div>
         <h2 className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">{taller.nombre}</h2>
         {taller.descripcion && <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6F636B]">{taller.descripcion}</p>}
+        {(taller.palabras_clave || []).length > 0 && (
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {taller.palabras_clave.map(palabra => (
+              <li key={palabra} className={chipPalabra}>{palabra}</li>
+            ))}
+          </ul>
+        )}
         <ul className="mt-4 flex flex-wrap gap-2 text-[11px] text-[#766C72]">
-          <li className="rounded-full border border-[#ECE4E7] bg-white px-3 py-1">
+          <li className={chipDuracion}>
             {Fecha(taller.fecha_inicio)}{taller.fecha_fin ? ` → ${Fecha(taller.fecha_fin)}` : ''}
           </li>
-          <li className="rounded-full border border-[#ECE4E7] bg-white px-3 py-1">{taller.modalidad}</li>
-          <li className="rounded-full border border-[#ECE4E7] bg-white px-3 py-1">
+          <li className={chipModalidad}>{taller.modalidad}</li>
+          <li className={chipConteo}>
             {(taller.participantes || []).length}/{taller.cupo_maximo} participantes
           </li>
         </ul>
-        <button type="button" className={ghost + ' mt-5'} onClick={() => setEditando(true)}>
-          <IconPencil size={16} aria-hidden /> Editar datos del taller
-        </button>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <button type="button" className={ghost} onClick={() => setEditando(true)}>
+            <IconPencil size={16} aria-hidden /> Editar datos del curso
+          </button>
+          <button type="button" className={ghost} onClick={() => setPrevia(true)}>
+            <IconEye size={16} aria-hidden /> Ver vista previa
+          </button>
+        </div>
       </section>
 
       {error && <p role="alert" className={errorClass}>{error}</p>}
       {aviso && <p role="status" className={avisoClass}>{aviso}</p>}
+
+      {solicitudes.length > 0 && (
+        <section className={card} aria-labelledby="solicitudes-title">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className={eyebrow}>SOLICITUDES</p>
+              <h3 id="solicitudes-title" className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">
+                Quienes quieren entrar
+              </h3>
+            </div>
+            <span className={pillSolicitud}>
+              <IconUsersGroup size={14} aria-hidden /> {solicitudes.length} pendiente{solicitudes.length > 1 ? 's' : ''}
+            </span>
+          </div>
+          <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">
+            Estas pacientes solicitaron ingresar al curso. Acepta o rechaza cada solicitud: al aceptar se les
+            aparta un cupo.
+          </p>
+          <ul className="mt-4 divide-y divide-[#ECE4E7]">
+            {solicitudes.map(solicitud => (
+              <li key={solicitud.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-[#40373C]">{solicitud.nombre}</p>
+                  <p className="truncate text-[12px] text-[#766C72]">{solicitud.correo}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button type="button" className={primaryChico} onClick={() => decidir(solicitud, 'aceptar')}
+                    disabled={lleno}>
+                    <IconCheck size={14} aria-hidden /> Aceptar
+                  </button>
+                  <button type="button" className={ghostChico} onClick={() => decidir(solicitud, 'rechazar')}>
+                    Rechazar
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {lleno && (
+            <p className="mt-3 text-[12px] text-[#766C72]">
+              El curso ya alcanzó su cupo máximo: libera un lugar antes de aceptar más solicitudes.
+            </p>
+          )}
+        </section>
+      )}
 
       <section className={card} aria-labelledby="participantes-title">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className={eyebrow}>PARTICIPANTES</p>
             <h3 id="participantes-title" className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">
-              Quiénes están en el taller
+              Quiénes están en el curso
             </h3>
           </div>
           <span className={pillLavanda}><IconUsersGroup size={14} aria-hidden /> {taller.cupo_maximo} cupos</span>
         </div>
 
-        <form onSubmit={inscribir} className="mt-4 flex flex-wrap items-end gap-3">
-          <div className="min-w-[260px] flex-1">
-            <label className={label} htmlFor="inscribir-correo">Inscribir a una paciente</label>
-            <BuscarPaciente
-              id="inscribir-correo"
-              pacientes={disponibles}
-              valor={correo}
-              elegido={elegido}
-              disabled={inscribiendo || lleno}
-              onCambiar={texto => {
-                setCorreo(texto)
-                if (elegido && texto !== elegido.correo) setElegido(null)
-              }}
-              onElegir={paciente => { setElegido(paciente); setCorreo(paciente.correo) }}
-            />
-            <p className="mt-1.5 text-[11px] leading-relaxed text-[#766C72]">
-              {elegido
-                ? <>Se inscribirá a <b className="text-[#40373C]">{elegido.nombre}</b> ({elegido.correo}).</>
-                : 'Busca por nombre, alias o correo: la dirección se autocompleta al elegir.'}
-            </p>
-          </div>
-          <button type="submit" className={primary} disabled={inscribiendo || lleno}>
-            {inscribiendo ? 'Inscribiendo…' : 'Inscribir'}
-          </button>
-        </form>
-        {lleno && <p className="mt-2 text-[12px] text-[#766C72]">El taller ya alcanzó su cupo máximo.</p>}
-
-        <ul className="mt-5 divide-y divide-[#ECE4E7]">
+        <ul className="mt-4 divide-y divide-[#ECE4E7]">
           {(taller.participantes || []).map(item => (
             <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0">
@@ -319,30 +377,36 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
             </li>
           ))}
           {!(taller.participantes || []).length && (
-            <li className="py-4 text-sm text-[#766C72]">Todavía no hay participantes inscritas.</li>
+            <li className="py-4 text-sm text-[#766C72]">
+              Todavía no hay participantes aceptadas: cuando aceptes una solicitud aparecerá aquí.
+            </li>
           )}
         </ul>
+        {lleno && <p className="mt-3 text-[12px] text-[#766C72]">El curso ya alcanzó su cupo máximo.</p>}
       </section>
 
       <section className={card} aria-labelledby="actividades-title">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className={eyebrow}>ACTIVIDADES</p>
+            <p className={eyebrow}>FICHAS</p>
             <h3 id="actividades-title" className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">
-              Prácticas y autoevaluaciones
+              El contenido del curso
             </h3>
           </div>
           <button type="button" className={primary} onClick={() => setFormActividad(formActividad ? null : { ...VACIA_ACTIVIDAD })}>
-            <IconPlus size={18} aria-hidden /> Crear actividad
+            <IconPlus size={18} aria-hidden /> Crear ficha
           </button>
         </div>
         <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">
-          Prepara las actividades con antelación (nacen en borrador y solo tú las ves) y habilítalas conforme avanza
-          el taller. Puedes adjuntarles recursos de apoyo: PDF, imágenes o videos. Sin calificaciones ni fechas límite.
+          Compón el curso con fichas: bienvenida, temas, recursos, prácticas y cierre. Nacen en borrador (solo tú
+          las ves) y las habilitas conforme avanza el curso. Reordena el flujo arrastrando cada ficha por el asa de
+          la izquierda. Solo Actividad y Autoevaluación reciben evidencias; las fichas marcadas para vista
+          previa las ve cualquiera antes de solicitar ingresar.
         </p>
 
         {formActividad && (
-          <form onSubmit={guardarActividad} className="mt-5 grid gap-4 rounded-[16px] bg-[#FCFAF2] p-4 sm:grid-cols-2">
+          <div className="mt-5 rounded-[16px] bg-[#FCFAF2] p-4">
+            <form onSubmit={guardarActividad} className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label className={label} htmlFor="actividad-titulo">Título</label>
               <input id="actividad-titulo" required minLength={3} maxLength={160} value={formActividad.titulo}
@@ -350,25 +414,53 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
                 className={input} placeholder="Ej. Reporte del plato del buen comer" />
             </div>
             <div className="sm:col-span-2">
-              <label className={label} htmlFor="actividad-instrucciones">Instrucciones</label>
+              <label className={label} htmlFor="actividad-instrucciones">
+                {TIPOS_EVIDENCIA.includes(formActividad.tipo) ? 'Instrucciones' : 'Texto de la ficha'}
+              </label>
               <textarea id="actividad-instrucciones" rows={3} maxLength={5000} value={formActividad.instrucciones}
                 onChange={event => setFormActividad(previo => ({ ...previo, instrucciones: event.target.value }))}
-                className={input} placeholder="Qué esperas y cómo pueden enviarlo" />
+                className={input}
+                placeholder={TIPOS_EVIDENCIA.includes(formActividad.tipo)
+                  ? 'Qué esperas y cómo pueden enviarlo'
+                  : 'Lo que quieres contar en esta ficha'} />
             </div>
             <div>
-              <label className={label} htmlFor="actividad-tipo">Tipo</label>
+              <label className={label} htmlFor="actividad-tipo">Tipo de ficha</label>
               <select id="actividad-tipo" value={formActividad.tipo}
-                onChange={event => setFormActividad(previo => ({ ...previo, tipo: event.target.value }))}
+                onChange={event => {
+                  const tipo = event.target.value
+                  // Each type comes with its own sensible defaults for preview and uploads.
+                  setFormActividad(previo => ({
+                    ...previo,
+                    tipo,
+                    vista_previa: PREVIA_POR_DEFECTO.includes(tipo),
+                    permite_archivo: TIPOS_EVIDENCIA.includes(tipo) ? previo.permite_archivo : false,
+                  }))
+                }}
                 className={input}>
-                <option>Actividad</option><option>Autoevaluación</option>
+                {TIPOS_FICHA.map(item => <option key={item.tipo}>{item.tipo}</option>)}
               </select>
+              <small className="mt-1.5 block text-[11px] leading-relaxed text-[#766C72]">
+                {(TIPOS_FICHA.find(item => item.tipo === formActividad.tipo) || {}).resumen}
+              </small>
             </div>
-            <div className="flex items-end">
+            <div className="grid content-end gap-2">
               <label className="flex items-start gap-2 rounded-[12px] bg-white px-3 py-2.5 text-[12px] text-[#40373C]">
-                <input type="checkbox" checked={formActividad.permite_archivo}
-                  onChange={event => setFormActividad(previo => ({ ...previo, permite_archivo: event.target.checked }))} />
-                <span>Admite archivo (imagen o PDF)</span>
+                <input type="checkbox" checked={formActividad.vista_previa}
+                  onChange={event => setFormActividad(previo => ({ ...previo, vista_previa: event.target.checked }))} />
+                <span>Se ve en la vista previa</span>
               </label>
+              {TIPOS_EVIDENCIA.includes(formActividad.tipo) ? (
+                <label className="flex items-start gap-2 rounded-[12px] bg-white px-3 py-2.5 text-[12px] text-[#40373C]">
+                  <input type="checkbox" checked={formActividad.permite_archivo}
+                    onChange={event => setFormActividad(previo => ({ ...previo, permite_archivo: event.target.checked }))} />
+                  <span>Admite archivo (imagen o PDF)</span>
+                </label>
+              ) : (
+                <p className="rounded-[12px] bg-white px-3 py-2.5 text-[11px] leading-relaxed text-[#766C72]">
+                  Esta ficha no recibe archivos: solo Actividad y Autoevaluación aceptan evidencias.
+                </p>
+              )}
             </div>
             <div className="sm:col-span-2">
               <label className={label} htmlFor="actividad-estado">Estado</label>
@@ -378,41 +470,82 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
                 <option>Borrador</option><option>Activa</option><option>Deshabilitada</option>
               </select>
               <small className="mt-1.5 block text-[11px] text-[#766C72]">
-                Solo las actividades activas aparecen a las participantes inscritas; deja el resto en borrador
+                Solo las fichas activas aparecen a las participantes inscritas; deja el resto en borrador
                 hasta que toque habilitarlas.
               </small>
             </div>
-            <div className="sm:col-span-2">
-              <SelectorArchivo
-                id="actividad-archivo-adjunto"
-                etiqueta="Archivo de apoyo (opcional)"
-                ayuda="Se sube a Google Drive junto con la actividad al guardar; después puedes agregar más desde «Recursos»."
-                archivo={formActividad.archivo || null}
-                onCambio={archivo => setFormActividad(previo => ({ ...previo, archivo }))}
-              />
+            <div className="sm:col-span-2 text-[11px] leading-relaxed text-[#766C72]">
+              La vista previa muestra la ficha a quien aún no entra al curso: empieza activa para Bienvenida y
+              Título, y puedes marcarla en cualquier otra.
             </div>
+            {!formActividad.id_actividad && (
+              <div className="sm:col-span-2">
+                <SelectorArchivo
+                  id="actividad-archivo-adjunto"
+                  etiqueta="Archivo de apoyo (opcional)"
+                  ayuda="Se sube a Google Drive junto con la actividad al guardar; después puedes agregar más desde «Recursos»."
+                  archivo={formActividad.archivo || null}
+                  onCambio={archivo => setFormActividad(previo => ({ ...previo, archivo }))}
+                />
+              </div>
+            )}
             <div className="sm:col-span-2 flex flex-wrap gap-3 border-t border-[#ECE4E7] pt-3">
               <button type="submit" className={primary} disabled={guardandoActividad}>
                 {guardandoActividad
                   ? (formActividad.archivo ? 'Guardando y subiendo…' : 'Guardando…')
-                  : formActividad.id_actividad ? 'Guardar cambios' : 'Crear actividad'}
+                  : formActividad.id_actividad ? 'Guardar cambios' : 'Crear ficha'}
               </button>
               <button type="button" className={ghost} onClick={() => setFormActividad(null)}>Cancelar</button>
             </div>
-          </form>
+            </form>
+            {fichaEditada && (
+              <RecursosActividad token={token} actividad={fichaEditada} onCambio={cargar} embebido />
+            )}
+          </div>
         )}
 
         <ul className="mt-5 divide-y divide-[#ECE4E7]">
-          {(taller.actividades || []).map(actividad => (
-            <li key={actividad.id_actividad} className="py-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
+          {(taller.actividades || []).map((actividad, indice) => {
+            const enSobre = sobre === actividad.id_actividad && arrastrando !== actividad.id_actividad
+            return (
+            <li key={actividad.id_actividad}
+              className={`py-4 transition ${arrastrando === actividad.id_actividad ? 'opacity-50' : ''} ${enSobre ? 'bg-[#FCFAF2] shadow-[inset_3px_0_0_0_#581E4B]' : ''}`}
+              onDragOver={event => {
+                event.preventDefault() // allow the drop inside this ficha
+                if (arrastrando && arrastrando !== actividad.id_actividad) setSobre(actividad.id_actividad)
+              }}
+              onDrop={event => { event.preventDefault(); soltarActividad(actividad.id_actividad) }}
+              onDragEnd={() => { setArrastrando(null); setSobre(null) }}>
+              <div className="flex items-start gap-3">
+                <div className="flex shrink-0 flex-col items-center gap-1.5 pt-0.5">
+                  <span data-asa draggable
+                    className={asa}
+                    title="Arrastra para reordenar la ficha"
+                    aria-label={`Reordenar la ficha «${actividad.titulo}»: arrástrala por el asa`}
+                    onDragStart={event => {
+                      setArrastrando(actividad.id_actividad)
+                      setSobre(null)
+                      event.dataTransfer.effectAllowed = 'move'
+                      const fila = event.currentTarget.closest('li')
+                      if (fila) event.dataTransfer.setDragImage(fila, 24, 24) // arrastrar la ficha completa, no el asa
+                    }}>
+                    <IconGripVertical size={18} aria-hidden />
+                  </span>
+                  <span className={posicion} aria-hidden>{indice + 1}</span>
+                </div>
+                <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#40373C]">
                     <IconSchool size={15} aria-hidden className="text-[#617223]" />
                     {actividad.titulo}
                     <span className={pill}>{actividad.tipo}</span>
                     <span className={estadoClase(actividad.estado)}>{actividad.estado}</span>
-                    {!actividad.permite_archivo && <span className={pillLavanda}>Sin archivo</span>}
+                    {actividad.vista_previa && (
+                      <span className={pillGris}><IconEye size={13} aria-hidden /> Vista previa</span>
+                    )}
+                    {!actividad.permite_archivo && TIPOS_EVIDENCIA.includes(actividad.tipo) && (
+                      <span className={pillLavanda}>Sin archivo</span>
+                    )}
                     {(actividad.recursos || []).length > 0 && (
                       <span className={pillGris}>
                         {actividad.recursos.length} recurso{actividad.recursos.length > 1 ? 's' : ''}
@@ -424,12 +557,27 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <span className="text-[12px] text-[#766C72]">{actividad.envios} evidencias</span>
-                  <button type="button" className={actionLink} onClick={() => setRespuestas(actividad)}>
-                    <IconFileText size={15} aria-hidden /> Ver respuestas
-                  </button>
+                  {TIPOS_EVIDENCIA.includes(actividad.tipo) && (
+                    <>
+                      <span className="text-[12px] text-[#766C72]">{actividad.envios} evidencias</span>
+                      <button type="button" className={actionLink} onClick={() => setRespuestas(actividad)}>
+                        <IconFileText size={15} aria-hidden /> Ver respuestas
+                      </button>
+                    </>
+                  )}
+                  {actividad.tipo === 'Chat' && (
+                    <button type="button" className={actionLink}
+                      onClick={() => { setError(''); setChatDe(chatDe === actividad.id_actividad ? null : actividad.id_actividad) }}>
+                      <IconMessageCircle size={15} aria-hidden />
+                      {chatDe === actividad.id_actividad ? 'Cerrar chat' : 'Ver chat'}
+                    </button>
+                  )}
                   <button type="button" className={actionLink}
-                    onClick={() => { setError(''); setFormActividad({ ...actividad, archivo: null }) }}>
+                    onClick={() => {
+                      setError('')
+                      setRecursosDe(null) // avoid two resource panels for the same ficha
+                      setFormActividad({ ...actividad, archivo: null })
+                    }}>
                     <IconPencil size={15} aria-hidden /> Editar
                   </button>
                   <button type="button" className={actionLink} onClick={() => alternarEstado(actividad)}>
@@ -446,22 +594,32 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
                     <IconTrash size={15} aria-hidden /> Eliminar
                   </button>
                 </div>
+                </div>
               </div>
               {recursosDe === actividad.id_actividad && (
                 <RecursosActividad token={token} actividad={actividad}
                   onCambio={cargar} onCerrar={() => setRecursosDe(null)} />
               )}
+              {chatDe === actividad.id_actividad && (
+                <div className="mt-3 rounded-[16px] border border-[#E3D6E4] bg-[#FCFAF2] p-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#7A426E]">
+                    Chat · {actividad.titulo}
+                  </p>
+                  <ChatFicha token={token} idActividad={actividad.id_actividad} moderar />
+                </div>
+              )}
             </li>
-          ))}
+            )
+          })}
           {!(taller.actividades || []).length && (
             <li className="py-4 text-sm text-[#766C72]">
-              Sin actividades todavía. Crea la primera para que las participantes tengan dónde practicar.
+              Sin fichas todavía. Crea la primera para que las participantes tengan dónde practicar.
             </li>
           )}
         </ul>
         {(taller.actividades || []).length > 0 && (
           <p className="mt-4 flex items-center gap-2 text-[12px] text-[#617223]">
-            <IconCheck size={14} aria-hidden /> Las evidencias se guardan en Google Drive, una carpeta por actividad.
+            <IconCheck size={14} aria-hidden /> Las evidencias se guardan en Google Drive, una carpeta por ficha.
           </p>
         )}
       </section>

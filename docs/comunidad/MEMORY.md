@@ -1,11 +1,12 @@
 # Memoria: Comunidad y Facebook
 
 ## Estado actual
-- 11 nov 2026: implementado en `integracion/facebook-comunidad`, sin cambios a la carpeta original. Usuario autoriza publicar solo esta rama de revisión.
+- 11 nov 2026: incorporado develop `8f518b1` en `integracion/facebook-comunidad`; carpeta original y ramas develop/main se preservan.
 - Comunidad abre Facebook, luego Testimonios y Muro privado; seis iniciales y carga progresiva de seis.
 - Admin fija/desfija hasta tres para todos; PostgreSQL guarda selección y auditoría, no contenido ni tokens.
 - Añadida migración aditiva 008 y bootstrap Docker 14; aplicar `backend/migrate_facebook.py` explícitamente en la base real.
-- Verificación: build/lint/smoke PASS; 35 pruebas Facebook, 12 integración (incluye Edge y talleres), 110 agenda y 3 Node PASS.
+- Verificación tras integrar: build/lint/smoke PASS; 35 Facebook, 15 integración (Edge, talleres, diario, reseñas), 110 agenda y 3 Node PASS.
+- Conservados acceso unificado, Actividades/Cursos/fichas/chat/palabras clave, diario automático y reseñas del equipo.
 - La página oficial y su configuración Meta siguen pendientes; no se aplicaron migraciones a datos reales ni se probó Meta real.
 
 ## Decisiones tomadas
@@ -16,7 +17,9 @@
 - No escribir en Facebook ni añadir login con Meta; token y App Secret solo en servidor.
 - Caché/cuotas acotadas por proceso, cursor firmado separado de sesión y proof opcional; no equivalen a auditoría de producción.
 - Guía de clienta en `docs/GUIA_FACEBOOK_CLIENTA.md`; operación/token/pruebas en `docs/FACEBOOK.md`.
-- Publicación separada, sin merge/rebase/force: `origin/develop` avanzó a `8f518b1` con cambios del equipo posteriores a nuestra base `048fa71`. No incorporarlos ni sobrescribirlos durante el push; revisar compatibilidad antes de un futuro PR/merge.
+- Usuario autoriza integrar develop en la rama de Comunidad mediante merge (no rebase/force). No fusionar hacia develop ni main sin otra autorización.
+- Conflictos resueltos sumando routers Reseñas/Comunidad, panel Admin con ambas secciones y paciente con Actividades + Comunidad.
+- Pruebas propias adaptadas al login unificado y esquema 011–015; no modificar módulos del equipo para recuperar comportamientos antiguos.
 
 ## Errores a evitar
 - No confundir seis iniciales con seis como límite total ni prometer seis si no hay suficientes.

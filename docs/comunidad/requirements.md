@@ -42,3 +42,16 @@ ni se solicitan credenciales durante esta implementación.
   (persistencia/concurrencia) y navegador (paciente/admin, orden, scroll, móvil, regresión).
 - Fuera de alcance: anuncios pagados, escritura en Meta, automatizar OAuth, MFA de NURA,
   auditoría completa del producto, cambio de dependencias/Vite, agenda y publicación de la rama.
+
+## Integración autorizada con develop · 11 nov 2026
+- Incorporar `origin/develop` (`8f518b1`) en la rama publicada de Comunidad, sin reescribir
+  historia ni sobrescribir develop/main. Trabajar únicamente en NURA-facebook-review.
+- Conservar íntegros agenda, cursos/fichas/solicitudes/chat, reseñas, acceso unificado y
+  política de diario del equipo; adaptar solo los puntos de convivencia con Comunidad.
+- Admin debe tener tanto Reseñas como Comunidad; paciente conserva Actividades con sus
+  tres pestañas además de Comunidad. El acceso administrativo usa el login unificado.
+- Actualizar las pruebas propias al esquema 011–015 y a la nueva navegación, no volver
+  a modificar los módulos del equipo para acomodar pruebas antiguas.
+- Comparar contra develop, ejecutar regresión sobre PostgreSQL desechable y navegador,
+  preservar la carpeta original y publicar solo la rama de integración tras verificar.
+- Las migraciones reales y la configuración Meta siguen siendo operaciones pendientes.

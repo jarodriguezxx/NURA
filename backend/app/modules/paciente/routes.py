@@ -323,8 +323,8 @@ def summary_follow_ups(record_id, period, limit):
         ).fetchall()
 
 
-@router.post('/{user_id}/resumen-ia')
-def draft_summary(user_id: int, period: SummaryPeriod, specialist=Depends(professional)):
+@router.post('/{user_id}/resumen-ia', dependencies=[Depends(professional)])
+def draft_summary(user_id: int, period: SummaryPeriod):
     if not summary_enabled():
         raise HTTPException(503, 'Activa el resumen con IA en la configuración local de NURA.')
     patient = patient_record(user_id)
@@ -336,7 +336,7 @@ def draft_summary(user_id: int, period: SummaryPeriod, specialist=Depends(profes
         groups['seguimientos'] = summary_follow_ups(patient['id_expediente'], period, limit + 1)
     if 'diario' in period.fuentes:
         groups['diario'] = shared_summary_entries(
-            patient['id_paciente'], specialist, period.desde, period.hasta, limit + 1, NOTE_CHARS,
+            patient['id_paciente'], period.desde, period.hasta, limit + 1, NOTE_CHARS,
         )
     if not any(groups.values()):
         raise HTTPException(422, 'No hay seguimientos o entradas compartidas para las fuentes y fechas elegidas.')

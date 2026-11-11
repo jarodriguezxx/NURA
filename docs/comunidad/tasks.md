@@ -15,7 +15,7 @@ Basadas en `requirements.md`. Marcar solo lo comprobado; registrar bloqueos real
 - [x] T11. Ejecutar build, lint, smoke y regresión de navegador escritorio/móvil.
 - [x] T12. Revisar alcance/secretos; actualizar memoria, instrucciones y resultados.
 
-## Resultado de verificación · 11 nov 2026
+## Resultado de verificación inicial · antes de incorporar develop
 - Build y lint PASS; se conserva la advertencia previa de bundle >500 kB.
 - Smoke principal PASS; Facebook: 35 pruebas unitarias/contrato PASS.
 - PostgreSQL aislado: 12 pruebas PASS, incluyendo navegador Edge y regresión de 18 talleres.
@@ -33,3 +33,12 @@ Basadas en `requirements.md`. Marcar solo lo comprobado; registrar bloqueos real
 - [ ] Aplicar migración a su base elegida tras revisión y respaldo habitual.
 - [ ] Configurar token/secreto de página; verificar permisos, vigencia y lectura real.
 - [ ] Evaluar Require App Secret y controles de despliegue; revisar Vite en tarea separada.
+
+## Actualización con develop · autorizada el 11 nov 2026
+- [x] I01. Fetch, árbol limpio y respaldo externo de historial/estado original.
+- [x] I02. Integrar develop conservando ambas rutas y paneles, sin perder cambios del equipo.
+- [x] I03. Adaptar pruebas propias al login unificado, Actividades y migraciones actuales.
+- [x] I04. Validar regresión completa en bases desechables y navegador.
+- [ ] I05. Comparar alcance, comprobar carpeta original, actualizar memorias y publicar rama.
+
+Resultado actualizado y criterios de integridad: [INTEGRACION_DEVELOP.md](INTEGRACION_DEVELOP.md).

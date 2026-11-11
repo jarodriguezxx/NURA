@@ -2,6 +2,10 @@
 
 Paciente: **Comunidad → Facebook**, después Testimonios y Muro privado. Admin:
 **Comunidad**, con fijado/desfijado de hasta tres tarjetas. No modifica Facebook.
+Se conserva el login unificado de develop: Admin usa el mismo formulario de acceso,
+sin botón separado, y mantiene la sección Reseñas junto a Comunidad. El paciente
+conserva Actividades con Cursos, Talleres y Eventos. Integridad y pruebas del merge
+en [comunidad/INTEGRACION_DEVELOP.md](comunidad/INTEGRACION_DEVELOP.md).
 Las fijadas se guardan globalmente en PostgreSQL; se consultan por ID aunque ya
 no estén entre las publicaciones recientes. Se muestran seis iniciales y lotes de
 hasta seis debajo al desplazarse, con alternativa accesible «Ver más publicaciones».
@@ -141,8 +145,10 @@ Desde `backend` (Windows; Unix cambia a `.venv/bin/python`):
 ```
 
 La integración necesita Docker y `postgres:18.6`: crea un contenedor propio y bases
-`nura_auth_test_*`, valida permisos/persistencia/concurrencia y ejecuta los 18 tests
-de talleres. El contenedor y sus volúmenes se eliminan al terminar. No usa credenciales
+`nura_auth_test_*`, valida permisos/persistencia/concurrencia, reseñas y login
+unificado; ejecuta los 23 tests actuales de talleres y el smoke de diario/expediente.
+Aplica el esquema de cursos 011–015 junto al de Comunidad en esa base desechable.
+El contenedor y sus volúmenes se eliminan al terminar. No usa credenciales
 Meta reales ni bases del proyecto. El navegador es opcional y se indica como omitido
 si no se configura. Las pruebas de autenticación de la integración son reales.
 

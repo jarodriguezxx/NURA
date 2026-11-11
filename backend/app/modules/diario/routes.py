@@ -1,4 +1,4 @@
-"""Private patient diary on the existing PostgreSQL databases."""
+"""Patient diary on the existing PostgreSQL databases."""
 import os
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -31,7 +31,8 @@ class Entry(BaseModel):
     satisfaccion: int = Field(ge=0, le=10, strict=True)
     pensamientos: str = Field(default='', max_length=5000)
     culpa: int = Field(ge=0, le=5, strict=True)
-    visibilidad: Literal['privada'] = 'privada'
+    # Legacy clients may still send a visibility value. The server applies the sharing policy.
+    visibilidad: Literal['privada', 'compartida'] = 'compartida'
 
     @field_validator('lugar', 'comida', 'pensamientos', 'otraEmocion', mode='before')
     @classmethod
@@ -113,15 +114,13 @@ def public(row):
                 tipoHambre=row['tipo_hambre'], emociones=row['emociones'] or ([row['estado_emocional']] if row['estado_emocional'] else []),
                 otraEmocion=row['otro_estado_emocional'] or '', atencion=row['atencion_comer'],
                 satisfaccion=row['saciedad_final'], pensamientos=row['pensamientos_post_comida'] or '',
-                culpa=row['culpa_post_comida'], visibilidad='privada', compartida=bool(row.get('compartida', False)))
+                culpa=row['culpa_post_comida'], visibilidad='compartida', compartida=True)
 
 
 def values(data):
     return (data.fecha, data.momento, data.lugar, data.comida, data.hambre, data.tipoHambre, data.emociones,
             data.otraEmocion, data.atencion, data.satisfaccion, data.pensamientos, data.culpa)
 
-
-READ_COLUMNS = "d.*, EXISTS (SELECT 1 FROM public.diario_permiso p JOIN public.diario_asignacion a USING (id_paciente,id_especialista) WHERE p.id_diario=d.id_diario AND p.revocada_en IS NULL AND a.activa) AS compartida"
 
 COLUMNS = 'fecha_hora,tipo_toma,lugar_compania,alimentos,hambre_inicial,tipo_hambre,emociones,otro_estado_emocional,atencion_comer,saciedad_final,pensamientos_post_comida,culpa_post_comida'
 
@@ -149,7 +148,7 @@ def listing(response: Response, owner=Depends(patient), limit: int = Query(50, g
     response.headers['Cache-Control'] = 'no-store'
     with database(os.getenv('DIARY_DB_NAME', 'diary_db')) as conn:
         total = conn.execute('SELECT count(*) AS n FROM public.diario WHERE ' + where, params).fetchone()['n']
-        rows = conn.execute('SELECT ' + READ_COLUMNS + ' FROM public.diario d WHERE ' + where + ' ORDER BY fecha_hora DESC,id_diario DESC LIMIT %s OFFSET %s', [*params, limit, offset]).fetchall()
+        rows = conn.execute('SELECT * FROM public.diario WHERE ' + where + ' ORDER BY fecha_hora DESC,id_diario DESC LIMIT %s OFFSET %s', [*params, limit, offset]).fetchall()
     return {'entradas': [public(row) for row in rows], 'total': total}
 
 
@@ -157,7 +156,7 @@ def listing(response: Response, owner=Depends(patient), limit: int = Query(50, g
 def detail(entry_id: int, response: Response, owner=Depends(patient)):
     response.headers['Cache-Control'] = 'no-store'
     with database(os.getenv('DIARY_DB_NAME', 'diary_db')) as conn:
-        row = conn.execute('SELECT ' + READ_COLUMNS + ' FROM public.diario d WHERE d.id_diario=%s AND d.id_paciente=%s', (entry_id, owner)).fetchone()
+        row = conn.execute('SELECT * FROM public.diario WHERE id_diario=%s AND id_paciente=%s', (entry_id, owner)).fetchone()
     if row is None:
         raise HTTPException(404, 'No se encontró el registro.')
     return public(row)
@@ -179,8 +178,6 @@ def update(entry_id: int, data: Entry, response: Response, owner=Depends(patient
     with database(os.getenv('DIARY_DB_NAME', 'diary_db')) as conn:
         assignments = ','.join(column + '=%s' for column in COLUMNS.split(','))
         row = conn.execute(f'UPDATE public.diario SET {assignments} WHERE id_diario=%s AND id_paciente=%s RETURNING *', (*values(data), entry_id, owner)).fetchone()
-        if row is not None:
-            row = conn.execute('SELECT ' + READ_COLUMNS + ' FROM public.diario d WHERE d.id_diario=%s', (entry_id,)).fetchone()
     if row is None:
         raise HTTPException(404, 'No se encontró el registro.')
     return public(row)

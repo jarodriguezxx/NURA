@@ -3,6 +3,8 @@
 > Informe histórico de la primera integración. La ampliación del 11 de noviembre
 > (seis por lote, fijadas y administración) se documenta en [comunidad/tasks.md](comunidad/tasks.md)
 > y [FACEBOOK.md](FACEBOOK.md).
+> La posterior actualización con el develop completo del equipo está en
+> [comunidad/INTEGRACION_DEVELOP.md](comunidad/INTEGRACION_DEVELOP.md).
 
 ## Git y alcance
 

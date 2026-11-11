@@ -16,6 +16,7 @@ from app.modules.paciente.routes import router as patients_router
 
 from app.modules.talleres.routes import router as talleres_router
 from app.modules.comunidad.routes import router as community_router
+from app.modules.resenas.routes import router as reviews_router
 
 app = FastAPI(title="NURA API", version="0.2.0")
 app.add_middleware(CORSMiddleware, allow_origins=[os.getenv("FRONTEND_ORIGIN", "http://localhost:5173").rstrip("/")], allow_credentials=True,
@@ -28,6 +29,7 @@ app.include_router(patients_router)
 
 app.include_router(talleres_router)
 app.include_router(community_router)
+app.include_router(reviews_router)
 
 @app.get("/health")
 def health():

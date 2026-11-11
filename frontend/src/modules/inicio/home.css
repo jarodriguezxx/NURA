@@ -214,8 +214,14 @@
 }
 .home-review-form textarea { resize: vertical; }
 .home-review-form .home-button { justify-self: start; margin-top: 6px; cursor: pointer; }
-.home-review-preview { margin-top: 12px; text-align: left; overflow-wrap: anywhere; }
-.home-review-preview blockquote { white-space: pre-wrap; }
+.home-review-card blockquote { overflow-wrap: anywhere; white-space: pre-wrap; }
+.home-review-rating { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.home-review-rating legend { color: var(--home-plum); font-size: .9rem; font-weight: 650; }
+.home-review-rating div { display: flex; flex-wrap: wrap; gap: 4px; }
+.home-review-rating label { position: relative; cursor: pointer; }
+.home-review-rating input { position: absolute; opacity: 0; }
+.home-review-rating label span { display: grid; place-items: center; width: 44px; height: 44px; color: #825418; font-size: 1.6rem; border-radius: 8px; }
+.home-review-rating input:focus-visible + span { outline: 2px solid var(--home-plum); outline-offset: -2px; }
 @media (max-width: 720px) {
   .home-review-grid { grid-template-columns: 1fr; }
 }

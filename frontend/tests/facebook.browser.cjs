@@ -18,12 +18,12 @@ async function run() {
     assert.equal((await page.request.get(API + '/api/facebook/posts')).status(), 401)
     assert.equal((await page.request.post(API + '/api/facebook/pins/123456_1')).status(), 401)
 
-    async function login(email, password, admin = false) {
+    async function login(email, password) {
       await page.goto(WEB + '/iniciar-sesion')
-      if (admin) await page.getByRole('button', { name: 'Acceso de administrador', exact: true }).click()
+      assert.equal(await page.getByRole('button', { name: 'Acceso de administrador', exact: true }).count(), 0)
       await page.getByLabel('Correo electrónico', { exact: true }).fill(email)
       await page.getByLabel('Contraseña', { exact: true }).fill(password)
-      const reply = page.waitForResponse(response => response.url() === API + (admin ? '/admin/login' : '/login') && response.request().method() === 'POST')
+      const reply = page.waitForResponse(response => response.url() === API + '/login' && response.request().method() === 'POST')
       await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
       const response = await reply
       if (response.status() === 200) await page.waitForURL('**/mi-espacio')
@@ -133,16 +133,24 @@ async function run() {
       await feed.getByRole('alert').filter({ hasText: 'no están configuradas' }).waitFor()
     }
     assert.ok(calls >= 6)
-    for (const section of ['Agenda', 'Mis actividades', 'Inicio']) {
+    for (const section of ['Agenda', 'Actividades', 'Inicio']) {
       await nav.getByRole('button', { name: section, exact: true }).click()
       assert.equal(await nav.getByRole('button', { name: section, exact: true }).getAttribute('aria-current'), 'page')
+      if (section === 'Actividades') {
+        const areas = page.getByRole('navigation', { name: 'Áreas de actividades', exact: true })
+        assert.deepEqual(await areas.getByRole('button').allTextContents(), ['Cursos', 'Talleres', 'Eventos'])
+        for (const name of ['Talleres', 'Eventos', 'Cursos']) await areas.getByRole('button', { name, exact: true }).click()
+      }
     }
     await page.getByRole('button', { name: 'Menú de cuenta', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Mi perfil', exact: true }).click()
     await logout()
 
     if (process.env.NURA_TEST_ADMIN_EMAIL) {
-      const admin = await login(process.env.NURA_TEST_ADMIN_EMAIL, PASSWORD, true)
+      const admin = await login(process.env.NURA_TEST_ADMIN_EMAIL, PASSWORD)
+      await nav.getByRole('button', { name: 'Reseñas', exact: true }).click()
+      await page.getByRole('heading', { name: 'Reseñas pendientes', exact: true }).waitFor()
+      await page.getByText('No hay reseñas pendientes.', { exact: true }).waitFor()
       await nav.getByRole('button', { name: 'Comunidad', exact: true }).click()
       for (let i = 1; i <= 3; i++) {
         await feed.getByRole('button', { name: 'Fijar publicación 123456_' + i, exact: true }).click()
@@ -155,7 +163,7 @@ async function run() {
       })).status(), 409)
       await screenshot('comunidad-admin.png')
       await logout()
-      await login(process.env.NURA_TEST_ADMIN_EMAIL, PASSWORD, true)
+      await login(process.env.NURA_TEST_ADMIN_EMAIL, PASSWORD)
       await nav.getByRole('button', { name: 'Comunidad', exact: true }).click()
       await page.getByRole('heading', { name: 'Publicaciones fijadas · 3/3', exact: true }).waitFor()
       await page.route(feedPattern, route => route.request().method() === 'OPTIONS' ? route.continue() : route.fulfill({
@@ -184,7 +192,7 @@ async function run() {
     const storage = await page.evaluate(() => ({ local: { ...localStorage }, session: { ...sessionStorage } }))
     assert.equal(JSON.stringify(storage).includes('access_token'), false)
     assert.deepEqual(errors, [])
-    console.log('PASS: Comunidad inicial, 6/3 columnas, scroll/reintento, móvil, muro/testimonios, permisos, login/perfil/logout' +
+    console.log('PASS: Comunidad inicial, 6/3 columnas, scroll/reintento, móvil, muro/testimonios, Actividades, permisos, login unificado/perfil/logout' +
       (process.env.NURA_TEST_ADMIN_EMAIL ? ', fijado real, límite de tres, persistencia y fijada antigua compartida.' : '.'))
   } finally { await browser.close() }
 }

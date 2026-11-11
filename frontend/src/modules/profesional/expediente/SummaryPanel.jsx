@@ -103,7 +103,7 @@ export default function SummaryPanel({ token, userId, enabled, card, input }) {
                 {label}
               </label>
             ))}
-            <p className="text-[#766C72]">El diario solo aporta entradas que la paciente comparte contigo.</p>
+            <p className="text-[#766C72]">El resumen puede incluir registros del diario de esta paciente dentro del periodo seleccionado.</p>
             {!sources.length && <p>Selecciona al menos una fuente.</p>}
           </fieldset>
           <label className="mt-4 block text-sm">

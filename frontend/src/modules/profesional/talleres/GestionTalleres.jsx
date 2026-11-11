@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import TalleresAdmin from './TalleresAdmin.jsx'
 import AdminProgramas from '../gestion/AdminProgramas.jsx'
+import SeccionEnPreparacion from '../../../components/SeccionEnPreparacion.jsx'
 
 const buttonTab = 'inline-flex min-h-[44px] items-center rounded-[12px] px-4 text-[13px] font-semibold'
 
-const TABS = ['Talleres', 'Eventos']
+const TABS = ['Cursos', 'Talleres', 'Eventos']
 
-// The section that used to hold groups now administers workshops; events keep their own tab.
+// The specialists' "Actividades" section: courses (formerly the whole module), workshops
+// (design pending) and events (kept as they were).
 export default function GestionTalleres({ token, eventos, onEventos }) {
-  const [tab, setTab] = useState('Talleres')
+  const [tab, setTab] = useState('Cursos')
 
   return (
     <div className="space-y-5">
@@ -21,9 +23,12 @@ export default function GestionTalleres({ token, eventos, onEventos }) {
           </button>
         ))}
       </nav>
-      {tab === 'Talleres'
-        ? <TalleresAdmin token={token} />
-        : <AdminProgramas eventos={eventos} onEventos={onEventos} />}
+      {tab === 'Cursos' && <TalleresAdmin token={token} />}
+      {tab === 'Talleres' && (
+        <SeccionEnPreparacion titulo="Talleres"
+          descripcion="Los talleres presenciales y en vivo que organices aparecerán aquí, con su lista de interesados." />
+      )}
+      {tab === 'Eventos' && <AdminProgramas eventos={eventos} onEventos={onEventos} />}
     </div>
   )
 }

@@ -30,7 +30,7 @@ const sections = [
   { name: 'Inicio', icon: IconHome2 },
   { name: 'Agenda y Citas', icon: IconCalendarEvent },
   { name: 'Pacientes', icon: IconFolders },
-  { name: 'Talleres', icon: IconSchool },
+  { name: 'Actividades', icon: IconSchool },
   { name: 'Comunidad', icon: IconShieldCheck },
   { name: 'Perfil', icon: IconUser },
 ]
@@ -122,7 +122,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
       title={section === 'Inicio' ? <>Hola, <em className="font-normal not-italic text-[#7A426E]">{name}.</em></> : section === 'Pacientes' ? null : section}
       description={
         section === 'Inicio'
-          ? 'Tu agenda, tus talleres y la moderación, en un vistazo.'
+          ? 'Tu agenda, tus cursos y la moderación, en un vistazo.'
           : 'Tu acompañamiento profesional, en un solo lugar.'
       }
       sections={sections}
@@ -168,31 +168,31 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
           </div>
           <section className="mt-7 flex items-center justify-between gap-6 rounded-[32px] bg-[#EEE9E8] p-6 lg:p-8">
             <div>
-              <span className={eyebrowClass}>TUS TALLERES</span>
+              <span className={eyebrowClass}>TUS CURSOS</span>
               <h2 className="mt-2 font-serif text-2xl font-semibold leading-tight text-[#581E4B]">
                 {talleres === null
-                  ? 'Cargando tus talleres…'
-                  : `${talleres.length} ${talleres.length === 1 ? 'taller' : 'talleres'} para administrar`}
+                  ? 'Cargando tus cursos…'
+                  : `${talleres.length} ${talleres.length === 1 ? 'curso' : 'cursos'} para administrar`}
               </h2>
               <p className="text-sm leading-relaxed text-[#796B77]">
                 {(talleres || []).filter(item => item.estado === 'Publicado').length} publicados ·{' '}
                 {(talleres || []).reduce((total, item) => total + (item.actividades || 0), 0)} actividades abiertas
                 para practicar.
               </p>
-              <button className={actionClass} onClick={() => setSection('Talleres')}>
-                Administrar talleres <IconArrowRight size={16} aria-hidden="true" />
+              <button className={actionClass} onClick={() => setSection('Actividades')}>
+                Administrar cursos <IconArrowRight size={16} aria-hidden="true" />
               </button>
             </div>
             <IconSchool className="hidden h-24 w-24 shrink-0 text-[#7A426E]/50 lg:block" aria-hidden />
           </section>
-          <p className={demoNoteClass}>Los talleres se guardan en PostgreSQL y las evidencias viven en Google Drive.</p>
+          <p className={demoNoteClass}>Los cursos se guardan en PostgreSQL y las evidencias viven en Google Drive.</p>
         </>
       )}
       {section === 'Agenda y Citas' && (
         <ProfessionalAgenda citas={citas} token={token} zone={zone} loading={agendaLoading} error={agendaError} onRefresh={refreshAgenda} />
       )}
       {section === 'Pacientes' && <PatientsSection key={token} token={token} />}
-      {section === 'Talleres' && (
+      {section === 'Actividades' && (
         <GestionTalleres token={token} eventos={eventos} onEventos={setEventos} />
       )}
       {section === 'Comunidad' && (

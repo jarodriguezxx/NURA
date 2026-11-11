@@ -59,7 +59,10 @@ class FacebookPostgresTests(unittest.TestCase):
             base = (ROOT.parent / "docker-init/01-auth_db.sql").read_text(encoding="utf-8")
             conn.execute("\n".join(line for line in base.splitlines() if not line.lstrip().startswith("\\") and "COPY " not in line))
             for name in ("002_google_signin.sql", "003_perfil_usuario.sql", "004_especialistas_admin.sql",
-                         "005_talleres.sql", "006_talleres_recursos.sql", "007_talleres_ediciones.sql", "008_comunidad_facebook.sql"):
+                         "005_talleres.sql", "006_talleres_recursos.sql", "007_talleres_ediciones.sql",
+                         "011_resenas_inicio.sql", "011_talleres_solicitudes.sql", "012_talleres_fichas.sql",
+                         "013_talleres_comentarios.sql", "014_talleres_orden.sql", "015_talleres_palabras_clave.sql",
+                         "008_comunidad_facebook.sql"):
                 conn.execute((ROOT / "migrations" / name).read_text(encoding="utf-8"))
             conn.execute("INSERT INTO public.admins (id_admin, nombre, correo, contrasena) VALUES (77, %s, %s, %s)",
                          ("Administración prueba", "admin@nura-demo.com", HASHER.hash(PASSWORD)))
@@ -67,7 +70,7 @@ class FacebookPostgresTests(unittest.TestCase):
             response = client.post("/registro", json={"nombre": "Paciente prueba", "correo": "paciente@nura-demo.com", "password": PASSWORD})
             if response.status_code != 201:
                 raise AssertionError("No se pudo preparar la paciente sintética")
-            admin = client.post("/admin/login", json={"correo": "admin@nura-demo.com", "password": PASSWORD})
+            admin = client.post("/login", json={"correo": "admin@nura-demo.com", "password": PASSWORD})
             patient = client.post("/login", json={"correo": "paciente@nura-demo.com", "password": PASSWORD})
             cls.admin = {"Authorization": "Bearer " + admin.json()["access_token"]}
             cls.patient = {"Authorization": "Bearer " + patient.json()["access_token"]}
@@ -91,6 +94,24 @@ class FacebookPostgresTests(unittest.TestCase):
         with patch.object(service, "_detail", return_value=object()):
             self.assertEqual(self.client.post(f"/api/facebook/pins/{PAGE}_1", headers=self.admin).status_code, 200)
         self.assertEqual(storage.list_pins(PAGE), [{"post_id": f"{PAGE}_1", "posicion": 1}])
+
+    def test_unified_admin_login_keeps_admin_role(self):
+        response = self.client.post("/login", json={"correo": "admin@nura-demo.com", "password": PASSWORD})
+        self.assertEqual(response.status_code, 200)
+        profile = self.client.get("/perfil", headers={"Authorization": "Bearer " + response.json()["access_token"]})
+        self.assertEqual(profile.json()["rol"], "Admin")
+
+    def test_reviews_coexist_with_facebook(self):
+        text = "Reseña sintética para verificar la integración de Comunidad."
+        self.assertEqual(self.client.post("/resenas", json={"tema": "Experiencia general", "estrellas": 5,
+                                                          "comentario": text}).status_code, 201)
+        pending = self.client.get("/admin/resenas", headers=self.admin)
+        self.assertEqual(pending.status_code, 200)
+        review = next(row for row in pending.json() if row["comentario"] == text)
+        self.assertEqual(self.client.patch(f'/admin/resenas/{review["id"]}', headers=self.admin,
+                                          json={"estado": "aprobada"}).status_code, 200)
+        self.assertTrue(any(row["id"] == review["id"] for row in self.client.get("/resenas").json()))
+        self.assertEqual(self.client.get("/api/facebook/pins", headers=self.admin).status_code, 200)
 
     def test_persists_across_connections_and_logs_only_changes(self):
         self.pin(1)
@@ -216,6 +237,11 @@ class FacebookPostgresTests(unittest.TestCase):
 
     def test_talleres_regression(self):
         result = subprocess.run([sys.executable, "taller_smoke_test.py"], cwd=ROOT, env=os.environ.copy(), timeout=120,
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_diary_regression(self):
+        result = subprocess.run([sys.executable, "diary_smoke_test.py"], cwd=ROOT, env=os.environ.copy(), timeout=120,
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 

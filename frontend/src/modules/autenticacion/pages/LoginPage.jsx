@@ -5,14 +5,13 @@ import BrandLogo from '../../../components/BrandLogo.jsx'
 import '../login.css'
 import FloatingBubbles from '../../../components/FloatingBubbles.jsx'
 
-export default function LoginPage({ onLogin, onNavigate, onGoogleSession, onAdminSession }) {
+export default function LoginPage({ onLogin, onNavigate, onGoogleSession }) {
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const errorRef = useRef(null)
   const [recoveryNotice, setRecoveryNotice] = useState(false)
-  const [adminMode, setAdminMode] = useState(false)
 
   useEffect(() => {
     if (error) errorRef.current?.focus()
@@ -39,8 +38,7 @@ export default function LoginPage({ onLogin, onNavigate, onGoogleSession, onAdmi
     }
     setBusy(true)
     try {
-      if (adminMode) await onAdminSession(correo, password)
-      else await onLogin(correo, password)
+      await onLogin(correo, password)
       try {
         if (remember) localStorage.setItem('nura.correo', correo)
         else localStorage.removeItem('nura.correo')
@@ -79,7 +77,7 @@ export default function LoginPage({ onLogin, onNavigate, onGoogleSession, onAdmi
         <p className="login-card-eyebrow">TU BIENESTAR TE ESPERA</p>
         <h2 id="login-title">Inicia sesión</h2>
         <p className="login-description">Nos alegra verte de nuevo. Retoma tu espacio cuando quieras.</p>
-        <p className="login-demo-note">{adminMode ? 'Acceso restringido para el equipo de NURA.' : 'Usa el correo y la contraseña de tu cuenta NURA.'}</p>
+        <p className="login-demo-note">Usa el correo y la contraseña de tu cuenta NURA.</p>
 
         {error && (
           <div id="login-error" ref={errorRef} tabIndex={-1} className="login-alert" role="alert" aria-atomic="true">
@@ -91,7 +89,7 @@ export default function LoginPage({ onLogin, onNavigate, onGoogleSession, onAdmi
           </div>
         )}
 
-        {!adminMode && <GoogleSignIn onSession={onGoogleSession} onBusyChange={setBusy} disabled={busy} />}
+        <GoogleSignIn onSession={onGoogleSession} onBusyChange={setBusy} disabled={busy} />
 
         <p className="sr-only" role="status" aria-atomic="true">{busy ? 'Verificando el acceso. Espera un momento.' : ''}</p>
         <form className="login-form" onSubmit={submit} noValidate aria-busy={busy}>
@@ -170,9 +168,6 @@ export default function LoginPage({ onLogin, onNavigate, onGoogleSession, onAdmi
 
           <button className="login-submit" type="submit" disabled={busy}>
             {busy ? 'Verificando…' : <>Iniciar sesión <IconArrowRight size={19} aria-hidden="true" /></>}
-          </button>
-          <button className="login-forgot" type="button" onClick={() => { setAdminMode(previous => !previous); setError(''); setFieldErrors({}) }}>
-            {adminMode ? 'Entrar con cuenta profesional' : 'Acceso de administrador'}
           </button>
           <p className="login-register">¿Aún no tienes cuenta? <a href="/registro" onClick={onNavigate}>Crea tu cuenta</a></p>
         </form>

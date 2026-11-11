@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { IconPlus, IconX } from '@tabler/icons-react'
 import { createWorkshop, updateWorkshop } from '../../../services/talleres.js'
 
 const card = 'rounded-[26px] border border-[#ECE4E7] bg-white p-5 sm:p-6'
@@ -8,25 +9,54 @@ const ghost = 'inline-flex min-h-[50px] items-center justify-center gap-2 rounde
 const input = 'w-full rounded-[12px] border border-[#D6CDD3] bg-[#FFFEFD] px-3 py-2.5 text-sm text-[#40373C] outline-none focus:border-[#7A426E]'
 const label = 'mb-1.5 block text-[12px] font-semibold text-[#40373C]'
 const errorClass = 'rounded-[12px] border border-[#E4C3C9] bg-[#FCF1F3] px-4 py-3 text-[13px] text-[#8B2C41]'
+const chip = 'inline-flex items-center gap-1.5 rounded-full bg-[#EDE5F7] px-3 py-1.5 text-[12px] font-semibold text-[#5B3E8A]'
 
-export const VACIO_TALLER = { nombre: '', descripcion: '', tema: '', fecha_inicio: '', fecha_fin: '', modalidad: 'En línea', cupo_maximo: 10, estado: 'Borrador' }
+export const VACIO_TALLER = { nombre: '', descripcion: '', palabras_clave: [], fecha_inicio: '', fecha_fin: '',
+                              modalidad: 'En línea', cupo_maximo: 10, estado: 'Borrador' }
 
 function iso(valor) {
   return valor ? String(valor).slice(0, 10) : ''
 }
 
+// Duration between the two dates, shown as weeks (or days when it is short).
+function duracion(inicio, fin) {
+  if (!inicio || !fin) return null
+  const a = new Date(inicio)
+  const b = new Date(fin)
+  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime()) || b < a) return null
+  const dias = Math.round((b - a) / 86400000)
+  if (dias === 0) return 'Un mismo día'
+  if (dias < 14) return `${dias} días`
+  return `≈ ${Math.round(dias / 7)} semanas`
+}
+
 // Shared create/edit form for one workshop. taller === null means "create".
 export default function TallerForm({ token, taller, onGuardado, onCancel }) {
   const [datos, setDatos] = useState(() => taller
-    ? { nombre: taller.nombre, descripcion: taller.descripcion || '', tema: taller.tema || '',
+    ? { nombre: taller.nombre, descripcion: taller.descripcion || '',
+        palabras_clave: (taller.palabras_clave || []).slice(),
         fecha_inicio: iso(taller.fecha_inicio),
         fecha_fin: iso(taller.fecha_fin), modalidad: taller.modalidad, cupo_maximo: taller.cupo_maximo,
         estado: taller.estado }
     : { ...VACIO_TALLER })
+  const [borrador, setBorrador] = useState('') // keyword typed but not committed yet
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
 
   const cambiar = campo => event => setDatos(previo => ({ ...previo, [campo]: event.target.value }))
+
+  // Keywords behave like chips: Enter or comma commits, backspace on empty removes the last.
+  function agregarPalabra() {
+    const palabra = borrador.trim().replace(/,+$/, '').slice(0, 30)
+    setBorrador('')
+    if (!palabra || datos.palabras_clave.length >= 10) return
+    if (datos.palabras_clave.some(guardada => guardada.toLowerCase() === palabra.toLowerCase())) return
+    setDatos(previo => ({ ...previo, palabras_clave: [...previo.palabras_clave, palabra] }))
+  }
+
+  function quitarPalabra(palabra) {
+    setDatos(previo => ({ ...previo, palabras_clave: previo.palabras_clave.filter(guardada => guardada !== palabra) }))
+  }
 
   async function guardar(event) {
     event.preventDefault()
@@ -36,7 +66,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
       ...datos,
       nombre: datos.nombre.trim(),
       descripcion: (datos.descripcion || '').trim() || null,
-      tema: (datos.tema || '').trim() || null,
+      palabras_clave: datos.palabras_clave,
       fecha_inicio: datos.fecha_inicio || null,
       fecha_fin: datos.fecha_fin || null,
       cupo_maximo: Number(datos.cupo_maximo),
@@ -51,14 +81,16 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
     }
   }
 
+  const duracionTexto = duracion(datos.fecha_inicio, datos.fecha_fin)
+
   return (
     <section className={card + ' max-w-2xl'}>
-      <p className={eyebrow}>{taller ? 'EDITAR' : 'CREAR'} · TALLER</p>
+      <p className={eyebrow}>{taller ? 'EDITAR' : 'CREAR'} · CURSO</p>
       <h2 className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">
-        {taller ? 'Ajusta los datos del taller' : 'Crear un taller nuevo'}
+        {taller ? 'Ajusta los datos del curso' : 'Crear un curso nuevo'}
       </h2>
       <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">
-        Los talleres son espacios de práctica sin evaluación ni fechas límite: cada participante avanza a su ritmo.
+        Los cursos son espacios de práctica sin evaluación ni fechas límite: cada participante avanza a su ritmo.
       </p>
       <form onSubmit={guardar} className="mt-5 grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
@@ -69,14 +101,49 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
         <div className="sm:col-span-2">
           <label className={label} htmlFor="taller-descripcion">Descripción</label>
           <textarea id="taller-descripcion" rows={3} maxLength={2000} value={datos.descripcion}
-            onChange={cambiar('descripcion')} className={input} placeholder="Una frase amable que presente el taller" />
+            onChange={cambiar('descripcion')} className={input} placeholder="Una frase amable que presente el curso" />
         </div>
-        <div>
-          <label className={label} htmlFor="taller-tema">Tema (opcional)</label>
-          <input id="taller-tema" maxLength={120} value={datos.tema}
-            onChange={cambiar('tema')} className={input} placeholder="Ej. Alimentación" />
+        <div className="sm:col-span-2">
+          <label className={label} htmlFor="taller-palabras">Palabras clave</label>
+          <div className="flex gap-2">
+            <input id="taller-palabras" maxLength={30} value={borrador}
+              onChange={event => setBorrador(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === 'Enter' || event.key === ',') {
+                  event.preventDefault() // never submit the course form from here
+                  agregarPalabra()
+                }
+                if (event.key === 'Backspace' && !borrador && datos.palabras_clave.length) {
+                  quitarPalabra(datos.palabras_clave[datos.palabras_clave.length - 1])
+                }
+              }}
+              onBlur={agregarPalabra}
+              className={input}
+              placeholder={datos.palabras_clave.length >= 10 ? 'Máximo 10 palabras clave' : 'Ej. apetito, ansiedad, comida consciente…'} />
+            <button type="button" onClick={agregarPalabra} disabled={!borrador.trim()}
+              className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-[12px] border border-[#D6CDD3] px-4 text-sm font-semibold text-[#581E4B] hover:bg-[#FCFAF2] disabled:opacity-50">
+              <IconPlus size={15} aria-hidden /> Agregar
+            </button>
+          </div>
+          {datos.palabras_clave.length > 0 && (
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {datos.palabras_clave.map(palabra => (
+                <li key={palabra}>
+                  <span className={chip}>
+                    {palabra}
+                    <button type="button" onClick={() => quitarPalabra(palabra)}
+                      aria-label={`Quitar la palabra clave ${palabra}`}
+                      className="grid size-4 place-items-center rounded-full hover:bg-white/70">
+                      <IconX size={12} aria-hidden />
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
           <small className="mt-1.5 block text-[11px] leading-relaxed text-[#766C72]">
-            Las ediciones del mismo tema se numeran solas (p. ej. «Alimentación · Edición 2»).
+            Añade palabras clave con Enter o coma ({datos.palabras_clave.length}/10): las verá la paciente junto a
+            la descripción como apoyo al tema del curso.
           </small>
         </div>
         <div>
@@ -86,6 +153,11 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
         <div>
           <label className={label} htmlFor="taller-fin">Fecha de cierre</label>
           <input id="taller-fin" type="date" value={datos.fecha_fin} onChange={cambiar('fecha_fin')} className={input} />
+        </div>
+        <div className="-mt-2 sm:col-span-2 text-[11px] text-[#766C72]">
+          {duracionTexto
+            ? <>Duración del curso: <span className="font-semibold text-[#617223]">{duracionTexto}</span></>
+            : 'Define inicio y cierre para ver la duración del curso.'}
         </div>
         <div>
           <label className={label} htmlFor="taller-modalidad">Modalidad</label>
@@ -104,13 +176,13 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
             <option>Borrador</option><option>Publicado</option><option>Cerrado</option>
           </select>
           <small className="mt-1.5 block text-[11px] text-[#766C72]">
-            Solo los talleres publicados aparecen a las participantes inscritas.
+            Los cursos en borrador solo los ves tú; los publicados aparecen en el catálogo de las pacientes.
           </small>
         </div>
         {error && <p role="alert" className={errorClass + ' sm:col-span-2'}>{error}</p>}
         <div className="sm:col-span-2 flex flex-wrap items-center gap-3 border-t border-[#ECE4E7] pt-4">
           <button type="submit" className={primary} disabled={guardando}>
-            {guardando ? 'Guardando…' : `Guardar ${taller ? 'cambios' : 'taller'}`}
+            {guardando ? 'Guardando…' : `Guardar ${taller ? 'cambios' : 'curso'}`}
           </button>
           <button type="button" className={ghost} onClick={onCancel}>Cancelar</button>
         </div>
