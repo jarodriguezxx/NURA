@@ -45,3 +45,9 @@ Merge `1038531` publicado y verificado en `origin/integracion/facebook-comunidad
 develop `8f518b1` es ancestro del resultado. Develop/main remotos no se modificaron.
 
 Resultado actualizado y criterios de integridad: [INTEGRACION_DEVELOP.md](INTEGRACION_DEVELOP.md).
+
+## Publicación en develop · nueva autorización explícita
+- [x] P01. Fetch y comprobación de que develop `8f518b1` es ancestro del resultado.
+- [x] P02. Verificar otra vez que agenda y módulos del equipo no tienen diferencias.
+- [x] P03. Publicar `bd435e0` en `origin/develop`, sin force ni cambios a main.
+- [x] P04. Actualizar memoria e informe para distinguir esta publicación de la revisión inicial.

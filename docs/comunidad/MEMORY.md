@@ -1,8 +1,8 @@
 # Memoria: Comunidad y Facebook
 
 ## Estado actual
-- 11 nov 2026: incorporado develop `8f518b1` en `integracion/facebook-comunidad`; carpeta original y ramas develop/main se preservan.
-- Merge `1038531` publicado y verificado en origin; develop es ancestro de la rama actual. Pendiente únicamente revisión/PR si se autoriza integrar hacia develop.
+- 11 nov 2026: incorporado develop `8f518b1` en `integracion/facebook-comunidad`; posteriormente el usuario autoriza expresamente publicar el resultado en develop.
+- Código `bd435e0` publicado en `origin/develop` por avance fast-forward desde `8f518b1`, sin force ni reescritura. Main y la carpeta original permanecen intactos.
 - Comunidad abre Facebook, luego Testimonios y Muro privado; seis iniciales y carga progresiva de seis.
 - Admin fija/desfija hasta tres para todos; PostgreSQL guarda selección y auditoría, no contenido ni tokens.
 - Añadida migración aditiva 008 y bootstrap Docker 14; aplicar `backend/migrate_facebook.py` explícitamente en la base real.
@@ -18,7 +18,7 @@
 - No escribir en Facebook ni añadir login con Meta; token y App Secret solo en servidor.
 - Caché/cuotas acotadas por proceso, cursor firmado separado de sesión y proof opcional; no equivalen a auditoría de producción.
 - Guía de clienta en `docs/GUIA_FACEBOOK_CLIENTA.md`; operación/token/pruebas en `docs/FACEBOOK.md`.
-- Usuario autoriza integrar develop en la rama de Comunidad mediante merge (no rebase/force). No fusionar hacia develop ni main sin otra autorización.
+- Se conservó el historial del equipo al promover la integración verificada a develop con autorización explícita; main sigue fuera del alcance.
 - Conflictos resueltos sumando routers Reseñas/Comunidad, panel Admin con ambas secciones y paciente con Actividades + Comunidad.
 - Pruebas propias adaptadas al login unificado y esquema 011–015; no modificar módulos del equipo para recuperar comportamientos antiguos.
 
