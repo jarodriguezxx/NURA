@@ -190,6 +190,14 @@ backend\.venv\Scripts\python.exe backend\seed_demo.py --local-demo
 Crea `nutriologa@nura.com` / `demo123` con rol Nutrióloga, exclusivamente para pruebas locales. Si el correo ya existe, no modifica su contraseña ni su rol. Ver [guía de la cuenta de demostración](docs/CUENTA_DEMO.md).
 
 
+## Actividades próximas
+
+La paciente abre **Actividades próximas** en el menú superior para consultar los talleres publicados con fecha de inicio de hoy en adelante (zona America/Mazatlan) o sin fecha definida. Puede buscar por nombre, consultar el detalle y enviar una postulación usando su cuenta. La solicitud queda En revisión y no crea una inscripción ni reserva cupo. Los reintentos conservan una sola solicitud por paciente y actividad. Las pacientes inscritas pueden ir a Mis actividades. El costo se muestra Por confirmar porque el módulo actual aún no registra precios.
+
+Para una base existente, aplicar una vez en auth_db: `cmd /c "type backend\migrations\012_actividades_solicitudes.sql | docker exec -i NURApostgres psql -U admin -d auth_db -v ON_ERROR_STOP=1"`. Los volúmenes nuevos ejecutan docker-init/15-actividades-solicitudes.sql.
+
+La aprobación por la especialista, el comprobante, el pago y los tipos curso/conferencia/evento quedan pendientes de conectar con la creación de actividades del equipo. La prueba aislada se ejecuta con `backend/.venv/Scripts/python.exe backend/actividades_smoke_test.py`; crea y elimina únicamente una base temporal.
+
 ## Diario con persistencia
 
 El diario del paciente guarda y consulta registros reales en `diary_db.public.diario` usando el backend principal (puerto 8000). No requiere arrancar el esqueleto de `diary_service`. La cuenta autenticada se resuelve contra `patients_db.public.paciente`; si no tiene perfil de paciente, se crea uno al abrir el diario. Una cuenta profesional no puede utilizar estas rutas. La única nutrióloga activa consulta las entradas nuevas y anteriores desde el expediente, con acceso de lectura.

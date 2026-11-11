@@ -1,6 +1,7 @@
 # Memoria: backend principal
 
 ## Estado actual
+- Actividades próximas tiene catálogo para pacientes y postulaciones persistentes en revisión. Lee los talleres publicados con fecha futura o sin fecha, sin exponer materiales privados. Aplica la migración 012 en auth_db. La aprobación, el pago y los demás tipos de actividad quedan por integrar con el equipo.
 - El 10 nov 2026 se resolvió el conflicto documental al integrar la agenda remota con reseñas, acceso unificado y diario automático. El README conserva la agenda conectada y el diario compartido con la nutrióloga activa.
 - La API principal se ensambla en `app/main.py`; la autenticación persistente y el modo demo viven en `app/modules/autenticacion`.
 - El entorno local `.venv` se recreó con Python 3.13.4 y las dependencias de `requirements.txt`; `smoke_test.py` pasó en modo demo.

@@ -7,6 +7,7 @@ import {
   IconHome2,
   IconLeaf,
   IconPlant2,
+  IconSchool,
   IconPlus,
   IconUsersGroup,
 } from '@tabler/icons-react'
@@ -19,6 +20,7 @@ import DiarySection from '../diario/DiarySection.jsx'
 import PatientProfile from '../perfil/PatientProfile.jsx'
 import { updateProfile } from '../../../services/perfil.js'
 import MisTalleres from '../talleres/MisTalleres.jsx'
+import UpcomingActivities from '../actividades/UpcomingActivities.jsx'
 import { agendaZone, bookAppointment, listAppointments, listSpecialists } from '../../../services/agenda.js'
 
 const sections = [
@@ -26,6 +28,7 @@ const sections = [
   { name: 'Agenda', icon: IconCalendarEvent },
   { name: 'Diario', icon: IconHeart },
   { name: 'Foros', icon: IconUsersGroup },
+  { name: 'Actividades próximas', icon: IconSchool },
   { name: 'Mis actividades', icon: IconPlant2 },
 ]
 
@@ -166,8 +169,8 @@ export default function Dashboard({ profile, onLogout, token }) {
   <>
     <section className="relative mb-8 overflow-hidden">
       <p className="text-xl leading-snug text-lila-500">Cuídate, aprende y comparte<br />en un solo lugar.</p>
-      <button type="button" className="nura-btn nura-btn-soft mt-6" onClick={() => setSection('Mis actividades')}>
-        Explorar talleres <IconArrowRight size={16} aria-hidden="true" />
+      <button type="button" className="nura-btn nura-btn-soft mt-6" onClick={() => setSection('Actividades próximas')}>
+        Explorar actividades <IconArrowRight size={16} aria-hidden="true" />
       </button>
       <IconLeaf size={220} stroke={0.6} className="pointer-events-none absolute -top-10 right-0 hidden text-lila-300/50 md:block" aria-hidden />
     </section>
@@ -291,6 +294,7 @@ export default function Dashboard({ profile, onLogout, token }) {
       {section === 'Agenda' && (
         <PatientAgenda appointments={appointments} specialists={specialists} token={token} zone={zone} loading={agendaLoading} error={agendaError} onRefresh={refreshAgenda} onBook={reserve} dialog={agendaDialog} onDialog={setAgendaDialog} />
       )}
+      {section === 'Actividades próximas' && <UpcomingActivities token={token} profile={displayedProfile} onMyActivities={() => setSection('Mis actividades')} />}
       {section === 'Mis actividades' && (
         <MisTalleres token={token} />
       )}
