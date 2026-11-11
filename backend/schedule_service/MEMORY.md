@@ -9,6 +9,7 @@
 - Verificación 2A del 9 nov 2026 en entorno aislado: 110 pruebas Python, 3 Node, build, lint y smoke PASS; API 11/11 de lectura/permisos/CORS y 15/15 de escritura; navegador 32/32 con Edge/Playwright visible; el worker de Meet confirmó 1 cita virtual y el evento real se eliminó de Google (`DELETE 204`). No se tocó el volumen local.
 - Evidencias fuera del repositorio en `D:\NURA-respaldos\pruebas_2A_20261109`. Playwright se instaló con `--no-save`; no está en `package.json` ni en el lockfile.
 - Integración del 9 nov 2026: develop remoto (talleres, diario y expedientes) fusionado con 2A; se conservó su diseño de dashboard y la Agenda quedó conectada al API real. Publicado en `origin/develop` (`9ec267a`).
+- Repetición 2A adaptada a develop: `run_e2e.ps1` (en `D:\NURA-respaldos\pruebas_2A_20261109\scripts`) usa fechas relativas +7/+9/+10, menú «Agenda», nuevo Inicio y logout desde el menú de cuenta. Evidencias en `..._repeticion`; Meet es opcional con `-WithMeet`.
 
 ## Decisiones tomadas
 - Equipo inicial: una nutrióloga y una psicóloga, sin límite fijo ni asignación inventada; «Agendar con ella» abre selección general.
@@ -26,3 +27,4 @@
 - No usar dominios reservados como `example.test` en el registro; el validador los rechaza. Usar un dominio sintético normal.
 - En formularios con `<label>` envolvente y `<select>`, `getByLabel` con `exact` puede incluir el texto de las opciones; usar regex o un selector por id.
 - No incluir `.env`, credenciales, tokens, datos personales, respaldos, builds ni volúmenes en Git.
+- El entrypoint de PostgreSQL reinicia el servidor tras los scripts de init; esperar dos veces «ready to accept connections» antes de migrar o sembrar.

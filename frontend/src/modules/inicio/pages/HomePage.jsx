@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
+import HomeReviews from './HomeReviews.jsx'
 import BrandLogo from '../../../components/BrandLogo.jsx'
-import { IconArrowDown, IconArrowRight, IconChevronLeft, IconChevronRight, IconHeartHandshake, IconPlant2, IconQuote, IconSparkles } from '@tabler/icons-react'
+import { IconArrowDown, IconArrowRight, IconChevronLeft, IconChevronRight, IconHeartHandshake, IconPlant2, IconSparkles } from '@tabler/icons-react'
 import '../home.css'
 
 const activities = [
@@ -22,12 +23,6 @@ const activities = [
     text: 'Reflexiona sobre tu alimentación y tus emociones con actividades guiadas.',
     image: 'journal'
   }
-]
-
-const reviewExamples = [
-  { topic: 'Consulta nutricional', quote: 'Me sentí escuchada y salí con ideas que puedo adaptar a mi rutina.' },
-  { topic: 'Cursos y talleres', quote: 'Me gustó aprender con ejercicios sencillos que pude hacer en casa.' },
-  { topic: 'Mi diario', quote: 'Escribir cómo me sentía me ayudó a reconocer mis hábitos con más calma.' }
 ]
 
 const gallery = [
@@ -88,48 +83,6 @@ function HomeGallery() {
         </button>
       </div>
     </section>
-  )
-}
-
-function ReviewPreview() {
-  const [preview, setPreview] = useState(null)
-
-  function showPreview(event) {
-    event.preventDefault()
-    const form = event.currentTarget
-    const comment = form.elements.namedItem('comment')
-    const quote = comment.value.trim()
-    if (quote.length < 10) {
-      comment.setCustomValidity('Escribe un comentario de al menos 10 caracteres.')
-      comment.reportValidity()
-      return
-    }
-    setPreview({ topic: new FormData(form).get('topic'), quote })
-  }
-
-  return (
-    <details className="home-review-write">
-      <summary className="home-button">Escribir una reseña</summary>
-      <form className="home-review-form" onSubmit={showPreview}>
-        <p id="home-review-help">Vista previa. Tu reseña se muestra aquí mientras tengas abierta la página.</p>
-        <label htmlFor="home-review-topic">¿Sobre qué quieres opinar?</label>
-        <select id="home-review-topic" name="topic">
-          <option>Experiencia general</option>
-          {reviewExamples.map(({ topic }) => <option key={topic}>{topic}</option>)}
-        </select>
-        <label htmlFor="home-review-comment">Tu comentario</label>
-        <textarea id="home-review-comment" name="comment" rows={4} minLength={10} maxLength={500}
-          aria-describedby="home-review-help" required placeholder="Cuéntanos cómo fue tu experiencia."
-          onInput={(event) => event.currentTarget.setCustomValidity('')} />
-        <button className="home-button" type="submit">Ver vista previa</button>
-      </form>
-      {preview && (
-        <figure className="home-review-card home-review-preview" role="status">
-          <blockquote><p>«{preview.quote}»</p></blockquote>
-          <figcaption>{preview.topic} <span>· Tu vista previa</span></figcaption>
-        </figure>
-      )}
-    </details>
   )
 }
 
@@ -225,21 +178,7 @@ export default function HomePage({ onNavigate }) {
           </div>
         </section>
 
-        <section id="resenas" className="home-section home-reviews" aria-labelledby="home-reviews-title">
-          <p className="home-kicker">Experiencias de la comunidad</p>
-          <h2 id="home-reviews-title">Reseñas</h2>
-          <p className="home-section-copy">Vista previa con ejemplos ficticios. Aquí se mostrarán las reseñas aprobadas por el equipo de NURA.</p>
-          <div className="home-review-grid">
-            {reviewExamples.map(({ topic, quote }) => (
-              <figure key={topic} className="home-review-card">
-                <IconQuote size={27} stroke={1.6} aria-hidden="true" />
-                <blockquote><p>«{quote}»</p></blockquote>
-                <figcaption>{topic} <span>· Ejemplo</span></figcaption>
-              </figure>
-            ))}
-          </div>
-          <ReviewPreview />
-        </section>
+        <HomeReviews />
       </main>
 
       <footer className="home-landing-footer">

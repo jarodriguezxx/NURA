@@ -1,6 +1,7 @@
 # Memoria: backend principal
 
 ## Estado actual
+- El 10 nov 2026 se resolvió el conflicto documental al integrar la agenda remota con reseñas, acceso unificado y diario automático. El README conserva la agenda conectada y el diario compartido con la nutrióloga activa.
 - La API principal se ensambla en `app/main.py`; la autenticación persistente y el modo demo viven en `app/modules/autenticacion`.
 - El entorno local `.venv` se recreó con Python 3.13.4 y las dependencias de `requirements.txt`; `smoke_test.py` pasó en modo demo.
 - El 9 nov 2026 se verificó la API principal contra un PostgreSQL desechable en el puerto 5434 (registro, login, perfil y rechazos 401/403) sin tocar el volumen local.

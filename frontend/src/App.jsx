@@ -8,7 +8,6 @@ import Dashboard from './modules/paciente/pages/Dashboard.jsx'
 import ProfessionalDashboard from './modules/profesional/pages/ProfessionalDashboard.jsx'
 import AdminDashboard from './modules/admin/pages/AdminDashboard.jsx'
 import { request } from './services/api.js'
-import { loginAdmin } from './services/perfil.js'
 
 export default function App() {
   const { requestLeave } = useUnsavedChanges()
@@ -64,11 +63,6 @@ export default function App() {
     await completeSession(result)
   }
 
-  async function adminLogin(correo, password) {
-    const result = await loginAdmin(correo, password)
-    await completeSession(result)
-  }
-
   async function completeSession(result) {
     const [profile, health] = await Promise.all([
       request('/perfil', { token: result.access_token }), request('/health'),
@@ -95,7 +89,7 @@ export default function App() {
       : professional
         ? <ProfessionalDashboard health={session.health} profile={session.profile} token={session.token} onLogout={logout} />
         : <Dashboard health={session.health} profile={session.profile} token={session.token} onLogout={logout} />
-  } else if (path === '/iniciar-sesion' || path === '/mi-espacio') page = <LoginPage onLogin={login} onNavigate={onNavigate} onGoogleSession={completeSession} onAdminSession={adminLogin} />
+  } else if (path === '/iniciar-sesion' || path === '/mi-espacio') page = <LoginPage onLogin={login} onNavigate={onNavigate} onGoogleSession={completeSession} />
   else page = <main id="main-content" tabIndex={-1} className="home-registration"><h1 tabIndex={-1}>Página no encontrada</h1><a href="/" onClick={onNavigate}>Volver al inicio</a></main>
   return <>
     <a className="app-skip-link" href="#main-content" onClick={event => {

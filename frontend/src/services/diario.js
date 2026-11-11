@@ -34,14 +34,6 @@ export function deleteDiary(token, id) {
   return request(`/diario/${id}/eliminar`, { token, method: 'POST' })
 }
 
-export function diaryPermissions(token, id) {
-  return request(`/diario/${id}/permisos`, { token })
-}
-
-export function changeDiaryPermission(token, id, specialist, autorizar) {
-  return request(`/diario/${id}/permisos/${specialist}`, { token, method: 'POST', body: JSON.stringify({ autorizar }) })
-}
-
 export async function sharedDiary(token, offset = 0, filters = {}, patientId) {
   const query = diaryQuery(offset, filters)
   if (patientId) query.set('paciente', patientId)

@@ -120,14 +120,14 @@ Los cambios solo viven en memoria y se reinician al cerrar sesión o recargar. L
 
 ## Diario del paciente (prototipo local)
 
-En **Mi diario** el paciente registra alimentación y emociones en tres pasos, con validaciones y registros privados guardados en PostgreSQL. **Mi historial** consulta los registros propios por fecha y permite ver detalle, editar y eliminar con confirmación. La información permanece al volver a iniciar sesión. La paciente puede autorizar entradas individuales a sus especialistas asignadas desde el detalle del registro. Ver la sección Diario privado con persistencia para las migraciones necesarias.
+En **Mi diario** el paciente registra alimentación y emociones en tres pasos, con validaciones y registros guardados en PostgreSQL. **Mi historial** consulta los registros propios por fecha y permite ver detalle, editar y eliminar con confirmación. La información permanece al volver a iniciar sesión. La nutrióloga activa puede consultar el diario completo en el expediente de la paciente. Ver la sección Diario con persistencia para las migraciones necesarias.
 
 ## Panel profesional (agenda conectada; otras vistas de ejemplo)
 
 La agenda profesional exige una cuenta de especialista persistente y activa; las otras subvistas conservan sus prototipos locales:
 
 - **Agenda y Citas (30–31):** consulta de citas propias con nombre del paciente, registro de franjas concretas o repetidas y configuración de modalidad/consultorio de franjas sin citas vigentes. No permite aprobar, rechazar, reagendar ni eliminar franjas.
-- **Pacientes:** lista de cuentas reales con búsqueda y orden por citas de PostgreSQL. Cada paciente tiene un expediente único, con Información, Consultas, Notas y Diario autorizado.
+- **Pacientes:** lista de cuentas reales con búsqueda y orden por citas de PostgreSQL. Cada paciente tiene un expediente único, con Información, Consultas, Notas y Diario compartido.
 - **Resumen con IA (29):** generación de un clic, edición del borrador y aprobación previa antes de guardarlo (RF-14, ISO/IEC 42001 en diseño).
 - **Actividades (32–37):** sección con pestañas **Cursos**, **Talleres** (en preparación) y **Eventos**; la pestaña Cursos está conectada a PostgreSQL para crear, editar cursos, resolver solicitudes de ingreso, administrar las fichas de contenido (nueve tipos, vista previa y moderación del mini chat), el ciclo de vida y los recursos de apoyo de cada ficha, y revisar evidencias; la pestaña Eventos tiene formularios de crear/editar; solo los cursos persisten.
 - **Comunidad (38–39):** cola de moderación con mantener/ocultar/eliminar (RF-16) y revisión de testimonios antes de publicarlos (RF-17).
@@ -194,9 +194,9 @@ backend\.venv\Scripts\python.exe backend\seed_demo.py --local-demo
 Crea `nutriologa@nura.com` / `demo123` con rol Nutrióloga, exclusivamente para pruebas locales. Si el correo ya existe, no modifica su contraseña ni su rol. Ver [guía de la cuenta de demostración](docs/CUENTA_DEMO.md).
 
 
-## Diario privado con persistencia
+## Diario con persistencia
 
-El diario del paciente guarda y consulta registros reales en `diary_db.public.diario` usando el backend principal (puerto 8000). No requiere arrancar el esqueleto de `diary_service`. La cuenta autenticada se resuelve contra `patients_db.public.paciente`; si no tiene perfil de paciente, se crea uno al abrir el diario. Una cuenta profesional no puede utilizar estas rutas. Cada entrada puede autorizarse individualmente a una especialista asignada. La especialista consulta las entradas autorizadas desde Diarios compartidos, con acceso de lectura.
+El diario del paciente guarda y consulta registros reales en `diary_db.public.diario` usando el backend principal (puerto 8000). No requiere arrancar el esqueleto de `diary_service`. La cuenta autenticada se resuelve contra `patients_db.public.paciente`; si no tiene perfil de paciente, se crea uno al abrir el diario. Una cuenta profesional no puede utilizar estas rutas. La única nutrióloga activa consulta las entradas nuevas y anteriores desde el expediente, con acceso de lectura.
 
 Para una base existente, ejecutar una vez desde `backend`: `.\.venv\Scripts\python.exe migrate_diary.py`. Lee las credenciales privadas de `backend/.env` y aplica las migraciones 004 y 007 de especialistas en auth_db, las migraciones 004 y 006 en diary_db y las migraciones 005, 008, 009 (datos generales) y 010 (valoración nutricional) en patients_db, sin borrar registros. Si existen varios pacientes para una cuenta, primero debe revisarse esa relación; la migración no los fusiona. Los volúmenes nuevos aplican automáticamente los scripts de diario y expediente de `docker-init/`, incluidos `12-datos-generales.sql` y `13-valoracion-nutricional.sql`. No eliminar el volumen Docker para actualizar.
 
@@ -206,7 +206,7 @@ Rutas autenticadas: GET /diario (limit y offset), GET /diario/{id}, POST /diario
 
 Prueba aislada: `.\.venv\Scripts\python.exe diary_smoke_test.py`. Crea tres bases temporales con prefijo nura_diary_test_, verifica CRUD, aislamiento entre pacientes, JWT, validaciones y reintentos concurrentes, y retira sus bases al terminar. No escribe en las bases clínicas locales.
 
-Al abrir los permisos de una entrada, NURA relaciona automáticamente a la paciente con la única nutrióloga activa. La paciente autoriza o revoca cada entrada desde su detalle. La relación automática conserva la decisión de la paciente y no concede acceso por sí sola. Si cambia la nutrióloga, se revocan los permisos anteriores y se requiere nueva autorización. Si no hay una nutrióloga activa o hay varias, se muestra un aviso y no se elige una automáticamente. GET /diario/{id}/permisos y POST /diario/{id}/permisos/{especialista} requieren la paciente propietaria. GET /especialista/diario y GET /especialista/diario/{id} comprueban la nutrióloga activa, la relación y el consentimiento vigente. Las autorizaciones conservan fecha de concesión y revocación.
+GET /especialista/diario y GET /especialista/diario/{id} verifican que la cuenta sea la única nutrióloga activa. El diario se comparte automáticamente, incluidas las entradas anteriores. Si no hay una nutrióloga activa o hay varias, el acceso profesional queda bloqueado hasta corregir la configuración.
 
 El formulario avisa al abandonar cambios pendientes dentro de NURA y al recargar o cerrar la pestaña. Seguir escribiendo conserva las respuestas en memoria. Un fallo de guardado permite reintentar con el mismo identificador de solicitud. El aviso no sustituye un borrador recuperable después de cerrar el navegador.
 
@@ -216,7 +216,7 @@ La nutrióloga activa entra en Pacientes para buscar por nombre o correo y orden
 
 El expediente conserva su relación en patients_db.paciente.id_expediente. La creación bloquea la fila de la paciente durante la transacción para evitar duplicados. La edición de motivo de consulta y antecedentes exige la versión leída y rechaza una versión desactualizada. Los campos anteriores del expediente permanecen guardados. Los expedientes antiguos sin fecha original muestran Fecha no registrada.
 
-Las notas guardan autora, fecha y una consulta opcional. Las solicitudes repetidas de la misma nota usan una UUID y producen una sola nota. El diario está dentro del expediente y únicamente muestra las entradas de esa paciente autorizadas a la nutrióloga, con filtros por fecha y momento del día. Los controles de acceso se validan en cada petición.
+Las notas guardan autora, fecha y una consulta opcional. Las solicitudes repetidas de la misma nota usan una UUID y producen una sola nota. El diario está dentro del expediente y muestra las entradas de esa paciente para la nutrióloga activa, con filtros por fecha y momento del día. Los controles de acceso se validan en cada petición.
 
 Rutas profesionales disponibles en /docs. GET /pacientes admite q, orden, limit y offset. GET /pacientes/{usuario} abre el expediente. POST /pacientes/{usuario}/expediente crea uno si aún no existe. POST /pacientes/{usuario}/expediente/editar actualiza los campos con control de versión. GET /pacientes/{usuario}/consultas consulta la agenda. GET y POST /pacientes/{usuario}/notas consultan y agregan notas.
 

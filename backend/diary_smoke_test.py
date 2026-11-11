@@ -134,40 +134,21 @@ def run():
         ids={row['id'] for _,row in results};assert len(ids)==1
         entry_id=ids.pop()
         unassigned = login('d@example.invalid')
-        # No administrative assignment is needed to discover or authorize the sole nutritionist.
-        candidates = call('/diario/'+entry_id+'/permisos',bearer=a)[1]['especialistas']
-        assert len(candidates) == 1 and candidates[0]['id'] == 303 and not candidates[0]['autorizada']
+        assert all(row['compartida'] and row['visibilidad'] == 'compartida' for _, row in results)
         assert call('/especialista/diario',bearer=a)[0] == 403
-        assert call('/especialista/diario/'+entry_id,bearer=professional)[0] == 404
-        permission_path = '/diario/'+entry_id+'/permisos/303'
-        assert call(permission_path,{'autorizar':True},b)[0] == 404
-        assert call('/diario/'+entry_id+'/permisos/404',{'autorizar':True},a)[0] == 403
-        assert call(permission_path,{'autorizar':True},a)[0] == 200
-        assert call('/diario/'+entry_id,bearer=a)[1]['compartida'] is True
         assert call('/especialista/diario',bearer=professional)[1]['total'] == 1
         assert call('/especialista/diario/'+entry_id,bearer=professional)[0] == 200
         assert call('/especialista/diario/'+entry_id,bearer=unassigned)[0] == 403
         assert call('/diario/'+entry_id+'/eliminar',{},professional)[0] == 403
-        assert call(permission_path,{'autorizar':False},a)[0] == 200
-        assert call('/diario/'+entry_id+'/permisos',bearer=a)[1]['especialistas'][0]['autorizada'] is False
-        assert call('/especialista/diario/'+entry_id,bearer=professional)[0] == 404
-        assert call('/especialista/diario',bearer=professional)[1]['total'] == 0
-        assert call(permission_path,{'autorizar':True},a)[0] == 200
         with psycopg.connect(**config, dbname=names[0]) as conn:
             conn.execute('UPDATE especialistas SET estado=false WHERE id_usuario=303')
-        assert call('/diario/'+entry_id+'/permisos',bearer=a)[1]['especialistas'] == []
         assert call('/especialista/diario/'+entry_id,bearer=professional)[0] == 503
-        # Revocation remains available even when there is no active nutritionist.
-        assert call(permission_path,{'autorizar':False},a)[0] == 200
         with psycopg.connect(**config, dbname=names[0]) as conn:
             conn.execute('UPDATE especialistas SET estado=true WHERE id_usuario=303')
             conn.execute("UPDATE usuario SET tipo='Nutrióloga' WHERE id_usuario=404")
-        assert call('/diario/'+entry_id+'/permisos',bearer=a)[1]['especialistas'] == []
-        assert call(permission_path,{'autorizar':True},a)[0] == 409
+        assert call('/especialista/diario/'+entry_id,bearer=professional)[0] == 409
         with psycopg.connect(**config, dbname=names[0]) as conn:
             conn.execute("UPDATE usuario SET tipo='Psicóloga' WHERE id_usuario=404")
-        # Automatic linking does not restore a revoked consent.
-        assert call('/diario/'+entry_id+'/permisos',bearer=a)[1]['especialistas'][0]['autorizada'] is False
         assert call('/diario',bearer=a)[1]['total']==1
         assert call('/diario',bearer=b)[1]['total']==0
         assert call('/diario/'+entry_id,bearer=b)[0]==404
@@ -332,9 +313,8 @@ def run():
         assert call('/pacientes/202/resumen-ia', period, professional)[0] == 422
         assert len(ollama_requests) == 1
         print('OK: borrador local, permisos, periodo, exclusión de otras notas y enmascaramiento.')
-        # Shared diary filters only include the selected patient's authorized entries.
+        # The expediente includes the selected patient's entries without per-entry permission.
         own = call('/diario',bearer=a)[1]['entradas'][0]
-        assert call('/diario/'+own['id']+'/permisos/303',{'autorizar':True},a)[0] == 200
         assert call('/especialista/diario?paciente='+str(owner_a),bearer=professional)[1]['total'] == 1
         assert call('/especialista/diario?paciente='+str(owner_b),bearer=professional)[1]['total'] == 0
         assert call('/especialista/diario?paciente='+str(owner_a)+'&momento=Cena',bearer=professional)[1]['total'] == 0
@@ -342,25 +322,32 @@ def run():
         assert call('/especialista/diario?desde=2026-01-01T00:00',bearer=professional)[0] == 422
         diary_period = {**period, 'desde': (day - timedelta(days=1)).isoformat(), 'fuentes': ['diario'],
                         'enfoque': 'habitos', 'indicaciones': 'Destaca lo que sintió Paciente A.'}
-        status, private_entry = call('/diario', {**body, 'comida': 'EXCLUIR REGISTRO PRIVADO',
-                                                'solicitud': str(uuid4())}, a)
-        assert status == 201, private_entry
+        status, previous_entry = call('/diario', {**body, 'comida': 'REGISTRO ANTERIOR',
+                                                 'solicitud': str(uuid4())}, a)
+        assert status == 201
+        # Historical consent data is retained and does not gate automatic access.
+        with psycopg.connect(**config, dbname=names[2]) as conn:
+            conn.execute('INSERT INTO diario_asignacion(id_paciente,id_especialista) VALUES (%s,303)', (owner_a,))
+            conn.execute('INSERT INTO diario_permiso(id_diario,id_paciente,id_especialista,revocada_en) VALUES (%s,%s,303,now())',
+                         (int(previous_entry['id']),owner_a))
+        assert call('/especialista/diario/'+previous_entry['id'],bearer=professional)[0] == 200
         status, other_entry = call('/diario', {**body, 'comida': 'EXCLUIR OTRA PACIENTE',
                                               'solicitud': str(uuid4())}, b)
         assert status == 201, other_entry
-        assert call('/diario/'+other_entry['id']+'/permisos/303', {'autorizar': True}, b)[0] == 200
         status, result = call(summary_url, diary_period, professional)
-        assert status == 200 and len(result['fuentes']['diario']) == 1, result
+        assert status == 200 and result['fuentes']['diario'], result
         prompt = json.loads(ollama_requests[-1]['messages'][1]['content'])
         assert 'Hábitos' in prompt['enfoque'] and '[paciente]' in prompt['indicaciones']
-        assert len(prompt['registros']) == 1 and prompt['registros'][0]['tipo'] == 'diario'
+        assert len(prompt['registros']) == 2 and all(item['tipo'] == 'diario' for item in prompt['registros'])
+        assert 'REGISTRO ANTERIOR' in json.dumps(prompt)
         assert 'EXCLUIR' not in json.dumps(prompt)
         status, result = call(summary_url, {**diary_period, 'fuentes': ['diario','seguimientos']}, professional)
         assert status == 200 and set(result['fuentes']) == {'diario','seguimientos'}, result
-        assert call('/diario/'+own['id']+'/permisos/303', {'autorizar': False}, a)[0] == 200
+        for entry in (own, previous_entry):
+            assert call('/diario/'+entry['id']+'/eliminar',{},a)[0] == 200
         assert call(summary_url, diary_period, professional)[0] == 422
         assert call(summary_url, {**period, 'fuentes': []}, professional)[0] == 422
-        print('OK: fuentes de resumen, enfoque, exclusión de diario privado y revocación.')
+        print('OK: fuentes de resumen, enfoque, diario automático y separación entre pacientes.')
         # Legacy schedule data remains readable without inventing confirmation states.
         with psycopg.connect(**config, dbname=names[3]) as conn:
             conn.execute('ALTER TABLE cita RENAME TO cita_moderna')
@@ -375,7 +362,7 @@ def run():
             conn.execute('DROP TABLE consulta'); conn.execute('DROP TABLE cita'); conn.execute('ALTER TABLE cita_moderna RENAME TO cita')
         assert call('/pacientes/101',bearer=login('c@example.invalid'))[1]['expediente']['motivo_consulta'] == 'Motivo actualizado'
         print('OK: pacientes reales, expediente único concurrente, edición con versión, notas por cita sin duplicados, permisos, agenda moderna/legada y diario por paciente.')
-        print('OK: Consentimiento por registro, revocación, relación automática con la nutrióloga y roles, filtros de fecha/momento, login con dos cuentas, CRUD persistente, aislamiento entre pacientes, rol profesional, JWT, validaciones, paginación y reintentos concurrentes sin duplicados.')
+        print('OK: Consulta automática para la nutrióloga activa y control por roles, filtros de fecha/momento, login con dos cuentas, CRUD persistente, aislamiento entre pacientes, rol profesional, JWT, validaciones, paginación y reintentos concurrentes sin duplicados.')
         if '--serve' in sys.argv:
             print('BROWSER_TEST_API_PORT:',port,flush=True)
             input('Enter para finalizar la prueba y retirar las bases temporales: ')

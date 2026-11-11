@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { IconShieldCheck, IconUser } from '@tabler/icons-react'
+import ReviewModeration from './ReviewModeration.jsx'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import { createAdminSpecialist, fetchAdminSpecialists, resetAdminSpecialistPassword, setAdminSpecialistEstado, unlinkAdminSpecialistGoogle, updateAdminSpecialist } from '../../../services/perfil.js'
 import { formatTelefono, normalizarTelefono, TELEFONO_MENSAJE, telefonoValido } from '../../../services/telefono.js'
@@ -180,12 +181,13 @@ export default function AdminDashboard({ profile, token, onLogout }) {
       tag="PANEL ADMINISTRATIVO"
       title={section}
       description="Alta, edición y gobierno de los perfiles de nutricólogas y psicólogas."
-      sections={[{ name: 'Especialistas', icon: IconUser }]}
+      sections={[{ name: 'Especialistas', icon: IconUser }, { name: 'Reseñas', icon: IconShieldCheck }]}
       active={section}
       onSelect={(next) => setSection(next)}
       profile={profile}
       onLogout={onLogout}
     >
+      {section === 'Reseñas' && <ReviewModeration token={token} />}
       {section === 'Especialistas' && (
         <>
           <section className={cardClass}>

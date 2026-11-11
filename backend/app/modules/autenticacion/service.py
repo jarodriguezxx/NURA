@@ -133,6 +133,20 @@ def register_user(nombre, correo, password):
     return _public(row)
 
 
+def _password_matches(stored_hash, password):
+    try:
+        return HASHER.verify(stored_hash, password)
+    except (VerificationError, InvalidHashError):
+        return False
+
+
+def _admin_account(conn, correo):
+    return conn.execute(
+        "SELECT id_admin, contrasena FROM public.admins WHERE lower(correo) = %s",
+        (correo,),
+    ).fetchone()
+
+
 def create_session(correo: str, password: str):
     correo = correo.strip().lower()
     if _demo_mode():
@@ -143,17 +157,19 @@ def create_session(correo: str, password: str):
             "SELECT id_usuario, nombre, correo, tipo, contrasena FROM public.usuario WHERE lower(correo) = %s",
             (correo,),
         ).fetchone()
-        try:
-            HASHER.verify(row["contrasena"] if row else DUMMY_HASH, password)
-        except (VerificationError, InvalidHashError):
-            raise HTTPException(401, "Credenciales incorrectas") from None
-        if row is None:
-            raise HTTPException(401, "Credenciales incorrectas")
-        _public(row)
-        if HASHER.check_needs_rehash(row["contrasena"]):
-            conn.execute("UPDATE public.usuario SET contrasena = %s WHERE id_usuario = %s",
-                         (HASHER.hash(password), row["id_usuario"]))
-    return issue_session(row["id_usuario"], _public(row)["rol"])
+        if row and _password_matches(row["contrasena"], password):
+            role = _public(row)["rol"]
+            if HASHER.check_needs_rehash(row["contrasena"]):
+                conn.execute("UPDATE public.usuario SET contrasena = %s WHERE id_usuario = %s",
+                             (HASHER.hash(password), row["id_usuario"]))
+            return issue_session(row["id_usuario"], role)
+
+        # Older local databases can authenticate users before the admin migration.
+        has_admins = conn.execute("SELECT to_regclass('public.admins') IS NOT NULL AS present").fetchone()["present"]
+        admin = _admin_account(conn, correo) if has_admins else None
+        if _password_matches(admin["contrasena"] if admin else DUMMY_HASH, password) and admin:
+            return issue_session(admin["id_admin"], ADMIN_ROLE)
+    raise HTTPException(401, "Credenciales incorrectas")
 
 
 def create_admin_session(correo: str, password: str):
@@ -161,16 +177,9 @@ def create_admin_session(correo: str, password: str):
         raise HTTPException(503, "La sesión de administrador requiere activar PostgreSQL en el backend.")
     correo = str(correo).strip().lower()
     with connection() as conn:
-        row = conn.execute(
-            "SELECT id_admin, nombre, correo, contrasena FROM public.admins WHERE lower(correo) = %s",
-            (correo,),
-        ).fetchone()
-    if row is None:
+        row = _admin_account(conn, correo)
+    if not row or not _password_matches(row["contrasena"], password):
         raise HTTPException(401, "Credenciales incorrectas")
-    try:
-        HASHER.verify(row["contrasena"], password)
-    except (VerificationError, InvalidHashError):
-        raise HTTPException(401, "Credenciales incorrectas") from None
     return issue_session(row["id_admin"], ADMIN_ROLE)
 
 
