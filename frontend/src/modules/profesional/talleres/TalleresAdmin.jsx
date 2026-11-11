@@ -8,6 +8,7 @@ import {
   IconUsersGroup,
 } from '@tabler/icons-react'
 import { fetchWorkshops } from '../../../services/talleres.js'
+import { chipConteo, chipDuracion, chipModalidad, chipPalabra } from '../../../components/chips.js'
 import TallerDetalle from './TallerDetalle.jsx'
 import TallerForm from './TallerForm.jsx'
 
@@ -17,6 +18,7 @@ const eyebrow = 'text-xs font-semibold uppercase tracking-[0.12em] text-[#617223
 const pill = 'inline-flex items-center gap-1.5 rounded-full bg-[#EAF0D8] px-3 py-1.5 text-[11px] font-semibold text-[#617223]'
 const pillLavanda = 'inline-flex items-center gap-1.5 rounded-full bg-[#F5EDF3] px-3 py-1.5 text-[11px] font-semibold text-[#7A426E]'
 const pillBorrador = 'inline-flex items-center gap-1.5 rounded-full border border-[#D6CDD3] px-3 py-1.5 text-[11px] font-semibold text-[#766C72]'
+const pillSolicitud = 'inline-flex items-center gap-1.5 rounded-full bg-[#FDF0E4] px-3 py-1.5 text-[11px] font-semibold text-[#9A5B1E]'
 const primary = 'inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[16px] bg-[#581E4B] px-6 text-sm font-semibold text-white transition hover:bg-[#71305F]'
 const input = 'w-full rounded-[12px] border border-[#D6CDD3] bg-[#FFFEFD] px-3 py-2.5 text-sm text-[#40373C] outline-none focus:border-[#7A426E]'
 const label = 'mb-1.5 block text-[12px] font-semibold text-[#40373C]'
@@ -64,7 +66,8 @@ export default function TalleresAdmin({ token }) {
       const lista = previo || []
       return taller.id && lista.some(item => item.id === taller.id)
         ? lista.map(item => (item.id === taller.id ? { ...item, ...taller } : item))
-        : [{ ...taller, inscritas: taller.inscritas ?? 0, actividades: taller.actividades ?? 0 }, ...lista]
+        : [{ ...taller, inscritas: taller.inscritas ?? 0, actividades: taller.actividades ?? 0,
+             solicitudes: taller.solicitudes ?? 0 }, ...lista]
     })
   }
 
@@ -92,11 +95,11 @@ export default function TalleresAdmin({ token }) {
   return (
     <div className="space-y-5">
       <section className={banner}>
-        <p className={eyebrow}>Gestión de talleres</p>
-        <h2 className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">Tus talleres, en un solo lugar</h2>
+        <p className={eyebrow}>Gestión de cursos</p>
+        <h2 className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">Tus cursos, en un solo lugar</h2>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6F636B]">
-          Crea el taller, abre sus actividades y revisa las evidencias que envían las participantes. Todo lo que suban
-          se guarda en Google Drive dentro de la carpeta del taller.
+          Crea el curso, revisa las solicitudes de quienes quieren entrar y las evidencias que envían las
+          participantes. Todo lo que suban se guarda en Google Drive dentro de la carpeta del curso.
         </p>
       </section>
 
@@ -118,26 +121,26 @@ export default function TalleresAdmin({ token }) {
           </div>
         </div>
         <button type="button" className={primary} onClick={() => { setError(''); setForm({ taller: null }) }}>
-          <IconPlus size={18} aria-hidden /> Crear taller
+          <IconPlus size={18} aria-hidden /> Crear curso
         </button>
       </div>
 
       {error && <p role="alert" className={errorClass}>{error}</p>}
 
-      {talleres === null && <p className="text-sm text-[#766C72]">Cargando talleres…</p>}
+      {talleres === null && <p className="text-sm text-[#766C72]">Cargando tus cursos…</p>}
 
       {talleres !== null && talleres.length === 0 && (
         <section className={card + ' text-center'}>
           <span className="mx-auto grid size-12 place-items-center rounded-[14px] bg-[#ECEFDF] text-[#617223]" aria-hidden>
             <IconSchool size={22} stroke={1.5} />
           </span>
-          <h3 className="mt-4 font-serif text-xl font-semibold text-[#40373C]">Aún no hay talleres</h3>
+          <h3 className="mt-4 font-serif text-xl font-semibold text-[#40373C]">Aún no hay cursos</h3>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#766C72]">
-            {q || estado ? 'Ningún taller coincide con tu búsqueda.' : 'Crea el primero para empezar a trabajar con tus participantes.'}
+            {q || estado ? 'Ningún curso coincide con tu búsqueda.' : 'Crea el primero para empezar a trabajar con tus participantes.'}
           </p>
           {!q && !estado && (
             <button type="button" className={primary + ' mt-5'} onClick={() => setForm({ taller: null })}>
-              <IconPlus size={18} aria-hidden /> Crear taller
+              <IconPlus size={18} aria-hidden /> Crear curso
             </button>
           )}
         </section>
@@ -147,29 +150,41 @@ export default function TalleresAdmin({ token }) {
         {(talleres || []).map(taller => (
           <article key={taller.id} className={card}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className={pill}><IconSchool size={14} aria-hidden /> Taller</span>
+              <span className={pill}><IconSchool size={14} aria-hidden /> Curso</span>
               <span className="flex flex-wrap items-center gap-2">
-                {taller.serie && <span className={pillLavanda}>{taller.serie}</span>}
+                {taller.solicitudes > 0 && (
+                  <span className={pillSolicitud}>
+                    <IconUsersGroup size={13} aria-hidden />
+                    {taller.solicitudes} solicitud{taller.solicitudes > 1 ? 'es' : ''} pendiente{taller.solicitudes > 1 ? 's' : ''}
+                  </span>
+                )}
                 <EstadoChip estado={taller.estado} />
               </span>
             </div>
             <h3 className="mt-4 font-serif text-lg font-semibold leading-snug text-[#40373C]">{taller.nombre}</h3>
             {taller.descripcion && <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">{taller.descripcion}</p>}
+            {(taller.palabras_clave || []).length > 0 && (
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {taller.palabras_clave.map(palabra => (
+                  <li key={palabra} className={chipPalabra}>{palabra}</li>
+                ))}
+              </ul>
+            )}
             <ul className="mt-3 flex flex-wrap gap-2 text-[11px] text-[#766C72]">
-              <li className="rounded-full border border-[#ECE4E7] bg-[#FCFAF2] px-3 py-1">
+              <li className={chipDuracion}>
                 <IconCalendarEvent size={12} aria-hidden className="mr-1 inline" />
                 {Fecha(taller.fecha_inicio)}{taller.fecha_fin ? ` → ${Fecha(taller.fecha_fin)}` : ''}
               </li>
-              <li className="rounded-full border border-[#ECE4E7] bg-[#FCFAF2] px-3 py-1">{taller.modalidad}</li>
-              <li className="rounded-full border border-[#ECE4E7] bg-[#FCFAF2] px-3 py-1">
+              <li className={chipModalidad}>{taller.modalidad}</li>
+              <li className={chipConteo}>
                 <IconUsersGroup size={12} aria-hidden className="mr-1 inline" />
                 {taller.inscritas}/{taller.cupo_maximo} inscritas
               </li>
-              <li className="rounded-full border border-[#ECE4E7] bg-[#FCFAF2] px-3 py-1">{taller.actividades} actividades</li>
+              <li className={chipConteo}>{taller.actividades} actividades</li>
             </ul>
             <div className="mt-4 flex flex-wrap items-center gap-4">
               <button type="button" className={actionLink} onClick={() => setAbierto(taller.id)}>
-                Administrar taller →
+                Administrar curso →
               </button>
               <button type="button" className={actionLink} onClick={() => { setError(''); setForm({ taller }) }}>
                 <IconPencil size={15} aria-hidden /> Editar datos

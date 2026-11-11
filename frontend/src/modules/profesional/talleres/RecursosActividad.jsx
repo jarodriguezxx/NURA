@@ -13,7 +13,8 @@ const okClass = 'rounded-[12px] border border-[#DCE7C4] bg-[#F3F7E8] px-4 py-3 t
 
 // Upload panel for one activity: picking a file publishes it right away (the green
 // banner confirms it), plus any external video link that can be edited or removed.
-export default function RecursosActividad({ token, actividad, onCambio, onCerrar }) {
+// embebido: shown inside the ficha editor (no own padding, header or close button).
+export default function RecursosActividad({ token, actividad, onCambio, onCerrar, embebido = false }) {
   const [archivo, setArchivo] = useState(null)
   const [enlace, setEnlace] = useState({ nombre: '', url: '' })
   const [subiendo, setSubiendo] = useState(false)
@@ -83,20 +84,29 @@ export default function RecursosActividad({ token, actividad, onCambio, onCerrar
   }
 
   return (
-    <div className="mt-4 grid gap-4 rounded-[16px] bg-[#FCFAF2] p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#617223]">
-            Recursos de apoyo
-          </p>
-          <p className="mt-1 text-[13px] text-[#766C72]">
-            Material que verán las participantes junto a las instrucciones de «{actividad.titulo}».
-          </p>
+    <div className={embebido
+      ? 'grid gap-4 border-t border-[#ECE4E7] pt-4'
+      : 'mt-4 grid gap-4 rounded-[16px] bg-[#FCFAF2] p-4'}>
+      {!embebido && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#617223]">
+              Recursos de apoyo
+            </p>
+            <p className="mt-1 text-[13px] text-[#766C72]">
+              Material que verán las participantes junto a las instrucciones de «{actividad.titulo}».
+            </p>
+          </div>
+          <button type="button" className={ghost} onClick={onCerrar}>
+            <IconX size={16} aria-hidden /> Cerrar
+          </button>
         </div>
-        <button type="button" className={ghost} onClick={onCerrar}>
-          <IconX size={16} aria-hidden /> Cerrar
-        </button>
-      </div>
+      )}
+      {embebido && (
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#617223]">
+          Recursos de apoyo ({(actividad.recursos || []).length})
+        </p>
+      )}
 
       {error && <p role="alert" className={errorClass}>{error}</p>}
       {aviso && <p role="status" className={okClass}>{aviso}</p>}

@@ -14,6 +14,11 @@ export function fetchWorkshop(token, id) {
   return request(`/api/v1/workshops/${id}`, { token })
 }
 
+// What a non-enrolled patient may see before requesting to join (preview fichas only).
+export function fetchWorkshopPreview(token, id) {
+  return request(`/api/v1/workshops/${id}/preview`, { token })
+}
+
 export function createWorkshop(token, datos) {
   return request('/api/v1/workshops', { method: 'POST', token, body: JSON.stringify(datos) })
 }
@@ -24,6 +29,13 @@ export function updateWorkshop(token, id, datos) {
 
 export function createActivity(token, idTaller, datos) {
   return request(`/api/v1/workshops/${idTaller}/activities`, { method: 'POST', token, body: JSON.stringify(datos) })
+}
+
+// The specialist drops the fichas into their final order: the full list of ids, in one shot.
+export function reorderActivities(token, idTaller, ids) {
+  return request(`/api/v1/workshops/${idTaller}/activities/order`, {
+    method: 'PUT', token, body: JSON.stringify({ ids }),
+  })
 }
 
 export function updateActivity(token, idActividad, datos) {
@@ -69,20 +81,44 @@ export function evidenceFilePath(idActividad, idEvidencia) {
   return `/api/v1/activities/${idActividad}/evidencias/${idEvidencia}/archivo`
 }
 
-export function enrollPatient(token, idTaller, datos) {
-  return request(`/api/v1/workshops/${idTaller}/participants`, { method: 'POST', token, body: JSON.stringify(datos) })
+// The patient asks to enter a published course; the specialist accepts or rejects it.
+export function requestJoin(token, idTaller) {
+  return request(`/api/v1/workshops/${idTaller}/requests`, { method: 'POST', token })
+}
+
+export function decideRequest(token, idTaller, idPaciente, accion) {
+  return request(`/api/v1/workshops/${idTaller}/requests/${idPaciente}`, {
+    method: 'PATCH', token, body: JSON.stringify({ accion }),
+  })
 }
 
 export function unrollPatient(token, idTaller, idPaciente) {
   return request(`/api/v1/workshops/${idTaller}/participants/${idPaciente}`, { method: 'DELETE', token })
 }
 
-export function fetchPatients(token) {
-  return request('/api/v1/patients', { token })
-}
-
 export function fetchSubmissions(token, idActividad) {
   return request(`/api/v1/activities/${idActividad}/submissions`, { token })
+}
+
+// Mini chat: one flat thread per Chat ficha (accepted participants write, the specialist moderates).
+export function fetchComments(token, idActividad) {
+  return request(`/api/v1/activities/${idActividad}/comments`, { token })
+}
+
+export function createComment(token, idActividad, texto) {
+  return request(`/api/v1/activities/${idActividad}/comments`, {
+    method: 'POST', token, body: JSON.stringify({ texto }),
+  })
+}
+
+export function updateComment(token, idActividad, idComentario, texto) {
+  return request(`/api/v1/activities/${idActividad}/comments/${idComentario}`, {
+    method: 'PATCH', token, body: JSON.stringify({ texto }),
+  })
+}
+
+export function deleteComment(token, idActividad, idComentario) {
+  return request(`/api/v1/activities/${idActividad}/comments/${idComentario}`, { method: 'DELETE', token })
 }
 
 async function readError(response, mensaje) {

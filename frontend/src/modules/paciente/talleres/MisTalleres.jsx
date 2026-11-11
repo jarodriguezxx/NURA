@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import {
   IconArrowLeft,
-  IconCheck,
   IconEdit,
   IconExternalLink,
+  IconEye,
   IconFileText,
   IconSchool,
   IconSend,
@@ -15,12 +15,16 @@ import {
   evidenceFilePath,
   fetchWorkshop,
   fetchWorkshops,
+  requestJoin,
   submitActivity,
   updateEvidence,
 } from '../../../services/talleres.js'
 import ImagenArchivo from '../../../components/ImagenArchivo.jsx'
-import RecursosApoyo from '../../../components/RecursosApoyo.jsx'
+import { chipConteo, chipDuracion, chipModalidad, chipPalabra } from '../../../components/chips.js'
 import SelectorArchivo from '../../../components/SelectorArchivo.jsx'
+import VistaPreviaCurso from '../../../components/VistaPreviaCurso.jsx'
+import ChatFicha from '../../../components/ChatFicha.jsx'
+import Ficha, { TIPOS_EVIDENCIA } from '../../../components/Ficha.jsx'
 
 const banner = 'rounded-[30px] bg-[#F1ECEF] p-6 sm:p-8'
 const card = 'rounded-[26px] border border-[#ECE4E7] bg-white p-5 sm:p-6'
@@ -28,6 +32,8 @@ const eyebrow = 'text-xs font-semibold uppercase tracking-[0.12em] text-[#617223
 const pill = 'inline-flex items-center gap-1.5 rounded-full bg-[#EAF0D8] px-3 py-1.5 text-[11px] font-semibold text-[#617223]'
 const pillLavanda = 'inline-flex items-center gap-1.5 rounded-full bg-[#F5EDF3] px-3 py-1.5 text-[11px] font-semibold text-[#7A426E]'
 const pillTerminado = 'inline-flex items-center gap-1.5 rounded-full border border-[#D6CDD3] px-3 py-1.5 text-[11px] font-semibold text-[#766C72]'
+
+// Chips de datos del curso (duración, palabras clave, modalidad, conteos): un color por tipo.
 const primary = 'inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[16px] bg-[#581E4B] px-6 text-sm font-semibold text-white transition hover:bg-[#71305F] disabled:cursor-not-allowed disabled:opacity-60'
 const ghost = 'inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[16px] border border-[#D6CDD3] px-5 text-sm font-semibold text-[#581E4B] hover:bg-[#FCFAF2]'
 const input = 'w-full rounded-[12px] border border-[#D6CDD3] bg-[#FFFEFD] px-3 py-2.5 text-sm text-[#40373C] outline-none focus:border-[#7A426E]'
@@ -54,34 +60,64 @@ function Cuándo(valor) {
   return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(fecha)
 }
 
-// One workshop card, reused by the active grid and by the history section.
-function TarjetaTaller({ tallerItem, onAbrir }) {
+// One course card: enrolled patients open it, everyone else sees the join request state.
+// The word "Publicado" is never shown here — being in this list already means it is published.
+function TarjetaCurso({ tallerItem, onAbrir, onSolicitar, onPrevia, solicitando }) {
   const terminado = tallerItem.estado === 'Cerrado'
+  const inscrito = tallerItem.inscrito
+  const solicitud = tallerItem.solicitud // 'Pendiente' | 'Rechazada' | null
   return (
     <article className={card}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className={pill}><IconSchool size={14} aria-hidden /> Taller</span>
+        <span className={pill}><IconSchool size={14} aria-hidden /> Curso</span>
         <span className="flex flex-wrap items-center gap-2">
-          {tallerItem.serie && <span className={pillLavanda}>{tallerItem.serie}</span>}
-          <span className={terminado ? pillTerminado : pill}>{terminado ? 'Terminado' : tallerItem.estado}</span>
+          {inscrito && terminado && <span className={pillTerminado}>Terminado</span>}
+          {!inscrito && !solicitud && <span className={pill}>Disponible</span>}
+          {solicitud === 'Pendiente' && <span className={pillLavanda}>Solicitud enviada</span>}
+          {solicitud === 'Rechazada' && <span className={pillTerminado}>Solicitud rechazada</span>}
         </span>
       </div>
       <h3 className="mt-4 font-serif text-lg font-semibold leading-snug text-[#40373C]">{tallerItem.nombre}</h3>
       {tallerItem.descripcion && (
         <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">{tallerItem.descripcion}</p>
       )}
+      {(tallerItem.palabras_clave || []).length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {tallerItem.palabras_clave.map(palabra => (
+            <li key={palabra} className={chipPalabra}>{palabra}</li>
+          ))}
+        </ul>
+      )}
       <ul className="mt-3 flex flex-wrap gap-2 text-[11px] text-[#766C72]">
-        <li className="rounded-full border border-[#ECE4E7] bg-[#FCFAF2] px-3 py-1">
+        <li className={chipDuracion}>
           {Fecha(tallerItem.fecha_inicio)}{tallerItem.fecha_fin ? ` → ${Fecha(tallerItem.fecha_fin)}` : ''}
         </li>
-        <li className="rounded-full border border-[#ECE4E7] bg-[#FCFAF2] px-3 py-1">{tallerItem.modalidad}</li>
-        <li className="rounded-full border border-[#ECE4E7] bg-[#FCFAF2] px-3 py-1">
-          {tallerItem.actividades} actividades
+        <li className={chipModalidad}>{tallerItem.modalidad}</li>
+        <li className={chipConteo}>
+          {tallerItem.actividades} fichas
         </li>
       </ul>
-      <button type="button" className={actionLink + ' mt-4'} onClick={onAbrir}>
-        {terminado ? 'Ver taller (solo lectura) →' : 'Abrir taller →'}
-      </button>
+      {inscrito && (
+        <button type="button" className={actionLink + ' mt-4'} onClick={onAbrir}>
+          {terminado ? 'Ver curso (solo lectura) →' : 'Abrir curso →'}
+        </button>
+      )}
+      { !inscrito && (
+        <div className="mt-4 flex flex-wrap items-center gap-4">
+          {solicitud === 'Pendiente' ? (
+            <p className="text-[13px] leading-relaxed text-[#766C72]">
+              Tu solicitud está en revisión: la especialista te avisará cuando la resuelva.
+            </p>
+          ) : (
+            <button type="button" className={primaryChico} disabled={solicitando} onClick={onSolicitar}>
+              {solicitando ? 'Enviando solicitud…' : solicitud === 'Rechazada' ? 'Volver a solicitar' : 'Solicitar ingresar'}
+            </button>
+          )}
+          <button type="button" className={actionLink} onClick={onPrevia}>
+            <IconEye size={14} aria-hidden /> Ver vista previa
+          </button>
+        </div>
+      )}
     </article>
   )
 }
@@ -191,11 +227,13 @@ function FilaEnvio({ token, envio, onCambio }) {
 export default function MisTalleres({ token }) {
   const [talleres, setTalleres] = useState(null)
   const [error, setError] = useState('')
+  const [exito, setExito] = useState('')
   const [tallerId, setTallerId] = useState(null)
   const [taller, setTaller] = useState(null)
   const [formulario, setFormulario] = useState(null) // { id_actividad, comentario, archivo }
   const [enviando, setEnviando] = useState(false)
-  const [exito, setExito] = useState('')
+  const [solicitando, setSolicitando] = useState(null) // id del curso con solicitud en vuelo
+  const [previa, setPrevia] = useState(null) // id del curso que se está previsualizando
 
   useEffect(() => {
     let vigente = true
@@ -220,6 +258,28 @@ export default function MisTalleres({ token }) {
     setTaller(detalle)
   }
 
+  // The catalog behind the detail (and behind the preview) follows every request.
+  async function refrescarLista() {
+    const lista = await fetchWorkshops(token)
+    setTalleres(lista)
+  }
+
+  // The patient asks to join a published course; the specialist decides later.
+  async function solicitar(curso) {
+    setError('')
+    setExito('')
+    setSolicitando(curso.id)
+    try {
+      await requestJoin(token, curso.id)
+      setExito(`Solicitud enviada para «${curso.nombre}». La especialista la revisará y te avisará.`)
+      await refrescarLista()
+    } catch (failure) {
+      setError(failure.message)
+    } finally {
+      setSolicitando(null)
+    }
+  }
+
   async function enviar(event, actividad) {
     event.preventDefault()
     setEnviando(true)
@@ -240,45 +300,47 @@ export default function MisTalleres({ token }) {
     }
   }
 
+  // Before entering a course: only the fichas marked for preview, plus the join request.
+  if (previa !== null) {
+    return (
+      <VistaPreviaCurso token={token} tallerId={previa} solicitable
+        onSolicitud={refrescarLista}
+        onVolver={() => { setPrevia(null); setError(''); setExito('') }} />
+    )
+  }
+
   if (tallerId !== null) {
-    if (!taller) return <p className="text-sm text-[#766C72]">{error || 'Cargando taller…'}</p>
+    if (!taller) return <p className="text-sm text-[#766C72]">{error || 'Cargando el curso…'}</p>
     const cerrado = taller.estado === 'Cerrado'
-    // Only other editions this patient enrolled in, never someone else's workshops.
-    const otrasEdiciones = (talleres || []).filter(item => item.id !== taller.id && taller.tema && item.tema
-      && String(item.tema).trim().toLowerCase() === String(taller.tema).trim().toLowerCase())
     return (
       <div className="space-y-5">
         <button type="button" onClick={() => { setTallerId(null); setError(''); setExito('') }} className={actionLink}>
-          <IconArrowLeft size={18} aria-hidden /> Volver a mis talleres
+          <IconArrowLeft size={18} aria-hidden /> Volver a mis cursos
         </button>
 
         <section className={banner}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className={eyebrow}>{cerrado ? 'MI TALLER · HISTORIAL' : 'MI TALLER'}</p>
+            <p className={eyebrow}>{cerrado ? 'MI CURSO · HISTORIAL' : 'MI CURSO'}</p>
             <span className="flex flex-wrap items-center gap-2">
-              {taller.serie && <span className={pillTerminado}>{taller.serie}</span>}
-              <span className={taller.estado === 'Publicado' ? pill : pillLavanda}>{taller.estado}</span>
+              {/* Patients never see "Publicado": reaching this detail already means it is. */}
+              {cerrado && <span className={pillTerminado}>Terminado</span>}
             </span>
           </div>
           <h2 className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">{taller.nombre}</h2>
           {taller.descripcion && <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6F636B]">{taller.descripcion}</p>}
-          {otrasEdiciones.length > 0 && (
-            <p className="mt-3 flex flex-wrap items-center gap-2 text-[13px] text-[#6F636B]">
-              Otras ediciones en las que estás:
-              {otrasEdiciones.map(otra => (
-                <button key={otra.id} type="button" className={actionLink}
-                  onClick={() => { setError(''); setExito(''); setTallerId(otra.id) }}>
-                  {otra.serie || otra.nombre} →
-                </button>
+          {(taller.palabras_clave || []).length > 0 && (
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {taller.palabras_clave.map(palabra => (
+                <li key={palabra} className={chipPalabra}>{palabra}</li>
               ))}
-            </p>
+            </ul>
           )}
           <ul className="mt-4 flex flex-wrap gap-2 text-[11px] text-[#766C72]">
-            <li className="rounded-full border border-[#ECE4E7] bg-white px-3 py-1">
+            <li className={chipDuracion}>
               {Fecha(taller.fecha_inicio)}{taller.fecha_fin ? ` → ${Fecha(taller.fecha_fin)}` : ''}
             </li>
-            <li className="rounded-full border border-[#ECE4E7] bg-white px-3 py-1">{taller.modalidad}</li>
-            <li className="rounded-full border border-[#ECE4E7] bg-white px-3 py-1">
+            <li className={chipModalidad}>{taller.modalidad}</li>
+            <li className={chipConteo}>
               <IconUsersGroup size={12} aria-hidden className="mr-1 inline" />
               {(taller.participantes || []).length} participantes
             </li>
@@ -290,83 +352,72 @@ export default function MisTalleres({ token }) {
 
         {error && <p role="alert" className={errorClass}>{error}</p>}
         {exito && <p role="status" className={okClass}>{exito}</p>}
-        {cerrado && <p className={okClass}>Este taller terminó: lo conservas aquí como referencia y puedes consultar tus evidencias enviadas.</p>}
+        {cerrado && <p className={okClass}>Este curso terminó: lo conservas aquí como referencia y puedes consultar tus evidencias enviadas.</p>}
 
         <ul className="space-y-5">
           {(taller.actividades || []).map(actividad => {
             const misEnvios = actividad.mis_envios || []
             const activo = formulario && formulario.id_actividad === actividad.id_actividad
             return (
-              <li key={actividad.id_actividad} className={card}>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="flex flex-wrap items-center gap-2 text-base font-semibold text-[#40373C]">
-                    <IconSchool size={17} aria-hidden className="text-[#617223]" />
-                    {actividad.titulo}
-                    <span className={pill}>{actividad.tipo}</span>
-                  </p>
-                  {misEnvios.length > 0 && <span className={pillLavanda}><IconCheck size={13} aria-hidden /> Enviada</span>}
-                </div>
+              <li key={actividad.id_actividad}>
+                <Ficha token={token} ficha={actividad}>
+                  {actividad.tipo === 'Chat' && (
+                    <ChatFicha token={token} idActividad={actividad.id_actividad} cerrado={cerrado} />
+                  )}
 
-                {actividad.instrucciones && (
-                  <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#6F636B]">
-                    {actividad.instrucciones}
-                  </p>
-                )}
+                  {misEnvios.length > 0 && (
+                    <ul className="mt-4 space-y-2">
+                      {misEnvios.map(envio => (
+                        <FilaEnvio key={envio.id_evidencia} token={token} envio={envio} onCambio={recargar} />
+                      ))}
+                    </ul>
+                  )}
 
-                <RecursosApoyo token={token} recursos={actividad.recursos} />
+                  {!actividad.permite_archivo && TIPOS_EVIDENCIA.includes(actividad.tipo) && (
+                    <p className="mt-4 text-[13px] text-[#766C72]">Esta actividad no admite archivos.</p>
+                  )}
 
-                {misEnvios.length > 0 && (
-                  <ul className="mt-4 space-y-2">
-                    {misEnvios.map(envio => (
-                      <FilaEnvio key={envio.id_evidencia} token={token} envio={envio} onCambio={recargar} />
-                    ))}
-                  </ul>
-                )}
+                  {actividad.permite_archivo && actividad.estado === 'Activa' && !cerrado && !activo && (
+                    <button type="button" className={primary + ' mt-4'}
+                      onClick={() => setFormulario({ id_actividad: actividad.id_actividad, comentario: '', archivo: null })}>
+                      <IconSend size={17} aria-hidden /> {misEnvios.length ? 'Enviar otra evidencia' : 'Enviar mi evidencia'}
+                    </button>
+                  )}
 
-                {!actividad.permite_archivo && (
-                  <p className="mt-4 text-[13px] text-[#766C72]">Esta actividad no admite archivos.</p>
-                )}
-
-                {actividad.permite_archivo && actividad.estado === 'Activa' && !cerrado && !activo && (
-                  <button type="button" className={primary + ' mt-4'}
-                    onClick={() => setFormulario({ id_actividad: actividad.id_actividad, comentario: '', archivo: null })}>
-                    <IconSend size={17} aria-hidden /> {misEnvios.length ? 'Enviar otra evidencia' : 'Enviar mi evidencia'}
-                  </button>
-                )}
-
-                {activo && (
-                  <form onSubmit={event => enviar(event, actividad)} className="mt-4 grid gap-4 rounded-[16px] bg-[#FCFAF2] p-4">
-                    <SelectorArchivo
-                      id={`archivo-${actividad.id_actividad}`}
-                      etiqueta="Archivo (imagen PNG/JPG o PDF, hasta 10 MB)"
-                      archivo={formulario.archivo}
-                      onCambio={archivo => setFormulario(previo => ({ ...previo, archivo }))}
-                    />
-                    <div>
-                      <label className={label} htmlFor={`comentario-${actividad.id_actividad}`}>
-                        Comentario (opcional)
-                      </label>
-                      <textarea id={`comentario-${actividad.id_actividad}`} rows={3} maxLength={2000}
-                        value={formulario.comentario}
-                        onChange={event => setFormulario(previo => ({ ...previo, comentario: event.target.value }))}
-                        className={input} placeholder="Cuéntanos qué sentiste al hacerla" />
-                    </div>
-                    <div className="flex flex-wrap gap-3">
-                      <button type="submit" className={primary} disabled={enviando || !formulario.archivo}>
-                        <IconSend size={17} aria-hidden />
-                        {enviando ? 'Enviando a Drive…' : 'Publicar actividad y archivo'}
-                      </button>
-                      <button type="button" className={ghost}
-                        onClick={() => { setFormulario(null); setError('') }}>
-                        Cancelar
-                      </button>
-                    </div>
-                    <p className="text-[11px] leading-relaxed text-[#766C72]">
-                      Tu archivo se sube a Google Drive dentro de la carpeta de esta actividad. Solo tú y las
-                      especialistas pueden verlo desde ahí.
-                    </p>
-                  </form>
-                )}
+                  {activo && (
+                    <form onSubmit={event => enviar(event, actividad)} className="mt-4 grid gap-4 rounded-[16px] bg-[#FCFAF2] p-4">
+                      <SelectorArchivo
+                        id={`archivo-${actividad.id_actividad}`}
+                        etiqueta="Archivo (imagen PNG/JPG o PDF, hasta 10 MB)"
+                        archivo={formulario.archivo}
+                        onCambio={archivo => setFormulario(previo => ({ ...previo, archivo }))}
+                      />
+                      <div>
+                        <label className={label} htmlFor={`comentario-${actividad.id_actividad}`}>
+                          Comentario (opcional)
+                        </label>
+                        <textarea id={`comentario-${actividad.id_actividad}`} rows={3} maxLength={2000}
+                          value={formulario.comentario}
+                          onChange={event => setFormulario(previo => ({ ...previo, comentario: event.target.value }))}
+                          className={input} placeholder="Cuéntanos qué sentiste al hacerla" />
+                      </div>
+                      <div className="flex flex-wrap gap-3">
+                        <button type="submit" className={primary} disabled={enviando || !formulario.archivo}>
+                          <IconSend size={17} aria-hidden />
+                          {enviando ? 'Enviando a Drive…' : 'Publicar actividad y archivo'}
+                        </button>
+                        <button type="button" className={ghost}
+                          onClick={() => { setFormulario(null); setError('') }}>
+                          Cancelar
+                        </button>
+                      </div>
+                      <p className="text-[11px] leading-relaxed text-[#766C72]">
+                        Tu archivo se sube a Google Drive dentro de la carpeta de esta actividad. Solo tú y las
+                        especialistas pueden verlo desde ahí.
+                      </p>
+                    </form>
+                  )}
+                </Ficha>
               </li>
             )
           })}
@@ -376,7 +427,7 @@ export default function MisTalleres({ token }) {
           <section className={card + ' text-center'}>
             <h3 className="font-serif text-xl font-semibold text-[#40373C]">Todavía no hay actividades</h3>
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#766C72]">
-              Cuando tu especialista cree la primera actividad aparecerá aquí, con sus instrucciones.
+              Cuando tu especialista publique la primera ficha aparecerá aquí, con sus instrucciones.
             </p>
           </section>
         )}
@@ -384,43 +435,79 @@ export default function MisTalleres({ token }) {
     )
   }
 
-  const vigentes = (talleres || []).filter(item => item.estado !== 'Cerrado')
-  const historial = (talleres || []).filter(item => item.estado === 'Cerrado')
+  const inscritos = (talleres || []).filter(item => item.inscrito)
+  const vigentes = inscritos.filter(item => item.estado !== 'Cerrado')
+  const historial = inscritos.filter(item => item.estado === 'Cerrado')
+  const disponibles = (talleres || []).filter(item => !item.inscrito)
 
   return (
     <div className="space-y-5">
       <section className={banner}>
-        <p className={eyebrow}>MIS TALLERES</p>
+        <p className={eyebrow}>MIS CURSOS</p>
         <h2 className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">Practica a tu ritmo</h2>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6F636B]">
-          Estos son los talleres en los que estás inscrita. En cada uno encuentras actividades para practicar y
-          enviar tus evidencias, sin evaluaciones ni fechas límite.
+          Abre tus cursos para practicar y enviar tus evidencias, sin evaluaciones ni fechas límite. Si ves un
+          curso disponible que te interesa, solicita ingresar y tu especialista revisará tu solicitud.
         </p>
       </section>
 
       {error && <p role="alert" className={errorClass}>{error}</p>}
+      {exito && <p role="status" className={okClass}>{exito}</p>}
 
-      {talleres === null && <p className="text-sm text-[#766C72]">Cargando tus talleres…</p>}
+      {talleres === null && <p className="text-sm text-[#766C72]">Cargando tus cursos…</p>}
 
       {talleres !== null && talleres.length === 0 && (
         <section className={card + ' text-center'}>
           <span className="mx-auto grid size-12 place-items-center rounded-[14px] bg-[#ECEFDF] text-[#617223]" aria-hidden>
             <IconSchool size={22} stroke={1.5} />
           </span>
-          <h3 className="mt-4 font-serif text-xl font-semibold text-[#40373C]">Aún no estás en un taller</h3>
+          <h3 className="mt-4 font-serif text-xl font-semibold text-[#40373C]">Aún no hay cursos</h3>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#766C72]">
-            Pídele a tu especialista que te inscriba en uno y aquí aparecerán sus actividades.
+            Cuando tu especialista publique un curso aparecerá aquí para que puedas solicitar ingresar.
           </p>
         </section>
       )}
 
       {vigentes.length > 0 && (
-        <div className="grid gap-5 lg:grid-cols-2">
-          {vigentes.map(tallerItem => (
-            <TarjetaTaller key={tallerItem.id} tallerItem={tallerItem}
-              onAbrir={() => { setError(''); setExito(''); setTallerId(tallerItem.id) }} />
-          ))}
-        </div>
+        <section aria-labelledby="mis-cursos-title" className="space-y-4">
+          <div>
+            <p className={eyebrow}>MIS CURSOS</p>
+            <h3 id="mis-cursos-title" className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">
+              En los que estás inscrita
+            </h3>
+          </div>
+          <div className="grid gap-5 lg:grid-cols-2">
+            {vigentes.map(tallerItem => (
+              <TarjetaCurso key={tallerItem.id} tallerItem={tallerItem} solicitando={solicitando === tallerItem.id}
+                onAbrir={() => { setError(''); setExito(''); setTallerId(tallerItem.id) }}
+                onSolicitar={() => solicitar(tallerItem)}
+                onPrevia={() => { setError(''); setExito(''); setPrevia(tallerItem.id) }} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {disponibles.length > 0 && (
+        <section aria-labelledby="disponibles-title" className="space-y-4 pt-2">
+          <div>
+            <p className={eyebrow}>CURSOS DISPONIBLES</p>
+            <h3 id="disponibles-title" className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">
+              Pide ingresar a un curso
+            </h3>
+            <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-[#766C72]">
+              Estos cursos están abiertos: revísalos en vista previa, solicita unirte y tu especialista aceptará o
+              rechazará tu solicitud.
+            </p>
+          </div>
+          <div className="grid gap-5 lg:grid-cols-2">
+            {disponibles.map(tallerItem => (
+              <TarjetaCurso key={tallerItem.id} tallerItem={tallerItem} solicitando={solicitando === tallerItem.id}
+                onAbrir={() => { setError(''); setExito(''); setTallerId(tallerItem.id) }}
+                onSolicitar={() => solicitar(tallerItem)}
+                onPrevia={() => { setError(''); setExito(''); setPrevia(tallerItem.id) }} />
+            ))}
+          </div>
+        </section>
       )}
 
       {historial.length > 0 && (
@@ -428,7 +515,7 @@ export default function MisTalleres({ token }) {
           <div>
             <p className={eyebrow}>HISTORIAL</p>
             <h3 id="historial-title" className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">
-              Talleres terminados
+              Cursos terminados
             </h3>
             <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-[#766C72]">
               Se conservan como referencia futura: puedes volver a ver sus instrucciones, recursos de apoyo y tus
@@ -437,8 +524,10 @@ export default function MisTalleres({ token }) {
           </div>
           <div className="grid gap-5 lg:grid-cols-2">
             {historial.map(tallerItem => (
-              <TarjetaTaller key={tallerItem.id} tallerItem={tallerItem}
-                onAbrir={() => { setError(''); setExito(''); setTallerId(tallerItem.id) }} />
+              <TarjetaCurso key={tallerItem.id} tallerItem={tallerItem} solicitando={solicitando === tallerItem.id}
+                onAbrir={() => { setError(''); setExito(''); setTallerId(tallerItem.id) }}
+                onSolicitar={() => solicitar(tallerItem)}
+                onPrevia={() => { setError(''); setExito(''); setPrevia(tallerItem.id) }} />
             ))}
           </div>
         </section>

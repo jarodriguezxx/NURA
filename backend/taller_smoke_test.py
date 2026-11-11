@@ -146,8 +146,32 @@ class TallerTests(unittest.TestCase):
         return response.json()
 
     def inscribir(self, token, id_taller, correo=None):
-        return self.client.post(f"/api/v1/workshops/{id_taller}/participants",
-                                json={"correo": correo or self.correo}, headers=self.auth(token))
+        """Request + accept in one step: the new equivalent of the old manual enrollment.
+
+        Returns the first failing response as soon as one appears (409 duplicated, full or
+        closed), otherwise the accept response (200).
+        """
+        solicitud = self.solicitar(id_taller, correo)
+        if solicitud.status_code != 201:
+            return solicitud
+        return self.decide(token, id_taller, self.id_paciente(correo), "aceptar")
+
+    def solicitar(self, id_taller, correo=None):
+        """The patient asks to join a course; she always identifies herself with her own JWT."""
+        paciente = self.sesion(correo or self.correo)
+        return self.client.post(f"/api/v1/workshops/{id_taller}/requests", headers=self.auth(paciente))
+
+    def decide(self, token, id_taller, id_paciente, accion):
+        return self.client.patch(f"/api/v1/workshops/{id_taller}/requests/{id_paciente}",
+                                 json={"accion": accion}, headers=self.auth(token))
+
+    def id_paciente(self, correo=None):
+        destino = (correo or self.correo).strip().lower()
+        with connection() as conn:
+            fila = conn.execute("SELECT id_usuario FROM public.usuario WHERE lower(correo) = %s",
+                                (destino,)).fetchone()
+        self.assertIsNotNone(fila, f"No existe la paciente {destino}")
+        return fila["id_usuario"]
 
     def enviar(self, token, id_actividad, nombre="foto.png", contenido=PNG, mime="image/png", comentario=None):
         data = {"comentario": comentario} if comentario else {}
@@ -164,7 +188,7 @@ class TallerTests(unittest.TestCase):
                                        json={"estado": "Activa"}, headers=self.auth(especialista))
         self.assertEqual(habilitada.status_code, 200, habilitada.text)
         paciente = self.paciente()
-        self.assertEqual(self.inscribir(especialista, taller["id"]).status_code, 201)
+        self.assertEqual(self.inscribir(especialista, taller["id"]).status_code, 200)
         return especialista, taller, habilitada.json(), paciente
 
     def evidencias(self, id_actividad=None):
@@ -181,7 +205,16 @@ class TallerTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/v1/workshops").status_code, 401)
         self.assertEqual(self.client.post("/api/v1/workshops", json=payload).status_code, 401)
         self.assertEqual(self.client.get("/api/v1/workshops/1").status_code, 401)
+        self.assertEqual(self.client.get("/api/v1/workshops/1/preview").status_code, 401)
+        self.assertEqual(self.client.put("/api/v1/workshops/1/activities/order",
+                                         json={"ids": [1]}).status_code, 401)
+        self.assertEqual(self.client.post("/api/v1/workshops/1/requests").status_code, 401)
+        self.assertEqual(self.client.patch("/api/v1/workshops/1/requests/1",
+                                           json={"accion": "aceptar"}).status_code, 401)
         self.assertEqual(self.client.get("/api/v1/activities/1/submissions").status_code, 401)
+        self.assertEqual(self.client.get("/api/v1/activities/1/comments").status_code, 401)
+        self.assertEqual(self.client.post("/api/v1/activities/1/comments",
+                                          json={"texto": "Hola"}).status_code, 401)
         self.assertEqual(self.client.get("/api/v1/patients").status_code, 401)
         self.assertEqual(self.client.delete("/api/v1/activities/1").status_code, 401)
         self.assertEqual(self.client.post("/api/v1/activities/1/resources/link",
@@ -205,10 +238,16 @@ class TallerTests(unittest.TestCase):
         self.assertEqual(self.client.post("/api/v1/workshops", json=payload,
                                          headers=self.auth(paciente)).status_code, 403)
         self.assertEqual(self.client.get("/api/v1/patients", headers=self.auth(paciente)).status_code, 403)
+        # Patients never resolve requests: that decision belongs to the specialist.
+        self.assertEqual(self.client.patch("/api/v1/workshops/1/requests/1",
+                                           json={"accion": "aceptar"},
+                                           headers=self.auth(paciente)).status_code, 403)
         self.assertEqual(self.client.get("/api/v1/activities/1/submissions",
                                         headers=self.auth(paciente)).status_code, 403)
         self.assertEqual(self.client.delete("/api/v1/activities/1",
                                            headers=self.auth(paciente)).status_code, 403)
+        self.assertEqual(self.client.put("/api/v1/workshops/1/activities/order", json={"ids": [1]},
+                                         headers=self.auth(paciente)).status_code, 403)
         self.assertEqual(self.client.post("/api/v1/activities/1/resources/link",
                                           json={"nombre": "Video", "url": "https://youtu.be/abc12345xyz"},
                                           headers=self.auth(paciente)).status_code, 403)
@@ -267,45 +306,95 @@ class TallerTests(unittest.TestCase):
         self.assertEqual(self.client.patch(f"/api/v1/activities/{actividad['id_actividad']}", json={},
                                            headers=self.auth(especialista)).status_code, 422)
 
-    def test_enrollment_capacity_duplicates_and_unroll(self):
+    def test_join_requests_capacity_duplicates_and_unroll(self):
         especialista = self.especialista()
         taller = self.crear_taller(especialista, cupo_maximo=1)
         primera = self.paciente("Primera Paciente")
         correo_primera = self.correo
         segunda = self.paciente("Segunda Paciente")
         correo_segunda = self.correo
+        id_primera = self.id_paciente(correo_primera)
+        id_segunda = self.id_paciente(correo_segunda)
 
-        self.assertEqual(self.inscribir(especialista, taller["id"], correo_primera).status_code, 201)
-        self.assertEqual(self.inscribir(especialista, taller["id"], correo_primera).status_code, 409)
-        # The only seat is taken: a second, existing patient cannot enter either.
-        self.assertEqual(self.inscribir(especialista, taller["id"], correo_segunda).status_code, 409)
-        self.assertEqual(self.inscribir(especialista, taller["id"], "fantasma@cuentas.nura.dev").status_code, 404)
+        # The patient asks: the request waits for the specialist, idempotently.
+        self.assertEqual(self.solicitar(taller["id"], correo_primera).status_code, 201)
+        self.assertEqual(self.solicitar(taller["id"], correo_primera).status_code, 201)
+        pendientes = self.client.get(f"/api/v1/workshops/{taller['id']}",
+                                     headers=self.auth(especialista)).json()["solicitudes"]
+        self.assertEqual([solicitud["id"] for solicitud in pendientes], [id_primera])
 
-        # Only the enrolled patient sees the workshop; the other one sees nothing.
-        self.assertEqual(len(self.client.get("/api/v1/workshops", headers=self.auth(primera)).json()), 1)
-        self.assertEqual(len(self.client.get("/api/v1/workshops", headers=self.auth(segunda)).json()), 0)
+        # Not accepted yet: the detail stays closed to her, but the catalog shows the course.
         self.assertEqual(self.client.get(f"/api/v1/workshops/{taller['id']}",
-                                        headers=self.auth(segunda)).status_code, 404)
+                                         headers=self.auth(primera)).status_code, 404)
+        catalogo = self.client.get("/api/v1/workshops", headers=self.auth(primera)).json()
+        propia = next(item for item in catalogo if item["id"] == taller["id"])
+        self.assertFalse(propia["inscrito"])
+        self.assertEqual(propia["solicitud"], "Pendiente")
 
+        # Accepting takes the only seat and empties the pending list.
+        aceptada = self.decide(especialista, taller["id"], id_primera, "aceptar")
+        self.assertEqual(aceptada.status_code, 200, aceptada.text)
+        self.assertEqual(aceptada.json()["inscritas"], 1)
+        detalle = self.client.get(f"/api/v1/workshops/{taller['id']}",
+                                  headers=self.auth(especialista)).json()
+        self.assertEqual([p["id"] for p in detalle["participantes"]], [id_primera])
+        self.assertEqual(detalle["solicitudes"], [])
+        catalogo = self.client.get("/api/v1/workshops", headers=self.auth(primera)).json()
+        self.assertTrue(next(item for item in catalogo if item["id"] == taller["id"])["inscrito"])
+
+        # Duplicating is refused; a second request is filed but never accepted: the course is full.
+        self.assertEqual(self.solicitar(taller["id"], correo_primera).status_code, 409)
+        self.assertEqual(self.solicitar(taller["id"], correo_segunda).status_code, 201)
+        lleno = self.decide(especialista, taller["id"], id_segunda, "aceptar")
+        self.assertEqual(lleno.status_code, 409, lleno.text)
+
+        # A rejection lets her ask again later; the catalog carries the state for her UI.
+        rechazo = self.decide(especialista, taller["id"], id_segunda, "rechazar")
+        self.assertEqual(rechazo.status_code, 200, rechazo.text)
+        catalogo = self.client.get("/api/v1/workshops", headers=self.auth(segunda)).json()
+        self.assertEqual(next(item for item in catalogo if item["id"] == taller["id"])["solicitud"],
+                         "Rechazada")
+        self.assertEqual(self.solicitar(taller["id"], correo_segunda).status_code, 201)
+        catalogo = self.client.get("/api/v1/workshops", headers=self.auth(segunda)).json()
+        self.assertEqual(next(item for item in catalogo if item["id"] == taller["id"])["solicitud"],
+                         "Pendiente")
+
+        # Only specialists decide, and only pending requests can be resolved.
+        self.assertEqual(self.decide(segunda, taller["id"], id_primera, "aceptar").status_code, 403)
+        self.assertEqual(self.decide(especialista, taller["id"], id_primera, "aceptar").status_code, 404)
+        self.assertEqual(self.decide(especialista, taller["id"], 999999, "rechazar").status_code, 404)
+
+        # The badge on the specialist's course list counts the pending requests.
+        lista = self.client.get("/api/v1/workshops", headers=self.auth(especialista)).json()
+        self.assertEqual(next(item for item in lista if item["id"] == taller["id"])["solicitudes"], 1)
+
+        # Dropping a participant frees the seat and closes the detail; she may return afterwards.
         self.assertEqual(self.client.delete(f"/api/v1/workshops/{taller['id']}/participants/999999",
-                                           headers=self.auth(especialista)).status_code, 404)
-        with connection() as conn:
-            id_paciente = conn.execute("SELECT id_usuario FROM public.usuario WHERE lower(correo) = %s",
-                                       (correo_primera,)).fetchone()["id_usuario"]
-        baja = self.client.delete(f"/api/v1/workshops/{taller['id']}/participants/{id_paciente}",
+                                            headers=self.auth(especialista)).status_code, 404)
+        baja = self.client.delete(f"/api/v1/workshops/{taller['id']}/participants/{id_primera}",
                                   headers=self.auth(especialista))
         self.assertEqual(baja.status_code, 200, baja.text)
         self.assertEqual(self.client.get(f"/api/v1/workshops/{taller['id']}",
-                                        headers=self.auth(primera)).status_code, 404)
-        # After the drop the seat is free again and the same patient can return.
-        self.assertEqual(self.inscribir(especialista, taller["id"], correo_primera).status_code, 201)
+                                         headers=self.auth(primera)).status_code, 404)
+        self.assertEqual(self.solicitar(taller["id"], correo_primera).status_code, 201)
+        volver = self.decide(especialista, taller["id"], id_primera, "aceptar")
+        self.assertEqual(volver.status_code, 200, volver.text)
 
-    def test_closed_workshop_rejects_enrollments(self):
+    def test_join_requests_need_a_published_course(self):
         especialista = self.especialista()
-        taller = self.crear_taller(especialista, estado="Cerrado")
-        self.paciente()
-        respuesta = self.inscribir(especialista, taller["id"])
-        self.assertEqual(respuesta.status_code, 409, respuesta.text)
+        cerrado = self.crear_taller(especialista, estado="Cerrado")
+        borrador = self.crear_taller(especialista, estado="Borrador")
+        paciente = self.paciente()
+
+        # Drafts and closed courses stay out of the catalog and refuse new requests.
+        self.assertEqual(self.solicitar(cerrado["id"]).status_code, 409)
+        self.assertEqual(self.solicitar(borrador["id"]).status_code, 409)
+        catalogo = self.client.get("/api/v1/workshops", headers=self.auth(paciente)).json()
+        self.assertNotIn(cerrado["id"], [item["id"] for item in catalogo])
+        self.assertNotIn(borrador["id"], [item["id"] for item in catalogo])
+        # A draft detail never opens for patients, request or no request.
+        self.assertEqual(self.client.get(f"/api/v1/workshops/{borrador['id']}",
+                                         headers=self.auth(paciente)).status_code, 404)
 
     def test_evidence_upload_reaches_drive_and_is_listed(self):
         especialista, taller, actividad, paciente = self.flujo()
@@ -422,17 +511,28 @@ class TallerTests(unittest.TestCase):
         self.assertEqual(len(self.drive.borrados), 1)
         self.assertEqual(self.evidencias(actividad["id_actividad"]), 0)
 
-    def test_patient_list_shows_only_published_enrolled_workshops(self):
+    def test_patient_list_shows_the_published_catalog_and_enrollments(self):
         especialista = self.especialista()
         borrador = self.crear_taller(especialista, estado="Borrador")
         publicado = self.crear_taller(especialista, estado="Publicado", nombre="Taller publicado")
         paciente = self.paciente()
-        self.assertEqual(self.inscribir(especialista, publicado["id"]).status_code, 201)
 
+        # Before any request the published course is already in her catalog, not enrolled.
+        # (The database is shared: only this test's workshops are checked.)
         lista = self.client.get("/api/v1/workshops", headers=self.auth(paciente)).json()
-        self.assertEqual([item["id"] for item in lista], [publicado["id"]])
+        propios = [item for item in lista if item["id"] in (borrador["id"], publicado["id"])]
+        self.assertEqual([item["id"] for item in propios], [publicado["id"]])
+        self.assertFalse(propios[0]["inscrito"])
+        self.assertIsNone(propios[0]["solicitud"])
+
+        self.assertEqual(self.inscribir(especialista, publicado["id"]).status_code, 200)
+        lista = self.client.get("/api/v1/workshops", headers=self.auth(paciente)).json()
+        propios = [item for item in lista if item["id"] in (borrador["id"], publicado["id"])]
+        self.assertEqual([item["id"] for item in propios], [publicado["id"]])
+        self.assertTrue(propios[0]["inscrito"])
+        # The draft is never in her catalog nor in her detail.
         self.assertEqual(self.client.get(f"/api/v1/workshops/{borrador['id']}",
-                                        headers=self.auth(paciente)).status_code, 404)
+                                         headers=self.auth(paciente)).status_code, 404)
         # The specialist sees every workshop, drafts included (the database is shared across tests).
         especialista_ids = {item["id"] for item in
                             self.client.get("/api/v1/workshops", headers=self.auth(especialista)).json()}
@@ -446,7 +546,7 @@ class TallerTests(unittest.TestCase):
         borrador = self.crear_actividad(especialista, taller["id"], titulo="Preparada con antelación")
         self.assertEqual(borrador["estado"], "Borrador")  # new activities are prepared in advance, unseen
         paciente = self.paciente()
-        self.assertEqual(self.inscribir(especialista, taller["id"]).status_code, 201)
+        self.assertEqual(self.inscribir(especialista, taller["id"]).status_code, 200)
 
         def detalle(token):
             return self.client.get(f"/api/v1/workshops/{taller['id']}", headers=self.auth(token)).json()
@@ -681,70 +781,346 @@ class TallerTests(unittest.TestCase):
         self.assertEqual(sin_archivo.status_code, 404, sin_archivo.text)
         self.assertEqual(self.client.get(url + "/archivo").status_code, 401)
 
-    def test_editions_number_per_theme(self):
+    def test_keywords_chips_on_create_edit_and_public_views(self):
+        """The old \"tema\" is now up to ten keyword chips, shown in catalog and preview."""
         especialista = self.especialista()
-        tema = f"Nutrición {uuid.uuid4().hex[:6]}"  # unique: the database is shared across tests
-        primera = self.crear_taller(especialista, nombre="Primera edición", tema=tema)
-        self.assertEqual(primera["edicion"], 1)
-        self.assertEqual(primera["serie"], f"{tema} · Edición 1")
-        segunda = self.crear_taller(especialista, nombre="Segunda edición", tema=tema.lower())
-        self.assertEqual(segunda["edicion"], 2)  # themes match ignoring case
-        sin_tema = self.crear_taller(especialista, nombre="Sin tema")
-        self.assertIsNone(sin_tema["edicion"])
-        self.assertIsNone(sin_tema["serie"])
+        creado = self.crear_taller(especialista, nombre="Curso con palabras clave",
+                                   palabras_clave=["Apetito", "ansiedad", "Comida consciente"])
+        self.assertEqual(creado["palabras_clave"], ["Apetito", "ansiedad", "Comida consciente"])
+        # The old edition numbering is gone from the payload.
+        self.assertNotIn("tema", creado)
+        self.assertNotIn("edicion", creado)
+        self.assertNotIn("serie", creado)
 
-        # Re-saving the same theme (along a real change) never renumbers an edition.
-        igual = self.client.patch(f"/api/v1/workshops/{primera['id']}",
-                                  json={"tema": tema, "nombre": "Primera edición editada"},
-                                  headers=self.auth(especialista))
-        self.assertEqual(igual.status_code, 200, igual.text)
-        self.assertEqual(igual.json()["edicion"], 1)
-        # A payload that changes nothing at all is rejected, exactly like an empty PATCH.
-        mismo = self.client.patch(f"/api/v1/workshops/{primera['id']}", json={"tema": tema},
-                                  headers=self.auth(especialista))
-        self.assertEqual(mismo.status_code, 422, mismo.text)
+        # The chips reach the patient catalog.
+        paciente = self.paciente()
+        catalogo = self.client.get("/api/v1/workshops", headers=self.auth(paciente)).json()
+        propio = next(item for item in catalogo if item["id"] == creado["id"])
+        self.assertEqual(propio["palabras_clave"], ["Apetito", "ansiedad", "Comida consciente"])
 
-        # Moving a workshop into a theme assigns it the next edition of that theme.
-        movido = self.client.patch(f"/api/v1/workshops/{sin_tema['id']}", json={"tema": tema},
+        # And the preview, which is what a not-yet-enrolled patient reads first.
+        vista = self.client.get(f"/api/v1/workshops/{creado['id']}/preview", headers=self.auth(paciente))
+        self.assertEqual(vista.status_code, 200, vista.text)
+        self.assertEqual(vista.json()["palabras_clave"], ["Apetito", "ansiedad", "Comida consciente"])
+
+        # Editing replaces the whole list; duplicates are dropped ignoring case.
+        editado = self.client.patch(f"/api/v1/workshops/{creado['id']}",
+                                    json={"palabras_clave": [" Sueño ", "sueño", "Rutina"]},
+                                    headers=self.auth(especialista))
+        self.assertEqual(editado.status_code, 200, editado.text)
+        self.assertEqual(editado.json()["palabras_clave"], ["Sueño", "Rutina"])
+
+        # Ten chips is the cap, and each one is capped at thirty characters.
+        diez = [f"palabra{n}" for n in range(1, 11)]
+        lleno = self.client.patch(f"/api/v1/workshops/{creado['id']}",
+                                  json={"palabras_clave": diez}, headers=self.auth(especialista))
+        self.assertEqual(lleno.status_code, 200, lleno.text)
+        self.assertEqual(lleno.json()["palabras_clave"], diez)
+        once = self.client.patch(f"/api/v1/workshops/{creado['id']}",
+                                 json={"palabras_clave": diez + ["una más"]},
+                                 headers=self.auth(especialista))
+        self.assertEqual(once.status_code, 422, once.text)
+        larga = self.client.patch(f"/api/v1/workshops/{creado['id']}",
+                                  json={"palabras_clave": ["x" * 31]}, headers=self.auth(especialista))
+        self.assertEqual(larga.status_code, 422, larga.text)
+        # Blanks never become keywords: trimming them leaves the list empty (200, not 422).
+        vacias = self.client.patch(f"/api/v1/workshops/{creado['id']}",
+                                   json={"palabras_clave": ["   "]}, headers=self.auth(especialista))
+        self.assertEqual(vacias.status_code, 200, vacias.text)
+        self.assertEqual(vacias.json()["palabras_clave"], [])
+
+    def test_reorder_activities_saves_the_full_list(self):
+        """The specialist drops the fichas into their final order (drag & drop or arrows)."""
+        especialista = self.especialista()
+        taller = self.crear_taller(especialista)
+        primera = self.crear_actividad(especialista, taller["id"], titulo="Primera ficha")
+        segunda = self.crear_actividad(especialista, taller["id"], titulo="Segunda ficha",
+                                       tipo="Contenido")
+        tercera = self.crear_actividad(especialista, taller["id"], titulo="Tercera ficha", tipo="Nota")
+
+        def orden_vista(token, ruta=""):
+            detalle = self.client.get(f"/api/v1/workshops/{taller['id']}{ruta}",
+                                      headers=self.auth(token))
+            self.assertEqual(detalle.status_code, 200, detalle.text)
+            return [ficha["id_actividad"] for ficha in detalle.json()["actividades"]]
+
+        ids = [primera["id_actividad"], segunda["id_actividad"], tercera["id_actividad"]]
+        # New fichas land at the end of the flow.
+        self.assertEqual(orden_vista(especialista), ids)
+
+        # The specialist reverses the flow: the complete list of ids, in one shot.
+        invertido = [ids[2], ids[1], ids[0]]
+        cambio = self.client.put(f"/api/v1/workshops/{taller['id']}/activities/order",
+                                 json={"ids": invertido}, headers=self.auth(especialista))
+        self.assertEqual(cambio.status_code, 200, cambio.text)
+        self.assertEqual(cambio.json()["orden"], invertido)
+        self.assertEqual(orden_vista(especialista), invertido)
+
+        # The enrolled patient reads the same order back once the fichas are active.
+        paciente = self.paciente()
+        self.assertEqual(self.inscribir(especialista, taller["id"]).status_code, 200)
+        self.assertEqual(orden_vista(paciente), [])
+
+        # The preview follows the same order for whoever is not in yet.
+        for ficha_id in ids:
+            habilitada = self.client.patch(f"/api/v1/activities/{ficha_id}",
+                                           json={"estado": "Activa", "vista_previa": True},
+                                           headers=self.auth(especialista))
+            self.assertEqual(habilitada.status_code, 200, habilitada.text)
+        self.assertEqual(orden_vista(paciente), invertido)
+        previa = self.client.get(f"/api/v1/workshops/{taller['id']}/preview",
+                                 headers=self.auth(paciente))
+        self.assertEqual([ficha["id_actividad"] for ficha in previa.json()["actividades"]], invertido)
+
+        # A list that does not match the course (stale or someone else's ficha) asks for a reload.
+        ajeno = self.client.put(f"/api/v1/workshops/{taller['id']}/activities/order",
+                                json={"ids": [ids[0]]}, headers=self.auth(especialista))
+        self.assertEqual(ajeno.status_code, 409, ajeno.text)
+        repetido = self.client.put(f"/api/v1/workshops/{taller['id']}/activities/order",
+                                   json={"ids": [ids[0], ids[0], ids[1], ids[2]]},
                                    headers=self.auth(especialista))
-        self.assertEqual(movido.status_code, 200, movido.text)
-        self.assertEqual(movido.json()["edicion"], 3)
-        self.assertEqual(movido.json()["serie"], f"{tema} · Edición 3")
-
-        # Clearing the theme clears the edition too.
-        vacio = self.client.patch(f"/api/v1/workshops/{sin_tema['id']}", json={"tema": "  "},
-                                  headers=self.auth(especialista))
-        self.assertEqual(vacio.status_code, 200, vacio.text)
-        self.assertIsNone(vacio.json()["edicion"])
-        self.assertIsNone(vacio.json()["serie"])
+        self.assertEqual(repetido.status_code, 422, repetido.text)
+        inexistente = self.client.put("/api/v1/workshops/999999/activities/order",
+                                      json={"ids": [1]}, headers=self.auth(especialista))
+        self.assertEqual(inexistente.status_code, 404, inexistente.text)
+        # A failed save leaves the stored order untouched.
+        self.assertEqual(orden_vista(especialista), invertido)
 
     def test_history_shows_only_workshops_the_patient_enrolled_in(self):
         especialista = self.especialista()
-        tema = f"Serie {uuid.uuid4().hex[:6]}"
-        primera = self.crear_taller(especialista, nombre="Serie primera edición", tema=tema)
-        segunda = self.crear_taller(especialista, nombre="Serie segunda edición", tema=tema)
+        serie = f"Serie {uuid.uuid4().hex[:6]}"  # unique: the database is shared across tests
+        primera = self.crear_taller(especialista, nombre=f"{serie} primera parte",
+                                    palabras_clave=[serie])
+        segunda = self.crear_taller(especialista, nombre=f"{serie} segunda parte",
+                                    palabras_clave=[serie])
         paciente = self.paciente()
         correo_paciente = self.correo
         otra = self.paciente("Otra Paciente")
         correo_otra = self.correo
-        self.assertEqual(self.inscribir(especialista, primera["id"], correo_paciente).status_code, 201)
-        self.assertEqual(self.inscribir(especialista, segunda["id"], correo_otra).status_code, 201)
+        self.assertEqual(self.inscribir(especialista, primera["id"], correo_paciente).status_code, 200)
+        self.assertEqual(self.inscribir(especialista, segunda["id"], correo_otra).status_code, 200)
 
         # Both editions finish; each patient keeps only the one she belonged to.
         with connection() as conn:
             conn.execute("UPDATE public.taller SET estado = 'Cerrado' WHERE id_taller IN (%s, %s)",
                          (primera["id"], segunda["id"]))
 
+        # The shared catalog may hold other courses: only these two editions are checked.
         lista = self.client.get("/api/v1/workshops", headers=self.auth(paciente)).json()
-        self.assertEqual([item["id"] for item in lista], [primera["id"]])
-        self.assertEqual(lista[0]["estado"], "Cerrado")
-        self.assertEqual(lista[0]["serie"], f"{tema} · Edición 1")
+        propios = [item for item in lista if item["id"] in (primera["id"], segunda["id"])]
+        self.assertEqual([item["id"] for item in propios], [primera["id"]])
+        self.assertEqual(propios[0]["estado"], "Cerrado")
+        self.assertEqual(propios[0]["palabras_clave"], [serie])
         # Never enrolled in the second edition: it does not exist for her.
         self.assertEqual(self.client.get(f"/api/v1/workshops/{segunda['id']}",
                                          headers=self.auth(paciente)).status_code, 404)
         # The finished workshop stays readable as future feedback.
         detalle = self.client.get(f"/api/v1/workshops/{primera['id']}", headers=self.auth(paciente))
         self.assertEqual(detalle.status_code, 200, detalle.text)
+
+    def test_preview_shows_only_active_preview_fichas(self):
+        especialista = self.especialista()
+        taller = self.crear_taller(especialista)
+        bienvenida = self.crear_actividad(especialista, taller["id"], titulo="Te damos la bienvenida",
+                                          tipo="Bienvenida")
+        contenido = self.crear_actividad(especialista, taller["id"], titulo="Qué es comer consciente",
+                                         tipo="Contenido", vista_previa=True)
+        nota = self.crear_actividad(especialista, taller["id"], titulo="Nota interna", tipo="Nota")
+        practica = self.crear_actividad(especialista, taller["id"])
+
+        # Preview defaults: on for Bienvenida/Título, off for the rest (and no uploads outside evidence).
+        self.assertTrue(bienvenida["vista_previa"])
+        self.assertTrue(contenido["vista_previa"])
+        self.assertFalse(nota["vista_previa"])
+        self.assertFalse(practica["vista_previa"])
+        self.assertTrue(practica["permite_archivo"])
+        self.assertFalse(nota["permite_archivo"])
+        # An unknown type is rejected outright.
+        rara = self.client.post(f"/api/v1/workshops/{taller['id']}/activities",
+                                json={"titulo": "Recordatorio", "tipo": "Recordatorio"},
+                                headers=self.auth(especialista))
+        self.assertEqual(rara.status_code, 422, rara.text)
+
+        # Enable two fichas; the Nota stays draft and the practice has no preview flag.
+        for ficha in (bienvenida, contenido, practica):
+            activa = self.client.patch(f"/api/v1/activities/{ficha['id_actividad']}",
+                                       json={"estado": "Activa"}, headers=self.auth(especialista))
+            self.assertEqual(activa.status_code, 200, activa.text)
+
+        paciente = self.paciente()
+        previa = self.client.get(f"/api/v1/workshops/{taller['id']}/preview", headers=self.auth(paciente))
+        self.assertEqual(previa.status_code, 200, previa.text)
+        cuerpo = previa.json()
+        self.assertEqual([f["id_actividad"] for f in cuerpo["actividades"]],
+                         [bienvenida["id_actividad"], contenido["id_actividad"]])
+        # A preview never leaks participants, requests or other people's evidence.
+        self.assertNotIn("participantes", cuerpo)
+        self.assertNotIn("solicitudes", cuerpo)
+        self.assertFalse(cuerpo["inscrito"])
+
+        # The specialist gets the exact view her patients would (drafts and non-preview stay out).
+        esp = self.client.get(f"/api/v1/workshops/{taller['id']}/preview", headers=self.auth(especialista))
+        self.assertEqual(esp.status_code, 200, esp.text)
+        self.assertEqual([f["id_actividad"] for f in esp.json()["actividades"]],
+                         [bienvenida["id_actividad"], contenido["id_actividad"]])
+
+        # A draft workshop never previews for a patient, request or no request.
+        borrador = self.crear_taller(especialista, estado="Borrador")
+        self.assertEqual(self.client.get(f"/api/v1/workshops/{borrador['id']}/preview",
+                                         headers=self.auth(paciente)).status_code, 404)
+        self.assertEqual(self.client.get(f"/api/v1/workshops/999999/preview",
+                                         headers=self.auth(paciente)).status_code, 404)
+
+    def test_only_activity_fichas_accept_evidence(self):
+        especialista, taller, actividad, paciente = self.flujo()
+        nota = self.crear_actividad(especialista, taller["id"], titulo="Nota del curso", tipo="Nota",
+                                    estado="Activa")
+        self.assertFalse(nota["permite_archivo"])
+        # The payload cannot sneak uploads into a ficha that never takes them.
+        self.assertEqual(self.enviar(paciente, nota["id_actividad"]).status_code, 409)
+        self.assertEqual(self.evidencias(nota["id_actividad"]), 0)
+        self.assertEqual(self.drive.subidas, [])
+
+        # Changing the type of an evidence ficha closes its uploads at once.
+        cambiada = self.client.patch(f"/api/v1/activities/{actividad['id_actividad']}",
+                                     json={"tipo": "Contenido"}, headers=self.auth(especialista))
+        self.assertEqual(cambiada.status_code, 200, cambiada.text)
+        self.assertFalse(cambiada.json()["permite_archivo"])
+        self.assertEqual(self.enviar(paciente, actividad["id_actividad"]).status_code, 409)
+        self.assertEqual(self.drive.subidas, [])
+        # Returning to an evidence type keeps uploads off until the specialist enables them.
+        vuelta = self.client.patch(f"/api/v1/activities/{actividad['id_actividad']}",
+                                   json={"tipo": "Actividad"}, headers=self.auth(especialista))
+        self.assertEqual(vuelta.status_code, 200, vuelta.text)
+        self.assertFalse(vuelta.json()["permite_archivo"])
+        activa = self.client.patch(f"/api/v1/activities/{actividad['id_actividad']}",
+                                   json={"permite_archivo": True}, headers=self.auth(especialista))
+        self.assertEqual(activa.json()["permite_archivo"], True)
+
+        # Autoevaluación keeps accepting evidence as before.
+        auto = self.crear_actividad(especialista, taller["id"], titulo="Autoevaluación final",
+                                    tipo="Autoevaluación", estado="Activa")
+        self.assertEqual(self.enviar(paciente, auto["id_actividad"]).status_code, 200)
+        self.assertEqual(self.evidencias(auto["id_actividad"]), 1)
+
+    def test_chat_comments_lifecycle_and_roles(self):
+        especialista, taller, _, paciente = self.flujo()
+        chat = self.crear_actividad(especialista, taller["id"], titulo="Dudas del tema", tipo="Chat",
+                                    estado="Activa")
+        sin_chat = self.crear_actividad(especialista, taller["id"], titulo="Conceptos", tipo="Contenido",
+                                        estado="Activa")
+        id_chat = chat["id_actividad"]
+
+        def ruta(id_comentario=None):
+            base = f"/api/v1/activities/{id_chat}/comments"
+            return base if id_comentario is None else f"{base}/{id_comentario}"
+
+        # Comments live in Chat fichas only.
+        self.assertEqual(self.client.get(f"/api/v1/activities/{sin_chat['id_actividad']}/comments",
+                                         headers=self.auth(paciente)).status_code, 409)
+        self.assertEqual(self.client.post(f"/api/v1/activities/{sin_chat['id_actividad']}/comments",
+                                          json={"texto": "Hola"}, headers=self.auth(paciente)).status_code, 409)
+
+        # Blank text is rejected; the enrolled patient writes and reads her thread back.
+        self.assertEqual(self.client.post(ruta(), json={"texto": "   "},
+                                          headers=self.auth(paciente)).status_code, 422)
+        primero = self.client.post(ruta(), json={"texto": "¿Cuánto tiempo tengo para la práctica?"},
+                                   headers=self.auth(paciente))
+        self.assertEqual(primero.status_code, 201, primero.text)
+        self.assertTrue(primero.json()["propio"])
+        self.assertEqual(primero.json()["autor"], "Paciente Demo")
+        self.client.post(ruta(), json={"texto": "Ya la terminé, gracias."}, headers=self.auth(paciente))
+        hilo = self.client.get(ruta(), headers=self.auth(paciente))
+        self.assertEqual(hilo.status_code, 200, hilo.text)
+        self.assertEqual([c["texto"] for c in hilo.json()],
+                         ["¿Cuánto tiempo tengo para la práctica?", "Ya la terminé, gracias."])
+        self.assertTrue(all(c["propio"] for c in hilo.json()))
+
+        # The specialist moderates (and reads) but never writes her own course chat.
+        self.assertEqual(self.client.post(ruta(), json={"texto": "Yo también opino"},
+                                          headers=self.auth(especialista)).status_code, 403)
+        vista_esp = self.client.get(ruta(), headers=self.auth(especialista))
+        self.assertEqual(vista_esp.status_code, 200, vista_esp.text)
+        self.assertTrue(all(not c["propio"] for c in vista_esp.json()))
+
+        # Someone outside the course sees nothing and writes nothing.
+        fuera = self.paciente("Paciente de Paso")
+        self.assertEqual(self.client.get(ruta(), headers=self.auth(fuera)).status_code, 404)
+        self.assertEqual(self.client.post(ruta(), json={"texto": "Me colo"},
+                                          headers=self.auth(fuera)).status_code, 403)
+        id_primero = primero.json()["id_comentario"]
+        self.assertEqual(self.client.patch(ruta(id_primero), json={"texto": "Editada"},
+                                           headers=self.auth(fuera)).status_code, 403)
+        self.assertEqual(self.client.delete(ruta(id_primero),
+                                            headers=self.auth(fuera)).status_code, 403)
+
+        # The author edits her own message; nobody else can.
+        editada = self.client.patch(ruta(id_primero), json={"texto": "¿Cuánto tiempo tengo?"},
+                                    headers=self.auth(paciente))
+        self.assertEqual(editada.status_code, 200, editada.text)
+        self.assertEqual(editada.json()["texto"], "¿Cuánto tiempo tengo?")
+        self.assertIsNotNone(editada.json()["actualizada_en"])
+        self.assertEqual(self.client.patch(ruta(id_primero), json={"texto": "   "},
+                                           headers=self.auth(paciente)).status_code, 422)
+        self.assertEqual(self.client.patch(ruta(999999), json={"texto": "Nada"},
+                                           headers=self.auth(paciente)).status_code, 404)
+
+        # The specialist removes any message; the author removes her own.
+        borrado_esp = self.client.delete(ruta(id_primero), headers=self.auth(especialista))
+        self.assertEqual(borrado_esp.status_code, 200, borrado_esp.text)
+        self.assertEqual(len(self.client.get(ruta(), headers=self.auth(paciente)).json()), 1)
+        id_segundo = self.client.get(ruta(), headers=self.auth(paciente)).json()[0]["id_comentario"]
+        self.assertEqual(self.client.delete(ruta(id_segundo),
+                                            headers=self.auth(paciente)).status_code, 200)
+        self.assertEqual(self.client.get(ruta(), headers=self.auth(paciente)).json(), [])
+        self.assertEqual(self.client.delete(ruta(id_segundo),
+                                            headers=self.auth(paciente)).status_code, 404)
+
+    def test_chat_stays_read_only_outside_the_active_course(self):
+        especialista = self.especialista()
+        taller = self.crear_taller(especialista)
+        pendiente = self.paciente("Paciente Pendiente")
+        chat = self.crear_actividad(especialista, taller["id"], titulo="Chat del curso", tipo="Chat",
+                                    estado="Activa")
+        borrador = self.crear_actividad(especialista, taller["id"], titulo="Chat oculto", tipo="Chat")
+        id_chat = chat["id_actividad"]
+
+        # A pending request is not a seat: she cannot read nor write the chat yet.
+        self.assertEqual(self.solicitar(taller["id"]).status_code, 201)
+        self.assertEqual(self.client.get(f"/api/v1/activities/{id_chat}/comments",
+                                         headers=self.auth(pendiente)).status_code, 404)
+        self.assertEqual(self.client.post(f"/api/v1/activities/{id_chat}/comments",
+                                          json={"texto": "Hola"}, headers=self.auth(pendiente)).status_code, 403)
+        self.assertEqual(self.inscribir(especialista, taller["id"]).status_code, 200)
+        self.assertEqual(self.client.post(f"/api/v1/activities/{id_chat}/comments",
+                                          json={"texto": "Ya entré"}, headers=self.auth(pendiente)).status_code, 201)
+
+        # Draft fichas stay invisible (404) even for the enrolled patient.
+        self.assertEqual(self.client.get(f"/api/v1/activities/{borrador['id_actividad']}/comments",
+                                         headers=self.auth(pendiente)).status_code, 404)
+        self.assertEqual(self.client.post(f"/api/v1/activities/{borrador['id_actividad']}/comments",
+                                          json={"texto": "Hola"}, headers=self.auth(pendiente)).status_code, 404)
+
+        # A finished course freezes the conversation and keeps it readable.
+        with connection() as conn:
+            conn.execute("UPDATE public.taller SET estado = 'Cerrado' WHERE id_taller = %s", (taller["id"],))
+        cerrado = self.client.post(f"/api/v1/activities/{id_chat}/comments",
+                                   json={"texto": "Una más"}, headers=self.auth(pendiente))
+        self.assertEqual(cerrado.status_code, 409, cerrado.text)
+        self.assertEqual(self.client.get(f"/api/v1/activities/{id_chat}/comments",
+                                         headers=self.auth(pendiente)).status_code, 200)
+
+        # Deleting the ficha takes its whole conversation with it.
+        with connection() as conn:
+            previos = conn.execute("SELECT count(*) AS n FROM public.taller_comentario "
+                                   "WHERE id_actividad = %s", (id_chat,)).fetchone()["n"]
+        self.assertEqual(previos, 1)
+        self.assertEqual(self.client.delete(f"/api/v1/activities/{id_chat}",
+                                            headers=self.auth(especialista)).status_code, 200)
+        with connection() as conn:
+            restantes = conn.execute("SELECT count(*) AS n FROM public.taller_comentario "
+                                     "WHERE id_actividad = %s", (id_chat,)).fetchone()["n"]
+        self.assertEqual(restantes, 0)
 
 
 if __name__ == "__main__":
