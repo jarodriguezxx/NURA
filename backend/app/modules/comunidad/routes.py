@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends, Query, Response
 from fastapi.security import HTTPAuthorizationCredentials
 
-from ..autenticacion.service import authenticated_admin_id, authenticated_profile, security
+from ..autenticacion.service import authenticated_profile, security
+from .auth import pin_manager
 from . import storage
 from .schemas import FacebookFeedPage, FacebookPin
 from .security import check_rate
@@ -21,23 +22,23 @@ def facebook_posts(response: Response, cursor: str | None = Query(default=None, 
 
 @router.get("/pins", response_model=list[FacebookPin])
 def facebook_pins(response: Response, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
-    admin_id = authenticated_admin_id(credentials)
-    check_rate(f"admin-read:{admin_id}")
+    actor = pin_manager(credentials)
+    check_rate(f"pins-read:{actor['rol']}:{actor['id']}")
     response.headers["Cache-Control"] = "no-store"
     return storage.list_pins(page_id())
 
 
 @router.post("/pins/{post_id}", response_model=list[FacebookPin])
 def pin_facebook_post(post_id: str, response: Response, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
-    admin_id = authenticated_admin_id(credentials)
-    check_rate(f"write:{admin_id}", limit=10)
+    actor = pin_manager(credentials)
+    check_rate(f"write:{actor['rol']}:{actor['id']}", limit=10)
     response.headers["Cache-Control"] = "no-store"
-    return change_pin(post_id, admin_id, True)
+    return change_pin(post_id, actor["id"], True, actor["rol"])
 
 
 @router.delete("/pins/{post_id}", response_model=list[FacebookPin])
 def unpin_facebook_post(post_id: str, response: Response, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
-    admin_id = authenticated_admin_id(credentials)
-    check_rate(f"write:{admin_id}", limit=10)
+    actor = pin_manager(credentials)
+    check_rate(f"write:{actor['rol']}:{actor['id']}", limit=10)
     response.headers["Cache-Control"] = "no-store"
-    return change_pin(post_id, admin_id, False)
+    return change_pin(post_id, actor["id"], False, actor["rol"])

@@ -23,30 +23,3 @@ export function crearEventosAdmin() {
     { id: 'e3', tipo: 'Encuentro', titulo: 'Reencuentro de participantes', fecha: '2026-11-11', hora: '18:30', duracion: '60 minutos', modalidad: 'En línea y presencial', cupo: 10 },
   ]
 }
-
-export const TESTIMONIOS_EN_REVISION = [
-  {
-    id: 't1',
-    autor: 'P-02',
-    texto: 'Llegué con miedo a la báscula y salí sabiendo escuchar mi hambre. El programa me cambió el trato conmigo misma.',
-  },
-  {
-    id: 't2',
-    autor: 'P-06',
-    texto: 'El diario me enseñó que mis antojos de noche eran cansancio. Nombrarlo ya me lo quitó encima.',
-  },
-]
-
-export const TESTIMONIOS_PUBLICADOS_ADMIN = [
-  {
-    id: 'tp1',
-    autor: 'Participante · 2025',
-    texto: 'Nadie me pidió una dieta. Aprendí que mis comidas podían ser descanso, no un examen.',
-  },
-]
-
-export const REPORTES_INICIALES = [
-  { id: 'r1', estado: 'En revisión', autor: 'P-05', texto: '“Hoy me costó más seguir el plan, pero sigo intentando con calma.”', motivo: 'Autorreporte: revise si mi texto está bien redactado' },
-  { id: 'r2', estado: 'En revisión', autor: 'P-02', texto: '“Comparto un recurso externo que ayuda a dormir mejor.”', motivo: 'Enlace externo no revisado' },
-  { id: 'r3', estado: 'En revisión', autor: 'P-03', texto: '“Mi avance semanal y una celebración pequeña con el grupo.”', motivo: 'Mencionó cifras de su seguimiento clínico' },
-]

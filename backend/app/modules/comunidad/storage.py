@@ -16,7 +16,7 @@ def list_pins(page_id):
         ).fetchall()
 
 
-def set_pin(page_id, post_id, admin_id, pinned):
+def set_pin(page_id, post_id, actor_id, pinned, actor_role="Admin"):
     with connection() as conn:
         # Serializa las escrituras de la misma página, incluso desde otros procesos.
         conn.execute("SELECT pg_advisory_xact_lock(7261, hashtext(%s))", (page_id,))
@@ -38,8 +38,10 @@ def set_pin(page_id, post_id, admin_id, pinned):
         else:
             return rows  # Reintento idempotente, sin duplicar auditoría.
         conn.execute(
-            "INSERT INTO public.facebook_fijada_evento (page_id, post_id, admin_id, accion) VALUES (%s, %s, %s, %s)",
-            (page_id, post_id, admin_id, "fijar" if pinned else "desfijar"),
+            "INSERT INTO public.facebook_fijada_evento (page_id, post_id, admin_id, accion, actor_id, actor_rol) "
+            "VALUES (%s, %s, %s, %s, %s, %s)",
+            (page_id, post_id, actor_id if actor_role == "Admin" else None,
+             "fijar" if pinned else "desfijar", actor_id, actor_role),
         )
         return conn.execute(
             "SELECT post_id, posicion FROM public.facebook_fijada WHERE page_id = %s ORDER BY posicion",

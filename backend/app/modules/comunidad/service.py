@@ -177,7 +177,7 @@ def list_facebook_posts(cursor=None):
     return FacebookFeedPage(posts=posts, next_cursor=encode_cursor(next_after, page, pins) if next_after else None)
 
 
-def change_pin(post_id, admin_id, pinned):
+def change_pin(post_id, actor_id, pinned, actor_role="Admin"):
     page = page_id()
     validate_post_id(post_id, page)
     if pinned:
@@ -188,4 +188,4 @@ def change_pin(post_id, admin_id, pinned):
                 raise HTTPException(409, "Ya hay tres publicaciones fijadas. Desfija una antes de añadir otra.")
             if _detail(post_id, _settings(), time.monotonic() + 12) is None:
                 raise HTTPException(404, "Esta publicación ya no está disponible en Facebook.")
-    return storage.set_pin(page, post_id, admin_id, pinned)
+    return storage.set_pin(page, post_id, actor_id, pinned, actor_role)

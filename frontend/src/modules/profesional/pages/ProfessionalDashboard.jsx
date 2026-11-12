@@ -19,11 +19,10 @@ import ProfessionalAgenda from '../agenda/ProfessionalAgenda.jsx'
 import PatientsSection from '../expediente/PatientsSection.jsx'
 import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
 import GestionTalleres from '../talleres/GestionTalleres.jsx'
-import Moderacion from '../gestion/Moderacion.jsx'
+import ComunidadProfesional from '../gestion/ComunidadProfesional.jsx'
 import { fetchWorkshops } from '../../../services/talleres.js'
-import {
-  crearEventosAdmin, REPORTES_INICIALES, TESTIMONIOS_EN_REVISION,
-} from '../gestion/gestionModel.js'
+import { crearEventosAdmin } from '../gestion/gestionModel.js'
+import { moderationSummary } from '../../../services/moderacion.js'
 import { agendaZone, listAppointments } from '../../../services/agenda.js'
 
 const sections = [
@@ -54,8 +53,8 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
   const zone = agendaZone()
   const [eventos, setEventos] = useState(crearEventosAdmin)
   const [talleres, setTalleres] = useState(null)
-  const [reportes, setReportes] = useState(REPORTES_INICIALES)
-  const [testimonios, setTestimonios] = useState(TESTIMONIOS_EN_REVISION.map(testimonio => ({ ...testimonio, estado: 'En revisión' })))
+  const [pendingReports, setPendingReports] = useState(null)
+  const [moderationError, setModerationError] = useState('')
   const [avatarTiene, setAvatarTiene] = useState(null)
   const [sobre, setSobre] = useState(null)
   const [sobreMensaje, setSobreMensaje] = useState('')
@@ -76,6 +75,16 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
   useEffect(() => {
     if (section === 'Inicio' || section === 'Agenda y Citas') refreshAgenda()
   }, [section, refreshAgenda])
+
+  useEffect(() => {
+    if (section !== 'Inicio' || profile.rol !== 'Nutrióloga') return
+    let active = true
+    setPendingReports(null)
+    setModerationError('')
+    moderationSummary(token).then(data => { if (active) setPendingReports(data.pendientes) })
+      .catch(failure => { if (active) setModerationError(failure.message) })
+    return () => { active = false }
+  }, [token, section, profile.rol])
 
   const weekEnd = new Date(Date.now() + 7 * 86400000)
   const weekAppointments = citas.filter(cita => cita.estado !== 'cancelada' && new Date(cita.inicio_utc) >= new Date() && new Date(cita.inicio_utc) < weekEnd)
@@ -156,10 +165,10 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
             </article>
             <article className={cardClass}>
               <span className={cardIconClass} aria-hidden="true"><IconShieldCheck size={20} stroke={1.5} /></span>
-              <h2 className={cardTitleClass}>Publicaciones reportadas</h2>
-              <strong className="mt-1 block text-[22px] text-[#40373C]">{reportes.filter(reporte => reporte.estado === 'En revisión').length} publicaciones</strong>
+              <h2 className={cardTitleClass}>{profile.rol === 'Nutrióloga' ? 'Reportes del Foro' : 'Comunidad'}</h2>
+              {profile.rol === 'Nutrióloga' && <strong className="mt-1 block text-[22px] text-[#40373C]">{moderationError ? 'No disponible' : pendingReports === null ? 'Cargando…' : `${pendingReports} reportes pendientes`}</strong>}
               <p className="mt-2 text-sm leading-relaxed text-[#766C72]">
-                Esperando tu decisión en el muro de la comunidad.
+                {profile.rol === 'Nutrióloga' ? moderationError || 'Consulta los reportes reales y revisa el contenido del Foro.' : 'Lee las publicaciones de Facebook y participa en el Foro.'}
               </p>
               <button className={actionClass} onClick={() => setSection('Comunidad')}>
                 Ver comunidad <IconArrowRight size={16} aria-hidden="true" />
@@ -196,7 +205,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
         <GestionTalleres token={token} eventos={eventos} onEventos={setEventos} />
       )}
       {section === 'Comunidad' && (
-        <Moderacion reportes={reportes} onReportes={setReportes} testimonios={testimonios} onTestimonios={setTestimonios} />
+        <ComunidadProfesional token={token} profile={profile} />
       )}
       {section === 'Perfil' && (
         <div className="grid gap-5 max-w-[720px]">

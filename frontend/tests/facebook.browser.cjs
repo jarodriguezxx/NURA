@@ -1,5 +1,5 @@
-// Edge + playwright-core externo. API demo sin Meta o facebook_postgres_test.py con fixture.
-// NURA_TEST_ADMIN_EMAIL habilita administración real en una base nura_auth_test_*.
+// Edge + playwright-core externo, facebook_postgres_test.py con fixture sin Meta.
+// Todas las escrituras pertenecen exclusivamente a una base nura_auth_test_*.
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright-core')
@@ -9,6 +9,7 @@ const EMAIL = process.env.NURA_TEST_PATIENT_EMAIL || 'demo@nura.com'
 const PASSWORD = process.env.NURA_TEST_PASSWORD || 'demo123'
 
 async function run() {
+  assert.ok(process.env.DB_NAME?.startsWith('nura_auth_test_'), 'Solo bases desechables')
   const browser = await chromium.launch({ channel: 'msedge', headless: true })
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
@@ -74,7 +75,7 @@ async function run() {
     })
     await nav.getByRole('button', { name: 'Comunidad', exact: true }).click()
     const tabs = page.getByRole('navigation', { name: 'Secciones de Comunidad', exact: true })
-    assert.deepEqual(await tabs.getByRole('button').allTextContents(), ['Facebook', 'Testimonios', 'Muro privado'])
+    assert.deepEqual(await tabs.getByRole('button').allTextContents(), ['Facebook', 'Foro'])
     assert.equal(await tabs.getByRole('button', { name: 'Facebook', exact: true }).getAttribute('aria-pressed'), 'true')
     await page.getByRole('status').filter({ hasText: 'Cargando publicaciones de Facebook' }).waitFor()
     mode = 'success'
@@ -106,14 +107,15 @@ async function run() {
     await feed.getByRole('article').nth(11).waitFor()
     assert.equal(await feed.getByRole('article').count(), 12)
 
-    await tabs.getByRole('button', { name: 'Muro privado', exact: true }).click()
-    await page.getByRole('button', { name: 'Escribir en el muro', exact: true }).click()
+    await tabs.getByRole('button', { name: 'Foro', exact: true }).click()
+    await page.getByRole('button', { name: 'Escribir en el Foro', exact: true }).click()
     await page.getByLabel('Etiqueta', { exact: true }).selectOption('Reflexión')
     await page.getByLabel('Tu palabra', { exact: true }).fill('Mi publicación privada de prueba sigue en NURA.')
-    await page.getByRole('button', { name: 'Compartir en el muro', exact: true }).click()
-    await tabs.getByRole('button', { name: 'Testimonios', exact: true }).click()
-    await page.getByRole('heading', { name: 'Testimonios de la comunidad', exact: true }).waitFor()
-    await tabs.getByRole('button', { name: 'Muro privado', exact: true }).click()
+    await page.getByRole('button', { name: 'Compartir en el Foro', exact: true }).click()
+    await page.getByRole('status').filter({ hasText: 'Tu publicación se guardó en el Foro.' }).waitFor()
+    assert.equal(await tabs.getByRole('button', { name: 'Testimonios', exact: true }).count(), 0)
+    await tabs.getByRole('button', { name: 'Facebook', exact: true }).click()
+    await tabs.getByRole('button', { name: 'Foro', exact: true }).click()
     await page.getByText('Mi publicación privada de prueba sigue en NURA.', { exact: true }).waitFor()
     for (const state of ['empty', 'error', 'network']) {
       mode = state
@@ -125,7 +127,7 @@ async function run() {
         await feed.getByRole('button', { name: 'Reintentar', exact: true }).click()
         await feed.getByRole('article').nth(5).waitFor()
       }
-      await tabs.getByRole('button', { name: 'Muro privado', exact: true }).click()
+      await tabs.getByRole('button', { name: 'Foro', exact: true }).click()
     }
     await page.unroute(feedPattern)
     if (!process.env.NURA_TEST_ADMIN_EMAIL) {
@@ -192,7 +194,7 @@ async function run() {
     const storage = await page.evaluate(() => ({ local: { ...localStorage }, session: { ...sessionStorage } }))
     assert.equal(JSON.stringify(storage).includes('access_token'), false)
     assert.deepEqual(errors, [])
-    console.log('PASS: Comunidad inicial, 6/3 columnas, scroll/reintento, móvil, muro/testimonios, Actividades, permisos, login unificado/perfil/logout' +
+    console.log('PASS: Comunidad inicial, 6/3 columnas, scroll/reintento, móvil, Foro sin Testimonios, Actividades, permisos, login unificado/perfil/logout' +
       (process.env.NURA_TEST_ADMIN_EMAIL ? ', fijado real, límite de tres, persistencia y fijada antigua compartida.' : '.'))
   } finally { await browser.close() }
 }

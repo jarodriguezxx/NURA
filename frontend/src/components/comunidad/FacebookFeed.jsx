@@ -148,7 +148,7 @@ export default function FacebookFeed({ token, canManage = false }) {
         </div>
         <h2 id="facebook-feed-title" className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">Publicaciones de Facebook</h2>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6F636B]">Novedades, ideas y actividades de NURA. Las publicaciones fijadas aparecen primero; sigue bajando para descubrir más.</p>
-        <p className="mt-2 max-w-2xl text-xs leading-5 text-[#766C72]">Solo lectura. No compartimos tu muro privado ni datos de NURA con Facebook. Las imágenes se cargan desde los servidores de Meta.</p>
+        <p className="mt-2 max-w-2xl text-xs leading-5 text-[#766C72]">Solo lectura. No compartimos tu Foro ni datos de NURA con Facebook. Las imágenes se cargan desde los servidores de Meta.</p>
       </header>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-[#766C72]">{canManage ? 'Selecciona hasta tres publicaciones para destacar.' : 'Un espacio para conocer y compartir.'}</p>
