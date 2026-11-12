@@ -1,10 +1,12 @@
 """Request validation for the workshops module; answers follow the same Spanish style."""
-from datetime import date
+from datetime import date, time
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
 Modalidad = Literal["En línea", "Presencial", "En línea y presencial"]
+ModalidadSesion = Literal["En línea", "Presencial"]
+TipoPrograma = Literal["Curso", "Taller", "Evento", "Conferencia"]
 EstadoTaller = Literal["Borrador", "Publicado", "Cerrado"]
 # Nine typed fichas per course; only these two accept evidence uploads.
 TipoActividad = Literal["Bienvenida", "Título", "Contenido", "Recurso", "Nota", "Actividad",
@@ -16,7 +18,26 @@ EstadoActividad = Literal["Borrador", "Activa", "Deshabilitada"]
 PalabraClave = Annotated[str, Field(min_length=1, max_length=30)]
 
 
-class TallerCreate(BaseModel):
+class FechaPrograma(BaseModel):
+    fecha: date
+    modalidad: ModalidadSesion
+    hora: time | None = None
+    sede: str | None = Field(default=None, max_length=250)
+    enlace: str | None = Field(default=None, max_length=2000)
+
+
+class DatosPrograma(BaseModel):
+    tipo_programa: TipoPrograma = "Curso"
+    precio_centavos: int | None = Field(default=None, strict=True, ge=0, le=99_999_999)
+    sede: str | None = Field(default=None, max_length=250)
+    enlace: str | None = Field(default=None, max_length=2000)
+    numero_sesiones: int | None = Field(default=None, ge=1, le=100)
+    hora_inicio: time | None = None
+    ponente: str | None = Field(default=None, max_length=120)
+    calendario: list[FechaPrograma] = Field(default_factory=list, max_length=100)
+
+
+class TallerCreate(DatosPrograma):
     nombre: str = Field(min_length=3, max_length=120)
     descripcion: str | None = Field(default=None, max_length=2000)
     palabras_clave: list[PalabraClave] = Field(default_factory=list, max_length=10)
@@ -27,7 +48,7 @@ class TallerCreate(BaseModel):
     estado: EstadoTaller = "Borrador"
 
 
-class TallerUpdate(BaseModel):
+class TallerUpdate(DatosPrograma):
     nombre: str | None = Field(default=None, min_length=3, max_length=120)
     descripcion: str | None = Field(default=None, max_length=2000)
     palabras_clave: list[PalabraClave] | None = Field(default=None, max_length=10)

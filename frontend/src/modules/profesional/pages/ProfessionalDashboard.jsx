@@ -18,11 +18,11 @@ import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import ProfessionalAgenda from '../agenda/ProfessionalAgenda.jsx'
 import PatientsSection from '../expediente/PatientsSection.jsx'
 import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
-import GestionTalleres from '../talleres/GestionTalleres.jsx'
+import TalleresAdmin from '../talleres/TalleresAdmin.jsx'
 import Moderacion from '../gestion/Moderacion.jsx'
 import { fetchWorkshops } from '../../../services/talleres.js'
 import {
-  crearEventosAdmin, REPORTES_INICIALES, TESTIMONIOS_EN_REVISION,
+  REPORTES_INICIALES, TESTIMONIOS_EN_REVISION,
 } from '../gestion/gestionModel.js'
 import { agendaZone, listAppointments } from '../../../services/agenda.js'
 
@@ -52,7 +52,6 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
   const [agendaLoading, setAgendaLoading] = useState(true)
   const [agendaError, setAgendaError] = useState('')
   const zone = agendaZone()
-  const [eventos, setEventos] = useState(crearEventosAdmin)
   const [talleres, setTalleres] = useState(null)
   const [reportes, setReportes] = useState(REPORTES_INICIALES)
   const [testimonios, setTestimonios] = useState(TESTIMONIOS_EN_REVISION.map(testimonio => ({ ...testimonio, estado: 'En revisión' })))
@@ -193,7 +192,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
       )}
       {section === 'Pacientes' && <PatientsSection key={token} token={token} />}
       {section === 'Actividades' && (
-        <GestionTalleres token={token} eventos={eventos} onEventos={setEventos} />
+        <TalleresAdmin token={token} />
       )}
       {section === 'Comunidad' && (
         <Moderacion reportes={reportes} onReportes={setReportes} testimonios={testimonios} onTestimonios={setTestimonios} />

@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from app.modules.autenticacion.service import security
 from app.modules.talleres.database import connection
-from app.modules.talleres.service import _paciente, request_join
+from app.modules.talleres.service import _paciente, calendario_publico, request_join
 
 router = APIRouter(prefix="/api/v1/actividades", tags=["Actividades próximas"])
 UPCOMING = """t.estado = 'Publicado'
@@ -27,7 +27,8 @@ def upcoming(response: Response, q: str = Query("", max_length=120),
                              (term, term)).fetchone()["n"]
         rows = conn.execute(
             """SELECT t.id_taller AS id, t.nombre, t.descripcion, t.fecha_inicio, t.fecha_fin,
-                      t.modalidad, t.cupo_maximo, t.palabras_clave,
+                      t.modalidad, t.cupo_maximo, t.palabras_clave, t.tipo_programa,
+                      t.hora_inicio, t.ponente, t.numero_sesiones, t.calendario, t.precio_centavos, t.sede,
                       greatest(t.cupo_maximo - (SELECT count(*) FROM public.taller_inscripcion i
                         WHERE i.id_taller = t.id_taller AND i.estado = 'Aceptada'), 0) AS lugares_disponibles,
                       coalesce(inscripcion.estado = 'Aceptada', false) AS inscrita,
@@ -39,6 +40,8 @@ def upcoming(response: Response, q: str = Query("", max_length=120),
             + " ORDER BY t.fecha_inicio NULLS LAST, t.id_taller LIMIT %s OFFSET %s",
             (account["id_usuario"], term, term, limit, offset),
         ).fetchall()
+    for row in rows:
+        row["calendario"] = calendario_publico(row["calendario"])
     return {"actividades": rows, "total": total}
 
 

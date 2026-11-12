@@ -2,6 +2,8 @@
 import os
 import secrets
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from unittest.mock import patch
 
@@ -28,7 +30,8 @@ def run():
                 (2,'Paciente B','b@example.invalid','Paciente'), (3,'Especialista','c@example.invalid','Nutrióloga')""")
             for migration in ("005_talleres.sql", "006_talleres_recursos.sql", "007_talleres_ediciones.sql",
                               "011_talleres_solicitudes.sql", "012_talleres_fichas.sql",
-                              "013_talleres_comentarios.sql", "014_talleres_orden.sql", "015_talleres_palabras_clave.sql"):
+                              "013_talleres_comentarios.sql", "014_talleres_orden.sql", "017_actividades_tipo_cupos.sql",
+                              "018_actividades_costo_acceso.sql"):
                 conn.execute((BASE / "migrations" / migration).read_text(encoding="utf-8"))
             for activity_id, state, shift, capacity in ((10, "Publicado", 2, 5), (11, "Borrador", 2, 5),
                                                         (12, "Cerrado", 2, 5), (13, "Publicado", -2, 5),
@@ -57,7 +60,8 @@ def run():
                 catalog = client.get(endpoint + "/proximas", headers=headers(1)).json()
                 assert {item["id"] for item in catalog["actividades"]} == {10, 14}, catalog
                 assert set(catalog["actividades"][0]) == {"id", "nombre", "descripcion", "fecha_inicio",
-                    "fecha_fin", "modalidad", "cupo_maximo", "palabras_clave", "lugares_disponibles", "inscrita", "solicitud"}
+                    "fecha_fin", "modalidad", "cupo_maximo", "palabras_clave", "lugares_disponibles", "inscrita", "solicitud",
+                    "tipo_programa", "hora_inicio", "ponente", "numero_sesiones", "calendario", "precio_centavos", "sede"}
                 assert client.get(endpoint + "/proximas?q=Actividad%2010", headers=headers(1)).json()["total"] == 1
                 assert len(client.get(endpoint + "/proximas?limit=1&offset=1", headers=headers(1)).json()["actividades"]) == 1
                 assert client.get(endpoint + "/proximas?limit=0", headers=headers(1)).status_code == 422
@@ -85,9 +89,74 @@ def run():
                 assert next(item for item in catalog if item["id"] == 10)["inscrita"] is True
                 other = client.get(endpoint + "/proximas", headers=headers(2)).json()["actividades"]
                 assert next(item for item in other if item["id"] == 10)["solicitud"] == "Pendiente"
+
+                workshops = "/api/v1/workshops"
+                today = datetime.now(ZoneInfo("America/Mazatlan")).date()
+                first, second = [(today + timedelta(days=days)).isoformat() for days in (3, 5)]
+                meeting = "https://example.invalid/reunion-de-prueba"
+                schedule = [{"fecha": first, "modalidad": "En línea", "hora": "10:15", "enlace": meeting},
+                            {"fecha": second, "modalidad": "Presencial", "hora": "11:30", "sede": "Sala de prueba"}]
+                public_schedule = [{key: value for key, value in session.items() if key != "enlace"}
+                                   for session in schedule]
+                mixed = {"nombre": "Taller mixto", "tipo_programa": "Taller",
+                         "modalidad": "En línea y presencial", "estado": "Publicado", "cupo_maximo": 1,
+                         "precio_centavos": 15050}
+                for invalid in ([], schedule[:1], [schedule[0], {**schedule[1], "fecha": first}]):
+                    response = client.post(workshops, headers=specialist, json={**mixed, "calendario": invalid})
+                    assert response.status_code == 422, response.text
+                invalid_url = [{**schedule[0], "enlace": "javascript:alert(1)"}, schedule[1]]
+                assert client.post(workshops, headers=specialist,
+                                   json={**mixed, "calendario": invalid_url}).status_code == 422
+                assert client.post(workshops, headers=specialist,
+                                   json={**mixed, "calendario": schedule, "precio_centavos": -10}).status_code == 422
+                created = client.post(workshops, headers=specialist, json={**mixed, "calendario": schedule[::-1]})
+                assert created.status_code == 201, created.text
+                workshop = created.json()
+                assert workshop["calendario"] == schedule and workshop["numero_sesiones"] == 2
+                assert (workshop["fecha_inicio"], workshop["fecha_fin"]) == (first, second)
+                assert workshop["tipo_programa"] == "Taller"
+                id_mixed = workshop["id"]
+                published = client.get(endpoint + "/proximas", headers=headers(1)).json()["actividades"]
+                listing = next(item for item in published if item["id"] == id_mixed)
+                assert listing["calendario"] == public_schedule and listing["precio_centavos"] == 15050
+                for path in (workshops, f"{workshops}/{id_mixed}/preview"):
+                    public_response = client.get(path, headers=headers(1))
+                    assert public_response.status_code == 200 and meeting not in public_response.text
+                assert client.get(f"{workshops}/{id_mixed}", headers=headers(1)).status_code == 404
+                for user in (1, 2):
+                    assert client.post(f"{endpoint}/{id_mixed}/solicitudes", headers=headers(user)).status_code == 201
+                accepted = client.patch(f"{workshops}/{id_mixed}/requests/1", headers=specialist,
+                                        json={"accion": "aceptar"})
+                assert accepted.status_code == 200, accepted.text
+                full = client.patch(f"{workshops}/{id_mixed}/requests/2", headers=specialist,
+                                    json={"accion": "aceptar"})
+                assert full.status_code == 409, full.text
+                accepted_detail = client.get(f"{workshops}/{id_mixed}", headers=headers(1))
+                assert accepted_detail.json()["calendario"] == schedule
+                pending = client.get(f"{workshops}/{id_mixed}/preview", headers=headers(2))
+                assert pending.json()["calendario"] == public_schedule
+                assert client.get(f"{workshops}/{id_mixed}", headers=headers(2)).status_code == 404
+
+                free = client.post(workshops, headers=specialist, json={
+                    "nombre": "Charla virtual", "tipo_programa": "Conferencia", "modalidad": "En línea",
+                    "cupo_maximo": 2, "estado": "Publicado", "precio_centavos": 0,
+                    "hora_inicio": "09:30", "enlace": meeting,
+                })
+                assert free.status_code == 201, free.text
+                assert free.json()["precio_centavos"] == 0 and free.json()["enlace"] == meeting
+                free_id = free.json()["id"]
+                public_free = client.get(f"{workshops}/{free_id}/preview", headers=headers(2)).json()
+                assert "enlace" not in public_free and public_free["hora_inicio"] == "09:30:00"
+
+                updated = client.patch(f"{workshops}/{id_mixed}", headers=specialist,
+                                       json={"calendario": [{**schedule[1], "modalidad": "En línea"},
+                                                            {**schedule[0], "modalidad": "Presencial"}]})
+                assert updated.status_code == 200, updated.text
+                enrolled = client.get(f"{workshops}/{id_mixed}", headers=headers(1))
+                assert enrolled.status_code == 200 and enrolled.json()["calendario"][0]["modalidad"] == "Presencial"
         with psycopg.connect(**config, dbname=name) as conn:
             assert conn.execute("SELECT count(*) FROM taller_inscripcion WHERE id_taller=10 AND id_paciente=1").fetchone()[0] == 1
-        print("OK: catalogo publicado, fechas, permisos, busqueda, paginacion, cupo, solicitudes concurrentes y aislamiento.")
+        print("OK: catalogo, horarios, precio, privacidad de enlaces, permisos, cupo compartido y solicitudes concurrentes.")
     finally:
         assert name.startswith("nura_auth_test_actividades_")
         with psycopg.connect(**config, dbname="postgres", autocommit=True) as admin:

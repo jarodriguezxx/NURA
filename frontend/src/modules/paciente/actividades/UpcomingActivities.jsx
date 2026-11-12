@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { IconArrowLeft, IconArrowRight, IconCalendarEvent, IconSchool, IconSearch, IconUsers } from '@tabler/icons-react'
 import { actionLink, card, ghost, input, label, pill, primary } from '../../../components/ui.js'
+import CalendarioActividad from '../../../components/CalendarioActividad.jsx'
+import { precioActividad } from '../../../components/precioActividad.js'
 import VistaPreviaCurso from '../../../components/VistaPreviaCurso.jsx'
 import { applyToActivity, upcomingActivities } from '../../../services/actividades.js'
 
@@ -18,10 +20,10 @@ function dateLabel(value) {
 function ActivityInfo({ activity }) {
   return (
     <dl className="flex flex-wrap gap-x-6 gap-y-3 text-sm text-muted">
-      <div className="flex items-center gap-2"><IconCalendarEvent size={18} aria-hidden /><dt className="sr-only">Fecha</dt><dd>{dateLabel(activity.fecha_inicio)}</dd></div>
+      <div className="flex items-center gap-2"><IconCalendarEvent size={18} aria-hidden /><dt className="sr-only">Fecha</dt><dd>{dateLabel(activity.fecha_inicio)}{activity.hora_inicio && <> · {activity.hora_inicio.slice(0, 5)}</>}</dd></div>
       <div><dt className="sr-only">Modalidad</dt><dd>{activity.modalidad}</dd></div>
       <div className="flex items-center gap-2"><IconUsers size={18} aria-hidden /><dt className="sr-only">Disponibilidad</dt><dd>{activity.lugares_disponibles} lugares disponibles</dd></div>
-      <div><dt className="sr-only">Costo</dt><dd>Costo por confirmar</dd></div>
+      <div><dt className="sr-only">Costo</dt><dd>{precioActividad(activity.precio_centavos)}</dd></div>
     </dl>
   )
 }
@@ -104,15 +106,18 @@ export default function UpcomingActivities({ token, profile, onMyActivities }) {
       <div className="mx-auto max-w-4xl space-y-5">
         <button type="button" className={actionLink} disabled={busy} onClick={back}><IconArrowLeft size={18} aria-hidden /> Volver a actividades próximas</button>
         <article className={card + ' space-y-6'}>
-          <span className={pill}><IconSchool size={15} aria-hidden /> Actividad</span>
+          <span className={pill}><IconSchool size={15} aria-hidden /> {selected.tipo_programa}</span>
           <h2 id="upcoming-detail-title" tabIndex={-1} className="text-3xl font-medium text-ink">{selected.nombre}</h2>
           <ActivityInfo activity={selected} />
           {selected.palabras_clave.length > 0 && (
             <ul className="flex flex-wrap gap-2">{selected.palabras_clave.map((word) => <li key={word} className={pill}>{word}</li>)}</ul>
           )}
-          <button type="button" className={actionLink} onClick={() => setPreview(true)}>Ver vista previa del curso</button>
+          <button type="button" className={actionLink} onClick={() => setPreview(true)}>Ver vista previa</button>
           <p className="whitespace-pre-wrap break-words text-muted">{selected.descripcion || 'La especialista compartirá más información sobre esta actividad.'}</p>
-          {selected.fecha_fin && <p className="text-sm text-muted">Finaliza el {dateLabel(selected.fecha_fin)}</p>}
+          {selected.ponente && <p className="text-sm text-muted">Ponente · {selected.ponente}</p>}
+          <CalendarioActividad sesiones={selected.calendario} sede={selected.sede} />
+          {selected.numero_sesiones && !selected.calendario?.length && <p className="text-sm text-muted">Sesiones · {selected.numero_sesiones}</p>}
+          {selected.fecha_fin && !selected.calendario?.length && <p className="text-sm text-muted">Finaliza el {dateLabel(selected.fecha_fin)}</p>}
           {status === 'Rechazada' && <p className="text-sm text-muted">Tu solicitud anterior fue rechazada.</p>}
           {status === 'Pendiente' || status === 'Aceptada' ? (
             <div className="space-y-3 rounded-2xl bg-lila-100/60 p-5 dark:bg-[#3a2f4d]">
@@ -151,7 +156,7 @@ export default function UpcomingActivities({ token, profile, onMyActivities }) {
       <div className="grid gap-5 lg:grid-cols-2">
         {items.map((item) => (
           <article key={item.id} className={card + ' flex flex-col gap-4'}>
-            <div className="flex items-center justify-between gap-3"><span className={pill}><IconSchool size={15} aria-hidden /> Actividad</span>{(item.inscrita || item.solicitud) && <span className="text-xs text-muted">{item.inscrita ? 'Inscrita' : states[item.solicitud]}</span>}</div>
+            <div className="flex items-center justify-between gap-3"><span className={pill}><IconSchool size={15} aria-hidden /> {item.tipo_programa}</span>{(item.inscrita || item.solicitud) && <span className="text-xs text-muted">{item.inscrita ? 'Inscrita' : states[item.solicitud]}</span>}</div>
             <h2 className="text-xl font-medium text-ink">{item.nombre}</h2>
             <p className="line-clamp-3 break-words text-sm text-muted">{item.descripcion || 'Conoce más sobre esta experiencia de NURA.'}</p>
             <ActivityInfo activity={item} />

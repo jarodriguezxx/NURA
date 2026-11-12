@@ -21,8 +21,9 @@ def _descarga(archivo):
 
 
 @router.get("/workshops")
-def listar_talleres(q: str | None = None, estado: str | None = None,
+def listar_talleres(response: Response, q: str | None = None, estado: str | None = None,
                     credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    response.headers["Cache-Control"] = "no-store"
     return service.list_workshops(credentials, q, estado)
 
 
@@ -32,7 +33,8 @@ def crear_taller(datos: TallerCreate, credentials: HTTPAuthorizationCredentials 
 
 
 @router.get("/workshops/{id_taller}")
-def ver_taller(id_taller: int, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+def ver_taller(id_taller: int, response: Response, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    response.headers["Cache-Control"] = "no-store"
     return service.get_workshop(credentials, id_taller)
 
 

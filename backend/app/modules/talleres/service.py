@@ -4,11 +4,12 @@ Roles: only specialists (Nutrióloga / Psicóloga) administer workshops; enrolle
 read them and upload evidence. Files travel straight to Google Drive, and only the secure
 webViewLink is stored in PostgreSQL.
 """
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
 from fastapi import HTTPException, UploadFile
+from psycopg.types.json import Jsonb
 
 from ..autenticacion.service import SPECIALIST_TIPOS, authenticated_user_id
 from . import drive_service
@@ -21,12 +22,16 @@ MAX_BYTES = 10 * 1024 * 1024
 CHUNK_BYTES = 1024 * 1024
 COMENTARIO_MAX = 2000
 EXTENSIONES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".pdf": "application/pdf"}
+CAMPOS_PROGRAMA = ("tipo_programa", "numero_sesiones", "hora_inicio", "ponente", "calendario",
+                   "precio_centavos", "sede")
+CAMPOS_PROGRAMA_PRIVADOS = ("enlace",)
 CAMPOS_TALLER = ("nombre", "descripcion", "palabras_clave", "fecha_inicio", "fecha_fin", "modalidad",
-                 "cupo_maximo", "estado")
+                 "cupo_maximo", "estado") + CAMPOS_PROGRAMA + CAMPOS_PROGRAMA_PRIVADOS
 CAMPOS_ACTIVIDAD = ("titulo", "instrucciones", "tipo", "permite_archivo", "vista_previa", "estado")
 
 _TALLER_COLUMNS = ("id_taller", "nombre", "descripcion", "palabras_clave", "fecha_inicio", "fecha_fin",
-                   "modalidad", "cupo_maximo", "estado", "carpeta_drive_id", "creada_por", "creada_en")
+                   "modalidad", "cupo_maximo", "estado", "carpeta_drive_id", "creada_por", "creada_en") + CAMPOS_PROGRAMA + CAMPOS_PROGRAMA_PRIVADOS
+_MIXTA = "En línea y presencial"
 
 
 def _cuenta(credentials):
@@ -70,11 +75,20 @@ def _palabras_clave(valores):
     return limpias
 
 
-def _publico(row, extra=None):
+def calendario_publico(calendario):
+    return [{campo: valor for campo, valor in sesion.items() if campo != "enlace"} for sesion in calendario]
+
+
+def _publico(row, extra=None, *, incluye_enlace=False):
     datos = {"id": row["id_taller"], "nombre": row["nombre"], "descripcion": row["descripcion"],
              "palabras_clave": list(row["palabras_clave"] or []),
              "fecha_inicio": row["fecha_inicio"], "fecha_fin": row["fecha_fin"], "modalidad": row["modalidad"],
              "cupo_maximo": row["cupo_maximo"], "estado": row["estado"], "creada_en": row["creada_en"]}
+    datos.update({campo: row[campo] for campo in CAMPOS_PROGRAMA})
+    if incluye_enlace:
+        datos["enlace"] = row["enlace"]
+    else:
+        datos["calendario"] = calendario_publico(row["calendario"])
     if extra:
         datos.update(extra)
     return datos
@@ -125,6 +139,7 @@ def list_workshops(credentials, q=None, estado=None):
             rows = conn.execute(
                 "SELECT t.id_taller, t.nombre, t.descripcion, t.palabras_clave, t.fecha_inicio, t.fecha_fin, "
                 "t.modalidad, t.cupo_maximo, t.estado, t.creada_en, "
+                + ", ".join(f"t.{campo}" for campo in (*CAMPOS_PROGRAMA, *CAMPOS_PROGRAMA_PRIVADOS)) + ", "
                 "(SELECT count(*) FROM public.taller_inscripcion i "
                 " WHERE i.id_taller = t.id_taller AND i.estado = 'Aceptada') AS inscritas, "
                 "(SELECT count(*) FROM public.taller_inscripcion i "
@@ -142,6 +157,7 @@ def list_workshops(credentials, q=None, estado=None):
             rows = conn.execute(
                 "SELECT t.id_taller, t.nombre, t.descripcion, t.palabras_clave, t.fecha_inicio, t.fecha_fin, "
                 "t.modalidad, t.cupo_maximo, t.estado, t.creada_en, i.estado AS solicitud, "
+                + ", ".join(f"t.{campo}" for campo in CAMPOS_PROGRAMA) + ", "
                 "(SELECT count(*) FROM public.taller_actividad a "
                 " WHERE a.id_taller = t.id_taller AND a.estado = 'Activa') AS actividades "
                 "FROM public.taller t "
@@ -155,7 +171,7 @@ def list_workshops(credentials, q=None, estado=None):
             ).fetchall()
     if especialista:
         return [_publico(row, {"inscritas": row["inscritas"], "solicitudes": row["solicitudes"],
-                               "actividades": row["actividades"]}) for row in rows]
+                               "actividades": row["actividades"]}, incluye_enlace=True) for row in rows]
     lista = []
     for row in rows:
         solicitud = row["solicitud"]
@@ -165,19 +181,83 @@ def list_workshops(credentials, q=None, estado=None):
     return lista
 
 
+def _enlace_sesion(valor):
+    enlace = _opcion(valor)
+    if enlace is None:
+        return None
+    try:
+        url = urlparse(enlace)
+        valido = url.scheme == "https" and url.hostname and not (url.username or url.password)
+    except ValueError:
+        valido = False
+    if not valido or any(caracter.isspace() or caracter == chr(92) for caracter in enlace):
+        raise HTTPException(422, "El enlace de la sesión debe ser una dirección HTTPS válida.")
+    return enlace
+
+
+def _preparar_programa(campos, actual=None):
+    datos = {**(actual or {}), **campos}
+    calendario = datos["calendario"]
+    modalidad = datos["modalidad"]
+    if "sede" in campos or (actual and modalidad != actual["modalidad"]):
+        campos["sede"] = _opcion(datos["sede"]) if modalidad == "Presencial" else None
+    if "enlace" in campos or (actual and modalidad != actual["modalidad"]):
+        campos["enlace"] = _enlace_sesion(datos["enlace"]) if modalidad == "En línea" else None
+    if datos["modalidad"] == _MIXTA and calendario:
+        fechas = sorted({str(sesion["fecha"]) for sesion in calendario})
+        modalidades = {sesion["modalidad"] for sesion in calendario}
+        if len(fechas) != len(calendario):
+            raise HTTPException(422, "Asigna una sola modalidad a cada fecha.")
+        if len(modalidades) != 2:
+            raise HTTPException(422, "Agrega al menos una fecha en línea y una presencial.")
+        campos["fecha_inicio"] = date.fromisoformat(fechas[0])
+        campos["fecha_fin"] = date.fromisoformat(fechas[-1])
+        campos["numero_sesiones"] = len(fechas)
+    elif datos["modalidad"] == _MIXTA:
+        if not actual or actual["modalidad"] != _MIXTA or actual["calendario"] or "calendario" in campos:
+            raise HTTPException(422, "Agrega las fechas en línea y presenciales.")
+    elif calendario:
+        raise HTTPException(422, "El calendario por modalidad solo se utiliza en actividades mixtas.")
+    else:
+        inicio, fin = datos["fecha_inicio"], datos["fecha_fin"]
+        if inicio and fin and fin < inicio:
+            raise HTTPException(422, "La fecha de cierre debe ser igual o posterior a la de inicio.")
+    if "calendario" in campos:
+        sesiones = []
+        for sesion in calendario:
+            fecha = {"fecha": str(sesion["fecha"]), "modalidad": sesion["modalidad"]}
+            if sesion.get("hora"):
+                fecha["hora"] = sesion["hora"].isoformat(timespec="minutes")
+            if sesion["modalidad"] == "En línea":
+                enlace = _enlace_sesion(sesion.get("enlace"))
+                if enlace:
+                    fecha["enlace"] = enlace
+            else:
+                sede = _opcion(sesion.get("sede"))
+                if sede:
+                    fecha["sede"] = sede
+            sesiones.append(fecha)
+        campos["calendario"] = Jsonb(sorted(sesiones, key=lambda sesion: sesion["fecha"]))
+
+
 def create_workshop(credentials, datos: TallerCreate):
     especialista = _especialista(credentials)
-    palabras = _palabras_clave(datos.palabras_clave)
+    valores = datos.model_dump()
+    _preparar_programa(valores)
+    valores["nombre"] = datos.nombre.strip()
+    valores["descripcion"] = _opcion(datos.descripcion)
+    valores["palabras_clave"] = _palabras_clave(datos.palabras_clave)
+    valores["ponente"] = _opcion(datos.ponente)
+    valores["creada_por"] = especialista["id_usuario"]
+    columnas = ", ".join(valores)
+    placeholders = ", ".join(["%s"] * len(valores))
     with connection() as conn:
         row = conn.execute(
-            "INSERT INTO public.taller (nombre, descripcion, palabras_clave, fecha_inicio, fecha_fin, modalidad, "
-            "cupo_maximo, estado, creada_por) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) "
-            "RETURNING id_taller, nombre, descripcion, palabras_clave, fecha_inicio, fecha_fin, modalidad, "
-            "cupo_maximo, estado, creada_en",
-            (datos.nombre.strip(), _opcion(datos.descripcion), palabras, datos.fecha_inicio, datos.fecha_fin,
-             datos.modalidad, datos.cupo_maximo, datos.estado, especialista["id_usuario"]),
+            f"INSERT INTO public.taller ({columnas}) VALUES ({placeholders}) "
+            f"RETURNING {', '.join(_TALLER_COLUMNS)}",
+            tuple(valores.values()),
         ).fetchone()
-    return _publico(row, {"inscritas": 0, "actividades": 0, "solicitudes": 0})
+    return _publico(row, {"inscritas": 0, "actividades": 0, "solicitudes": 0}, incluye_enlace=True)
 
 
 def _opcion(valor):
@@ -262,7 +342,7 @@ def get_workshop(credentials, id_taller):
     detalle = _publico(taller, {"actividades": lista_actividades,
                                "participantes": [dict(row) for row in participantes],
                                "solicitudes": [dict(row) for row in solicitudes],
-                               "inscritas": len(participantes) if especialista else None})
+                               "inscritas": len(participantes) if especialista else None}, incluye_enlace=True)
     detalle["puede_enviar"] = not especialista
     return detalle
 
@@ -322,28 +402,32 @@ def update_workshop(credentials, id_taller, datos: TallerUpdate):
               if nombre in CAMPOS_TALLER}
     if not campos:
         raise HTTPException(422, "No se recibieron cambios para guardar.")
-    if "cupo_maximo" in campos:
-        with connection() as conn:
+    with connection() as conn:
+        actual = _buscar_taller(id_taller, conn, lock=True)
+        if actual is None:
+            raise HTTPException(404, "El taller ya no existe.")
+        for obligatorio in ("nombre", "estado", "modalidad", "cupo_maximo"):
+            if obligatorio in campos and campos[obligatorio] is None:
+                raise HTTPException(422, f"Completa el campo {obligatorio}.")
+        _preparar_programa(campos, actual)
+        if "cupo_maximo" in campos:
             inscritas = conn.execute(
                 "SELECT count(*) AS n FROM public.taller_inscripcion "
                 "WHERE id_taller = %s AND estado = 'Aceptada'", (id_taller,)
             ).fetchone()["n"]
-        if campos["cupo_maximo"] < inscritas:
-            raise HTTPException(409, f"El cupo no puede bajar de las {inscritas} participantes ya inscritas.")
-    with connection() as conn:
-        actual = _buscar_taller(id_taller, conn)
-        if actual is None:
-            raise HTTPException(404, "El taller ya no existe.")
+            if campos["cupo_maximo"] < inscritas:
+                raise HTTPException(409, f"El cupo no puede bajar de las {inscritas} participantes ya inscritas.")
         if "palabras_clave" in campos:
             campos["palabras_clave"] = _palabras_clave(campos["palabras_clave"])
+        if "ponente" in campos:
+            campos["ponente"] = _opcion(campos["ponente"])
+        asignaciones = ", ".join(f"{nombre} = %s" for nombre in campos)
         row = conn.execute(
-            "UPDATE public.taller SET %s, actualizada_en = %%s WHERE id_taller = %%s "
-            "RETURNING id_taller, nombre, descripcion, palabras_clave, fecha_inicio, fecha_fin, modalidad, "
-            "cupo_maximo, estado, creada_en"
-            % ", ".join(f"{nombre} = %s" for nombre in campos),
+            f"UPDATE public.taller SET {asignaciones}, actualizada_en = %s WHERE id_taller = %s "
+            f"RETURNING {', '.join(_TALLER_COLUMNS)}",
             (*campos.values(), datetime.now(timezone.utc), id_taller),
         ).fetchone()
-    return _publico(row)
+    return _publico(row, incluye_enlace=True)
 
 
 # ---------------------------------------------------------------- activities
@@ -681,7 +765,7 @@ def decide_request(credentials, id_taller, id_paciente, datos: SolicitudDecision
                 (id_taller,),
             ).fetchone()["n"]
             if inscritas >= taller["cupo_maximo"]:
-                raise HTTPException(409, f"Este curso ya alcanzó su cupo de {taller['cupo_maximo']} participantes.")
+                raise HTTPException(409, f"Esta actividad ya alcanzó su cupo de {taller['cupo_maximo']} participantes.")
             conn.execute(
                 "UPDATE public.taller_inscripcion SET estado = 'Aceptada', inscrita_por = %s "
                 "WHERE id_inscripcion = %s",

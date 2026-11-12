@@ -1,6 +1,7 @@
 # Memoria: backend principal
 
 ## Estado actual
+- Actividades ofrece un listado único con tipo de programa y formulario por tipo. En modalidad mixta, cada fecha tiene una modalidad y todas comparten la inscripción y el cupo total. La migración 017 agrega el calendario. La 018 agrega precio en centavos de MXN (0 gratis, NULL pendiente) y acceso. Los enlaces de las sesiones se omiten del catálogo y de la vista previa.
 - Actividades próximas y el panel profesional usan taller_inscripcion. La migración 016 recupera las postulaciones anteriores sin sobrescribir decisiones. Aceptar una solicitud inscribe con el flujo actual de cursos.
 - El 10 nov 2026 se resolvió el conflicto documental al integrar la agenda remota con reseñas, acceso unificado y diario automático. El README conserva la agenda conectada y el diario compartido con la nutrióloga activa.
 - La API principal se ensambla en `app/main.py`; la autenticación persistente y el modo demo viven en `app/modules/autenticacion`.

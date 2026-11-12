@@ -28,6 +28,8 @@ import TallerForm from './TallerForm.jsx'
 import RespuestasRecibidas from './RespuestasRecibidas.jsx'
 import RecursosActividad from './RecursosActividad.jsx'
 import SelectorArchivo from '../../../components/SelectorArchivo.jsx'
+import CalendarioActividad from '../../../components/CalendarioActividad.jsx'
+import { precioActividad } from '../../../components/precioActividad.js'
 import VistaPreviaCurso from '../../../components/VistaPreviaCurso.jsx'
 import { chipConteo, chipDuracion, chipModalidad, chipPalabra } from '../../../components/chips.js'
 import ChatFicha from '../../../components/ChatFicha.jsx'
@@ -103,7 +105,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
     try {
       await decideRequest(token, tallerId, solicitud.id, accion)
       setAviso(accion === 'aceptar'
-        ? `${solicitud.nombre} ya está inscrita en el curso.`
+        ? `${solicitud.nombre} ya está inscrita en la actividad.`
         : `Se rechazó la solicitud de ${solicitud.nombre}: podrá solicitar ingresar de nuevo más adelante.`)
       await cargar()
     } catch (failure) {
@@ -238,7 +240,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
     return (
       <div className="space-y-5">
         <button type="button" onClick={() => setEditando(false)} className={actionLink}>
-          <IconArrowLeft size={18} aria-hidden /> Volver al curso
+          <IconArrowLeft size={18} aria-hidden /> Volver a la actividad
         </button>
         <TallerForm token={token} taller={taller} onGuardado={() => { setEditando(false); cargar() }}
           onCancel={() => setEditando(false)} />
@@ -249,13 +251,13 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
   if (previa) {
     return (
       <VistaPreviaCurso token={token} tallerId={tallerId}
-        nota="Así se ve tu curso desde fuera: solo las fichas activas que marcaste para la vista previa."
+        nota="Las pacientes pueden ver las fichas activas que marques para la vista previa."
         onVolver={() => setPrevia(false)} />
     )
   }
 
   if (!taller) {
-    return <p className="text-sm text-[#766C72]">{error || 'Cargando el curso…'}</p>
+    return <p className="text-sm text-[#766C72]">{error || 'Cargando la actividad…'}</p>
   }
 
   const lleno = (taller.participantes || []).length >= taller.cupo_maximo
@@ -268,12 +270,12 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
   return (
     <div className="space-y-5">
       <button type="button" onClick={onVolver} className={actionLink}>
-        <IconArrowLeft size={18} aria-hidden /> Volver a mis cursos
+        <IconArrowLeft size={18} aria-hidden /> Volver a actividades
       </button>
 
       <section className={banner}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className={eyebrow}>ADMINISTRAR CURSO</p>
+          <p className={eyebrow}>{taller.tipo_programa}</p>
           <span className="flex flex-wrap items-center gap-2">
             <span className={taller.estado === 'Publicado' ? pill : pillLavanda}>{taller.estado}</span>
           </span>
@@ -292,19 +294,22 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
             {Fecha(taller.fecha_inicio)}{taller.fecha_fin ? ` → ${Fecha(taller.fecha_fin)}` : ''}
           </li>
           <li className={chipModalidad}>{taller.modalidad}</li>
+          <li className={chipConteo}>{precioActividad(taller.precio_centavos)}</li>
           <li className={chipConteo}>
             {(taller.participantes || []).length}/{taller.cupo_maximo} participantes
           </li>
         </ul>
         <div className="mt-5 flex flex-wrap gap-3">
           <button type="button" className={ghost} onClick={() => setEditando(true)}>
-            <IconPencil size={16} aria-hidden /> Editar datos del curso
+            <IconPencil size={16} aria-hidden /> Editar datos de la actividad
           </button>
           <button type="button" className={ghost} onClick={() => setPrevia(true)}>
             <IconEye size={16} aria-hidden /> Ver vista previa
           </button>
         </div>
       </section>
+
+      <CalendarioActividad sesiones={taller.calendario} hora={taller.hora_inicio} sede={taller.sede} enlace={taller.enlace} />
 
       {error && <p role="alert" className={errorClass}>{error}</p>}
       {aviso && <p role="status" className={avisoClass}>{aviso}</p>}
@@ -323,7 +328,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
             </span>
           </div>
           <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">
-            Estas pacientes solicitaron ingresar al curso. Acepta o rechaza cada solicitud: al aceptar se les
+            Estas pacientes solicitaron ingresar a la actividad. Acepta o rechaza cada solicitud: al aceptar se les
             aparta un cupo.
           </p>
           <ul className="mt-4 divide-y divide-[#ECE4E7]">
@@ -347,7 +352,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
           </ul>
           {lleno && (
             <p className="mt-3 text-[12px] text-[#766C72]">
-              El curso ya alcanzó su cupo máximo: libera un lugar antes de aceptar más solicitudes.
+              La actividad ya alcanzó su cupo máximo: libera un lugar antes de aceptar más solicitudes.
             </p>
           )}
         </section>
@@ -358,7 +363,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
           <div>
             <p className={eyebrow}>PARTICIPANTES</p>
             <h3 id="participantes-title" className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">
-              Quiénes están en el curso
+              Quiénes están inscritas
             </h3>
           </div>
           <span className={pillLavanda}><IconUsersGroup size={14} aria-hidden /> {taller.cupo_maximo} cupos</span>
@@ -382,7 +387,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
             </li>
           )}
         </ul>
-        {lleno && <p className="mt-3 text-[12px] text-[#766C72]">El curso ya alcanzó su cupo máximo.</p>}
+        {lleno && <p className="mt-3 text-[12px] text-[#766C72]">La actividad ya alcanzó su cupo máximo.</p>}
       </section>
 
       <section className={card} aria-labelledby="actividades-title">
@@ -390,7 +395,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
           <div>
             <p className={eyebrow}>FICHAS</p>
             <h3 id="actividades-title" className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">
-              El contenido del curso
+              Contenido de la actividad
             </h3>
           </div>
           <button type="button" className={primary} onClick={() => setFormActividad(formActividad ? null : { ...VACIA_ACTIVIDAD })}>
@@ -398,7 +403,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
           </button>
         </div>
         <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">
-          Compón el curso con fichas: bienvenida, temas, recursos, prácticas y cierre. Nacen en borrador (solo tú
+          Organiza el contenido con fichas: bienvenida, temas, recursos, prácticas y cierre. Nacen en borrador (solo tú
           las ves) y las habilitas conforme avanza el curso. Reordena el flujo arrastrando cada ficha por el asa de
           la izquierda. Solo Actividad y Autoevaluación reciben evidencias; las fichas marcadas para vista
           previa las ve cualquiera antes de solicitar ingresar.

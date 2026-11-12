@@ -1,24 +1,19 @@
 import { useEffect, useState } from 'react'
 import {
-  IconCalendarEvent,
   IconPencil,
   IconPlus,
   IconSchool,
   IconSearch,
-  IconUsersGroup,
 } from '@tabler/icons-react'
 import { fetchWorkshops } from '../../../services/talleres.js'
-import { chipConteo, chipDuracion, chipModalidad, chipPalabra } from '../../../components/chips.js'
 import TallerDetalle from './TallerDetalle.jsx'
-import TallerForm from './TallerForm.jsx'
+import TallerForm, { TIPOS_PROGRAMA } from './TallerForm.jsx'
 
 const banner = 'rounded-[30px] bg-[#F1ECEF] p-6 sm:p-8'
 const card = 'rounded-[26px] border border-[#ECE4E7] bg-white p-5 sm:p-6'
-const eyebrow = 'text-xs font-semibold uppercase tracking-[0.12em] text-[#617223]'
 const pill = 'inline-flex items-center gap-1.5 rounded-full bg-[#EAF0D8] px-3 py-1.5 text-[11px] font-semibold text-[#617223]'
 const pillLavanda = 'inline-flex items-center gap-1.5 rounded-full bg-[#F5EDF3] px-3 py-1.5 text-[11px] font-semibold text-[#7A426E]'
 const pillBorrador = 'inline-flex items-center gap-1.5 rounded-full border border-[#D6CDD3] px-3 py-1.5 text-[11px] font-semibold text-[#766C72]'
-const pillSolicitud = 'inline-flex items-center gap-1.5 rounded-full bg-[#FDF0E4] px-3 py-1.5 text-[11px] font-semibold text-[#9A5B1E]'
 const primary = 'inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[16px] bg-[#581E4B] px-6 text-sm font-semibold text-white transition hover:bg-[#71305F]'
 const input = 'w-full rounded-[12px] border border-[#D6CDD3] bg-[#FFFEFD] px-3 py-2.5 text-sm text-[#40373C] outline-none focus:border-[#7A426E]'
 const label = 'mb-1.5 block text-[12px] font-semibold text-[#40373C]'
@@ -42,6 +37,7 @@ export default function TalleresAdmin({ token }) {
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
   const [estado, setEstado] = useState('')
+  const [tipo, setTipo] = useState('')
   const [form, setForm] = useState(null) // { taller: null para crear }
   const [abierto, setAbierto] = useState(null)
   const [recargar, setRecargar] = useState(0) // bumped on return so the list refetches
@@ -59,17 +55,13 @@ export default function TalleresAdmin({ token }) {
     return () => { vigente = false; clearTimeout(timer) }
   }, [token, q, estado, recargar])
 
-  function guardado(taller) {
+  function guardado() {
     setForm(null)
     setError('')
-    setTalleres(previo => {
-      const lista = previo || []
-      return taller.id && lista.some(item => item.id === taller.id)
-        ? lista.map(item => (item.id === taller.id ? { ...item, ...taller } : item))
-        : [{ ...taller, inscritas: taller.inscritas ?? 0, actividades: taller.actividades ?? 0,
-             solicitudes: taller.solicitudes ?? 0 }, ...lista]
-    })
+    setRecargar(valor => valor + 1)
   }
+
+  const resultados = (talleres || []).filter(taller => !tipo || taller.tipo_programa === tipo)
 
   if (abierto !== null) {
     // Returning resets the list to the loading state: recargar re-runs the effect above,
@@ -95,12 +87,8 @@ export default function TalleresAdmin({ token }) {
   return (
     <div className="space-y-5">
       <section className={banner}>
-        <p className={eyebrow}>Gestión de cursos</p>
-        <h2 className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">Tus cursos, en un solo lugar</h2>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6F636B]">
-          Crea el curso, revisa las solicitudes de quienes quieren entrar y las evidencias que envían las
-          participantes. Todo lo que suban se guarda en Google Drive dentro de la carpeta del curso.
-        </p>
+        <h2 className="font-serif text-3xl font-semibold text-[#581E4B]">Gestionar actividades</h2>
+        <p className="mt-2 text-sm text-[#6F636B]">Publica actividades y revisa sus solicitudes de ingreso.</p>
       </section>
 
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -114,85 +102,78 @@ export default function TalleresAdmin({ token }) {
             </span>
           </div>
           <div>
+            <label className={label} htmlFor="taller-filtro-tipo">Tipo</label>
+            <select id="taller-filtro-tipo" value={tipo} onChange={event => setTipo(event.target.value)} className={input + ' sm:w-44'}>
+              <option value="">Todos los tipos</option>
+              {TIPOS_PROGRAMA.map(opcion => <option key={opcion}>{opcion}</option>)}
+            </select>
+          </div>
+          <div>
             <label className={label} htmlFor="taller-filtro">Estado</label>
             <select id="taller-filtro" value={estado} onChange={event => setEstado(event.target.value)} className={input + ' sm:w-44'}>
-              <option value="">Todos</option><option>Borrador</option><option>Publicado</option><option>Cerrado</option>
+              <option value="">Todos los estados</option><option>Borrador</option><option>Publicado</option><option>Cerrado</option>
             </select>
           </div>
         </div>
         <button type="button" className={primary} onClick={() => { setError(''); setForm({ taller: null }) }}>
-          <IconPlus size={18} aria-hidden /> Crear curso
+          <IconPlus size={18} aria-hidden /> Crear actividad
         </button>
       </div>
 
       {error && <p role="alert" className={errorClass}>{error}</p>}
 
-      {talleres === null && <p className="text-sm text-[#766C72]">Cargando tus cursos…</p>}
+      {talleres === null && <p className="text-sm text-[#766C72]">Cargando actividades…</p>}
 
-      {talleres !== null && talleres.length === 0 && (
+      {!error && talleres !== null && resultados.length === 0 && (
         <section className={card + ' text-center'}>
           <span className="mx-auto grid size-12 place-items-center rounded-[14px] bg-[#ECEFDF] text-[#617223]" aria-hidden>
             <IconSchool size={22} stroke={1.5} />
           </span>
-          <h3 className="mt-4 font-serif text-xl font-semibold text-[#40373C]">Aún no hay cursos</h3>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#766C72]">
-            {q || estado ? 'Ningún curso coincide con tu búsqueda.' : 'Crea el primero para empezar a trabajar con tus participantes.'}
-          </p>
-          {!q && !estado && (
-            <button type="button" className={primary + ' mt-5'} onClick={() => setForm({ taller: null })}>
-              <IconPlus size={18} aria-hidden /> Crear curso
-            </button>
-          )}
+          <h3 className="mt-4 font-serif text-xl font-semibold text-[#40373C]">
+            {q || tipo || estado ? 'No hay actividades con esos filtros' : 'Aún no hay actividades'}
+          </h3>
         </section>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        {(talleres || []).map(taller => (
-          <article key={taller.id} className={card}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className={pill}><IconSchool size={14} aria-hidden /> Curso</span>
-              <span className="flex flex-wrap items-center gap-2">
-                {taller.solicitudes > 0 && (
-                  <span className={pillSolicitud}>
-                    <IconUsersGroup size={13} aria-hidden />
-                    {taller.solicitudes} solicitud{taller.solicitudes > 1 ? 'es' : ''} pendiente{taller.solicitudes > 1 ? 's' : ''}
-                  </span>
-                )}
-                <EstadoChip estado={taller.estado} />
-              </span>
-            </div>
-            <h3 className="mt-4 font-serif text-lg font-semibold leading-snug text-[#40373C]">{taller.nombre}</h3>
-            {taller.descripcion && <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">{taller.descripcion}</p>}
-            {(taller.palabras_clave || []).length > 0 && (
-              <ul className="mt-3 flex flex-wrap gap-2">
-                {taller.palabras_clave.map(palabra => (
-                  <li key={palabra} className={chipPalabra}>{palabra}</li>
+      {!error && resultados.length > 0 && (
+        <div className={card + ' overflow-x-auto'}>
+          <table className="w-full min-w-[650px] text-left text-sm text-[#40373C]">
+            <caption className="sr-only">Actividades de la especialista</caption>
+            <thead className="border-b border-[#ECE4E7] text-[#766C72]">
+              <tr>
+                {['Nombre', 'Tipo', 'Fecha', 'Estado', 'Acciones'].map(columna => (
+                  <th scope="col" key={columna} className="px-3 py-3 font-semibold">{columna}</th>
                 ))}
-              </ul>
-            )}
-            <ul className="mt-3 flex flex-wrap gap-2 text-[11px] text-[#766C72]">
-              <li className={chipDuracion}>
-                <IconCalendarEvent size={12} aria-hidden className="mr-1 inline" />
-                {Fecha(taller.fecha_inicio)}{taller.fecha_fin ? ` → ${Fecha(taller.fecha_fin)}` : ''}
-              </li>
-              <li className={chipModalidad}>{taller.modalidad}</li>
-              <li className={chipConteo}>
-                <IconUsersGroup size={12} aria-hidden className="mr-1 inline" />
-                {taller.inscritas}/{taller.cupo_maximo} inscritas
-              </li>
-              <li className={chipConteo}>{taller.actividades} actividades</li>
-            </ul>
-            <div className="mt-4 flex flex-wrap items-center gap-4">
-              <button type="button" className={actionLink} onClick={() => setAbierto(taller.id)}>
-                Administrar curso →
-              </button>
-              <button type="button" className={actionLink} onClick={() => { setError(''); setForm({ taller }) }}>
-                <IconPencil size={15} aria-hidden /> Editar datos
-              </button>
-            </div>
-          </article>
-        ))}
-      </div>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#ECE4E7]">
+              {resultados.map(taller => (
+                <tr key={taller.id}>
+                  <th scope="row" className="px-3 py-4">
+                    {taller.nombre}
+                    {taller.solicitudes > 0 && (
+                      <span className="mt-1 block text-xs font-normal text-[#9A5B1E]">
+                        Solicitudes pendientes · {taller.solicitudes}
+                      </span>
+                    )}
+                  </th>
+                  <td className="px-3 py-4">{taller.tipo_programa}</td>
+                  <td className="px-3 py-4">{Fecha(taller.fecha_inicio)}{taller.fecha_fin && <> – {Fecha(taller.fecha_fin)}</>}</td>
+                  <td className="px-3 py-4"><EstadoChip estado={taller.estado} /></td>
+                  <td className="px-3 py-4">
+                    <div className="flex flex-wrap gap-3">
+                      <button type="button" className={actionLink} onClick={() => setAbierto(taller.id)}>Administrar</button>
+                      <button type="button" className={actionLink} onClick={() => setForm({ taller })}>
+                        <IconPencil size={15} aria-hidden /> Editar
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { IconArrowLeft, IconEye, IconSend, IconSchool, IconUsersGroup } from '@tabler/icons-react'
+import CalendarioActividad from './CalendarioActividad.jsx'
+import { precioActividad } from './precioActividad.js'
 import { fetchWorkshopPreview, requestJoin } from '../services/talleres.js'
 import Ficha from './Ficha.jsx'
 import { chipConteo, chipDuracion, chipModalidad, chipPalabra } from './chips.js'
@@ -66,7 +68,7 @@ export default function VistaPreviaCurso({ token, tallerId, onVolver, solicitabl
   return (
     <div className="space-y-5">
       <button type="button" onClick={onVolver} className={actionLink}>
-        <IconArrowLeft size={18} aria-hidden /> {solicitable ? 'Volver al catálogo' : 'Volver al curso'}
+        <IconArrowLeft size={18} aria-hidden /> {solicitable ? 'Volver al catálogo' : 'Volver a la actividad'}
       </button>
 
       <section className={banner}>
@@ -89,6 +91,7 @@ export default function VistaPreviaCurso({ token, tallerId, onVolver, solicitabl
             {Fecha(taller.fecha_inicio)}{taller.fecha_fin ? ` → ${Fecha(taller.fecha_fin)}` : ''}
           </li>
           <li className={chipModalidad}>{taller.modalidad}</li>
+          <li className={chipConteo}>{precioActividad(taller.precio_centavos)}</li>
           <li className={chipConteo}>
             <IconUsersGroup size={12} aria-hidden className="mr-1 inline" />
             hasta {taller.cupo_maximo} participantes
@@ -109,7 +112,7 @@ export default function VistaPreviaCurso({ token, tallerId, onVolver, solicitabl
                 <p className="text-sm leading-relaxed text-[#6F636B]">
                   {solicitud === 'Rechazada'
                     ? 'Tu solicitud anterior fue rechazada: puedes pedir ingresar de nuevo.'
-                    : 'Si te interesa este curso, solicita ingresar y tu especialista revisará tu solicitud.'}
+                    : 'Si te interesa esta actividad, solicita ingresar y tu especialista revisará tu solicitud.'}
                 </p>
                 <button type="button" className={primary} disabled={solicitando} onClick={solicitar}>
                   <IconSend size={16} aria-hidden />
@@ -123,8 +126,10 @@ export default function VistaPreviaCurso({ token, tallerId, onVolver, solicitabl
 
       <p className="flex items-center gap-2 text-[12px] text-[#617223]">
         <IconSchool size={14} aria-hidden />
-        Solo se muestran las fichas marcadas para vista previa: el resto del curso se abre al entrar.
+        Solo se muestran las fichas marcadas para vista previa: el resto del contenido se abre al entrar.
       </p>
+
+      <CalendarioActividad sesiones={taller.calendario} hora={taller.hora_inicio} sede={taller.sede} />
 
       {taller.actividades.length > 0 ? (
         <ul className="space-y-5">
@@ -136,7 +141,7 @@ export default function VistaPreviaCurso({ token, tallerId, onVolver, solicitabl
         </ul>
       ) : (
         <section className={card + ' text-center'}>
-          <h3 className="font-serif text-xl font-semibold text-[#40373C]">Este curso aún no muestra fichas</h3>
+          <h3 className="font-serif text-xl font-semibold text-[#40373C]">Esta actividad aún no muestra fichas</h3>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#766C72]">
             Cuando tu especialista publique las fichas de vista previa aparecerán aquí.
           </p>

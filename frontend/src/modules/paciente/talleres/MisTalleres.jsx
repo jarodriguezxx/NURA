@@ -1,3 +1,5 @@
+import CalendarioActividad from '../../../components/CalendarioActividad.jsx'
+import { precioActividad } from '../../../components/precioActividad.js'
 import { useEffect, useState } from 'react'
 import {
   IconArrowLeft,
@@ -61,7 +63,7 @@ function TarjetaCurso({ tallerItem, onAbrir }) {
   return (
     <article className={card}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className={pill}><IconSchool size={14} aria-hidden /> Curso</span>
+        <span className={pill}><IconSchool size={14} aria-hidden /> {tallerItem.tipo_programa}</span>
         {terminado && <span className={pillTerminado}>Terminado</span>}
       </div>
       <h3 className="mt-4 font-serif text-lg font-semibold leading-snug text-[#40373C]">{tallerItem.nombre}</h3>
@@ -85,7 +87,7 @@ function TarjetaCurso({ tallerItem, onAbrir }) {
         </li>
       </ul>
       <button type="button" className={actionLink + ' mt-4'} onClick={onAbrir}>
-        {terminado ? 'Ver curso (solo lectura) →' : 'Abrir curso →'}
+        {terminado ? 'Ver actividad (solo lectura) →' : 'Abrir actividad →'}
       </button>
     </article>
   )
@@ -251,12 +253,12 @@ export default function MisTalleres({ token, onExplore }) {
     return (
       <div className="space-y-5">
         <button type="button" onClick={() => { setTallerId(null); setError(''); setExito('') }} className={actionLink}>
-          <IconArrowLeft size={18} aria-hidden /> Volver a mis cursos
+          <IconArrowLeft size={18} aria-hidden /> Volver a mis actividades
         </button>
 
         <section className={banner}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className={eyebrow}>{cerrado ? 'MI CURSO · HISTORIAL' : 'MI CURSO'}</p>
+            <p className={eyebrow}>{taller.tipo_programa}{cerrado && ' · Historial'}</p>
             <span className="flex flex-wrap items-center gap-2">
               {/* Patients never see "Publicado": reaching this detail already means it is. */}
               {cerrado && <span className={pillTerminado}>Terminado</span>}
@@ -276,6 +278,7 @@ export default function MisTalleres({ token, onExplore }) {
               {Fecha(taller.fecha_inicio)}{taller.fecha_fin ? ` → ${Fecha(taller.fecha_fin)}` : ''}
             </li>
             <li className={chipModalidad}>{taller.modalidad}</li>
+            <li className={chipConteo}>{precioActividad(taller.precio_centavos)}</li>
             <li className={chipConteo}>
               <IconUsersGroup size={12} aria-hidden className="mr-1 inline" />
               {(taller.participantes || []).length} participantes
@@ -288,7 +291,8 @@ export default function MisTalleres({ token, onExplore }) {
 
         {error && <p role="alert" className={errorClass}>{error}</p>}
         {exito && <p role="status" className={okClass}>{exito}</p>}
-        {cerrado && <p className={okClass}>Este curso terminó: lo conservas aquí como referencia y puedes consultar tus evidencias enviadas.</p>}
+        <CalendarioActividad sesiones={taller.calendario} hora={taller.hora_inicio} sede={taller.sede} enlace={taller.enlace} />
+        {cerrado && <p className={okClass}>Puedes consultar los materiales y evidencias de esta actividad terminada.</p>}
 
         <ul className="space-y-5">
           {(taller.actividades || []).map(actividad => {
@@ -378,10 +382,10 @@ export default function MisTalleres({ token, onExplore }) {
   return (
     <div className="space-y-5">
       <section className={banner}>
-        <p className={eyebrow}>MIS CURSOS</p>
+        <p className={eyebrow}>MIS ACTIVIDADES</p>
         <h2 className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">Practica a tu ritmo</h2>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6F636B]">
-          Abre tus cursos para practicar y enviar tus evidencias, sin evaluaciones ni fechas límite.
+          Consulta tus inscripciones, materiales y evidencias.
         </p>
       </section>
 
@@ -395,9 +399,9 @@ export default function MisTalleres({ token, onExplore }) {
           <span className="mx-auto grid size-12 place-items-center rounded-[14px] bg-[#ECEFDF] text-[#617223]" aria-hidden>
             <IconSchool size={22} stroke={1.5} />
           </span>
-          <h3 className="mt-4 font-serif text-xl font-semibold text-[#40373C]">Aún no estás inscrita en un curso</h3>
+          <h3 className="mt-4 font-serif text-xl font-semibold text-[#40373C]">Aún no estás inscrita en una actividad</h3>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#766C72]">
-            Consulta el catálogo para encontrar cursos y solicitar acceso.
+            Consulta las próximas actividades y solicita acceso.
           </p>
           <button type="button" className={actionLink + ' mt-4'} onClick={onExplore}>Ver actividades próximas</button>
         </section>
@@ -406,7 +410,7 @@ export default function MisTalleres({ token, onExplore }) {
       {vigentes.length > 0 && (
         <section aria-labelledby="mis-cursos-title" className="space-y-4">
           <div>
-            <p className={eyebrow}>MIS CURSOS</p>
+            <p className={eyebrow}>MIS ACTIVIDADES</p>
             <h3 id="mis-cursos-title" className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">
               En los que estás inscrita
             </h3>
@@ -425,7 +429,7 @@ export default function MisTalleres({ token, onExplore }) {
           <div>
             <p className={eyebrow}>HISTORIAL</p>
             <h3 id="historial-title" className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">
-              Cursos terminados
+              Actividades terminadas
             </h3>
             <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-[#766C72]">
               Se conservan como referencia futura: puedes volver a ver sus instrucciones, recursos de apoyo y tus
