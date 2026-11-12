@@ -50,7 +50,8 @@ print("01-auth_db.sql aplicada (sin meta psql)")
 for nombre in ["002_google_signin.sql", "003_perfil_usuario.sql", "004_especialistas_admin.sql",
                "005_talleres.sql", "006_talleres_recursos.sql", "007_talleres_ediciones.sql",
                "011_talleres_solicitudes.sql", "012_talleres_fichas.sql", "013_talleres_comentarios.sql",
-               "014_talleres_orden.sql", "017_actividades_tipo_cupos.sql", "018_actividades_costo_acceso.sql"]:
+               "014_talleres_orden.sql", "017_actividades_tipo_cupos.sql", "018_actividades_costo_acceso.sql",
+               "019_actividades_reserva_pago.sql", "020_actividades_comprobantes.sql"]:
     conn.execute(open(os.path.join("migrations", nombre), encoding="utf-8").read())
     print(nombre, "aplicada")
 

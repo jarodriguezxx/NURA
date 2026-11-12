@@ -3,14 +3,21 @@ import { IconArrowLeft, IconArrowRight, IconCalendarEvent, IconSchool, IconSearc
 import { actionLink, card, ghost, input, label, pill, primary } from '../../../components/ui.js'
 import CalendarioActividad from '../../../components/CalendarioActividad.jsx'
 import { precioActividad } from '../../../components/precioActividad.js'
+import PagoActividad from './PagoActividad.jsx'
 import VistaPreviaCurso from '../../../components/VistaPreviaCurso.jsx'
 import { applyToActivity, upcomingActivities } from '../../../services/actividades.js'
 
 const states = {
   Pendiente: 'Solicitud en revisión',
+  'Pendiente de pago': 'Pendiente de pago',
+  'Pago en revisión': 'Pago en revisión',
+  'Requiere otro comprobante': 'Requiere otro comprobante',
+  'Reserva vencida': 'Reserva vencida',
   Aceptada: 'Inscrita',
   Rechazada: 'Solicitud rechazada',
 }
+
+const estadosPago = ['Pendiente de pago', 'Pago en revisión', 'Requiere otro comprobante']
 
 function dateLabel(value) {
   if (!value) return 'Fecha por confirmar'
@@ -23,7 +30,7 @@ function ActivityInfo({ activity }) {
       <div className="flex items-center gap-2"><IconCalendarEvent size={18} aria-hidden /><dt className="sr-only">Fecha</dt><dd>{dateLabel(activity.fecha_inicio)}{activity.hora_inicio && <> · {activity.hora_inicio.slice(0, 5)}</>}</dd></div>
       <div><dt className="sr-only">Modalidad</dt><dd>{activity.modalidad}</dd></div>
       <div className="flex items-center gap-2"><IconUsers size={18} aria-hidden /><dt className="sr-only">Disponibilidad</dt><dd>{activity.lugares_disponibles} lugares disponibles</dd></div>
-      <div><dt className="sr-only">Costo</dt><dd>{precioActividad(activity.precio_centavos)}</dd></div>
+      <div><dt className="sr-only">Costo</dt><dd>{precioActividad(estadosPago.includes(activity.solicitud) ? activity.precio_reservado_centavos : activity.precio_centavos)}</dd></div>
     </dl>
   )
 }
@@ -81,8 +88,11 @@ export default function UpcomingActivities({ token, profile, onMyActivities }) {
     setNotice('')
     try {
       const result = await applyToActivity(token, selected.id)
-      setItems((previous) => previous.map((item) => item.id === selected.id ? { ...item, solicitud: result.solicitud, inscrita: result.solicitud === 'Aceptada' } : item))
-      setNotice(result.solicitud === 'Aceptada' ? 'Ya estás inscrita. Puedes abrir Mis actividades.' : 'Tu solicitud está en revisión por la especialista.')
+      setItems(previous => previous.map(item => item.id === selected.id ? {
+        ...item, solicitud: result.solicitud, inscrita: result.solicitud === 'Aceptada',
+        reserva_pago_hasta: result.reserva_pago_hasta, precio_reservado_centavos: result.precio_reservado_centavos,
+      } : item))
+      if (result.solicitud === 'Pendiente') setNotice('Tu solicitud está en revisión por la especialista.')
     } catch (failure) {
       setError(failure.message)
     } finally {
@@ -119,15 +129,21 @@ export default function UpcomingActivities({ token, profile, onMyActivities }) {
           {selected.numero_sesiones && !selected.calendario?.length && <p className="text-sm text-muted">Sesiones · {selected.numero_sesiones}</p>}
           {selected.fecha_fin && !selected.calendario?.length && <p className="text-sm text-muted">Finaliza el {dateLabel(selected.fecha_fin)}</p>}
           {status === 'Rechazada' && <p className="text-sm text-muted">Tu solicitud anterior fue rechazada.</p>}
-          {status === 'Pendiente' || status === 'Aceptada' ? (
+          {status === 'Reserva vencida' && <p className="text-sm text-muted">El lugar reservado se liberó al vencer el plazo.</p>}
+          {estadosPago.includes(status) && (
+            <PagoActividad key={selected.id} token={token} actividad={selected} onMyActivities={onMyActivities}
+              onActualizado={datos => setItems(previas => previas.map(item => item.id === selected.id ? { ...item, ...datos } : item))} />
+          )}
+          {(status === 'Pendiente' || status === 'Aceptada') && (
             <div className="space-y-3 rounded-2xl bg-lila-100/60 p-5 dark:bg-[#3a2f4d]">
               <p className="font-medium">{states[status] || 'Solicitud registrada'}</p>
               {status === 'Aceptada' ? <button type="button" className={primary} onClick={onMyActivities}>Ir a Mis actividades</button>
                 : <p className="text-sm text-muted">La especialista revisará tu solicitud. Puedes volver a esta pantalla para consultar su estado.</p>}
             </div>
-          ) : selected.lugares_disponibles > 0 ? (
+          )}
+          {!['Pendiente', 'Aceptada', ...estadosPago].includes(status) && (selected.lugares_disponibles > 0 ? (
             <form onSubmit={apply} className="space-y-4 border-t border-current/10 pt-5">
-              <h3 className="text-lg font-medium">{status === 'Rechazada' ? 'Volver a solicitar acceso' : 'Solicitar acceso'}</h3>
+              <h3 className="text-lg font-medium">{['Rechazada', 'Reserva vencida'].includes(status) ? 'Volver a solicitar acceso' : 'Solicitar acceso'}</h3>
               <dl className="grid gap-3 text-sm sm:grid-cols-2">
                 <div><dt className="text-muted">Nombre</dt><dd>{profile.nombre}</dd></div>
                 <div><dt className="text-muted">Correo electrónico</dt><dd className="break-words">{profile.correo}</dd></div>
@@ -135,7 +151,7 @@ export default function UpcomingActivities({ token, profile, onMyActivities }) {
               <p className="text-sm text-muted">La especialista revisará tu solicitud. Enviarla todavía no reserva un lugar ni confirma tu inscripción.</p>
               <button type="submit" disabled={busy} className={primary}>{busy ? 'Enviando…' : 'Enviar solicitud'}<IconArrowRight size={17} aria-hidden /></button>
             </form>
-          ) : <p className="text-sm text-muted">Por ahora esta actividad no tiene lugares disponibles.</p>}
+          ) : <p className="text-sm text-muted">Por ahora esta actividad no tiene lugares disponibles.</p>)}
           {notice && <p role="status" className="text-sm">{notice}</p>}
           {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
         </article>

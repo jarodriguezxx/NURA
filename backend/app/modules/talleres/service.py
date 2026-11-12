@@ -32,6 +32,17 @@ CAMPOS_ACTIVIDAD = ("titulo", "instrucciones", "tipo", "permite_archivo", "vista
 _TALLER_COLUMNS = ("id_taller", "nombre", "descripcion", "palabras_clave", "fecha_inicio", "fecha_fin",
                    "modalidad", "cupo_maximo", "estado", "carpeta_drive_id", "creada_por", "creada_en") + CAMPOS_PROGRAMA + CAMPOS_PROGRAMA_PRIVADOS
 _MIXTA = "En línea y presencial"
+HORAS_RESERVA_PAGO = 48
+RESERVA_PAGO_VIGENTE = """(i.estado = 'Pendiente' AND
+    (i.reserva_pago_hasta > statement_timestamp() OR i.comprobante_estado = 'revision'))"""
+OCUPA_CUPO = "(i.estado = 'Aceptada' OR " + RESERVA_PAGO_VIGENTE + ")"
+ESTADO_SOLICITUD = """CASE
+    WHEN i.estado = 'Pendiente' AND i.comprobante_estado = 'revision' THEN 'Pago en revisión'
+    WHEN i.estado = 'Pendiente' AND i.comprobante_estado = 'reemplazo'
+         AND i.reserva_pago_hasta > statement_timestamp() THEN 'Requiere otro comprobante'
+    WHEN i.estado = 'Pendiente' AND i.reserva_pago_hasta > statement_timestamp() THEN 'Pendiente de pago'
+    WHEN i.estado = 'Pendiente' AND i.reserva_pago_hasta IS NOT NULL THEN 'Reserva vencida'
+    ELSE i.estado END"""
 
 
 def _cuenta(credentials):
@@ -143,7 +154,7 @@ def list_workshops(credentials, q=None, estado=None):
                 "(SELECT count(*) FROM public.taller_inscripcion i "
                 " WHERE i.id_taller = t.id_taller AND i.estado = 'Aceptada') AS inscritas, "
                 "(SELECT count(*) FROM public.taller_inscripcion i "
-                " WHERE i.id_taller = t.id_taller AND i.estado = 'Pendiente') AS solicitudes, "
+                " WHERE i.id_taller = t.id_taller AND i.estado = 'Pendiente' AND i.reserva_pago_hasta IS NULL) AS solicitudes, "
                 "(SELECT count(*) FROM public.taller_actividad a WHERE a.id_taller = t.id_taller) AS actividades "
                 "FROM public.taller t "
                 "WHERE (%s = '' OR lower(t.nombre) LIKE %s OR lower(coalesce(t.descripcion, '')) LIKE %s) "
@@ -156,7 +167,7 @@ def list_workshops(credentials, q=None, estado=None):
             # (the history keeps closed ones). Pending/rejected requests ride along as flags.
             rows = conn.execute(
                 "SELECT t.id_taller, t.nombre, t.descripcion, t.palabras_clave, t.fecha_inicio, t.fecha_fin, "
-                "t.modalidad, t.cupo_maximo, t.estado, t.creada_en, i.estado AS solicitud, "
+                f"t.modalidad, t.cupo_maximo, t.estado, t.creada_en, {ESTADO_SOLICITUD} AS solicitud, "
                 + ", ".join(f"t.{campo}" for campo in CAMPOS_PROGRAMA) + ", "
                 "(SELECT count(*) FROM public.taller_actividad a "
                 " WHERE a.id_taller = t.id_taller AND a.estado = 'Activa') AS actividades "
@@ -177,7 +188,7 @@ def list_workshops(credentials, q=None, estado=None):
         solicitud = row["solicitud"]
         lista.append(_publico(row, {"actividades": row["actividades"],
                                     "inscrito": solicitud == "Aceptada",
-                                    "solicitud": solicitud if solicitud in ("Pendiente", "Rechazada") else None}))
+                                    "solicitud": solicitud if solicitud != "Aceptada" else None}))
     return lista
 
 
@@ -279,7 +290,9 @@ def get_workshop(credentials, id_taller):
             raise HTTPException(404, "El taller ya no existe.")
         if not especialista:
             inscrito = conn.execute(
-                "SELECT estado FROM public.taller_inscripcion WHERE id_taller = %s AND id_paciente = %s",
+                "SELECT propia.estado, (SELECT count(*) FROM public.taller_inscripcion i "
+                "WHERE i.id_taller = propia.id_taller AND i.estado = 'Aceptada') AS inscritas "
+                "FROM public.taller_inscripcion propia WHERE propia.id_taller = %s AND propia.id_paciente = %s",
                 (id_taller, cuenta["id_usuario"]),
             ).fetchone()
             # Only accepted enrollments open the detail; pending/rejected stay in the catalog.
@@ -316,6 +329,7 @@ def get_workshop(credentials, id_taller):
                 propios.setdefault(enviada["id_actividad"], []).append(dict(enviada))
         participantes = []
         solicitudes = []
+        reservas_pago = []
         if especialista:
             participantes = conn.execute(
                 "SELECT u.id_usuario AS id, u.nombre, u.correo, i.inscrita_en "
@@ -326,8 +340,24 @@ def get_workshop(credentials, id_taller):
             solicitudes = conn.execute(
                 "SELECT u.id_usuario AS id, u.nombre, u.correo, i.inscrita_en AS solicitada_en "
                 "FROM public.taller_inscripcion i JOIN public.usuario u ON u.id_usuario = i.id_paciente "
-                "WHERE i.id_taller = %s AND i.estado = 'Pendiente' ORDER BY i.inscrita_en, u.nombre",
+                "WHERE i.id_taller = %s AND i.estado = 'Pendiente' AND i.reserva_pago_hasta IS NULL "
+                "ORDER BY i.inscrita_en, u.nombre",
                 (id_taller,),
+            ).fetchall()
+            reservas_pago = conn.execute(
+                "SELECT u.id_usuario AS id, u.nombre, u.correo, i.reserva_pago_hasta, i.precio_reservado_centavos, "
+                f"{ESTADO_SOLICITUD} AS estado_pago, "
+                "(i.inscrita_por = %(especialista)s OR t.creada_por = %(especialista)s) IS TRUE AS puede_revisar, "
+                "CASE WHEN i.inscrita_por = %(especialista)s OR t.creada_por = %(especialista)s "
+                "THEN i.comprobante_nombre END AS comprobante_nombre, "
+                "CASE WHEN i.inscrita_por = %(especialista)s OR t.creada_por = %(especialista)s "
+                "THEN i.comprobante_mime END AS comprobante_mime, "
+                "i.comprobante_en, i.comprobante_version "
+                "FROM public.taller_inscripcion i JOIN public.usuario u ON u.id_usuario = i.id_paciente "
+                "JOIN public.taller t ON t.id_taller = i.id_taller "
+                f"WHERE i.id_taller = %(taller)s AND {RESERVA_PAGO_VIGENTE} "
+                "ORDER BY i.reserva_pago_hasta, u.nombre",
+                {"taller": id_taller, "especialista": cuenta["id_usuario"]},
             ).fetchall()
     por_actividad = {}
     for recurso in recursos:
@@ -342,7 +372,8 @@ def get_workshop(credentials, id_taller):
     detalle = _publico(taller, {"actividades": lista_actividades,
                                "participantes": [dict(row) for row in participantes],
                                "solicitudes": [dict(row) for row in solicitudes],
-                               "inscritas": len(participantes) if especialista else None}, incluye_enlace=True)
+                               "reservas_pago": [dict(row) for row in reservas_pago],
+                               "inscritas": len(participantes) if especialista else inscrito["inscritas"]}, incluye_enlace=True)
     detalle["puede_enviar"] = not especialista
     return detalle
 
@@ -362,7 +393,8 @@ def preview_workshop(credentials, id_taller):
         solicitud = None
         if not especialista:
             fila = conn.execute(
-                "SELECT estado FROM public.taller_inscripcion WHERE id_taller = %s AND id_paciente = %s",
+                f"SELECT {ESTADO_SOLICITUD} AS estado FROM public.taller_inscripcion i "
+                "WHERE id_taller = %s AND id_paciente = %s",
                 (id_taller, cuenta["id_usuario"]),
             ).fetchone()
             solicitud = fila["estado"] if fila else None
@@ -392,7 +424,7 @@ def preview_workshop(credentials, id_taller):
                         for ficha in fichas],
         "vista_previa": True,
         "inscrito": solicitud == "Aceptada",
-        "solicitud": solicitud if solicitud in ("Pendiente", "Rechazada") else None,
+        "solicitud": solicitud if solicitud != "Aceptada" else None,
     })
 
 
@@ -411,12 +443,9 @@ def update_workshop(credentials, id_taller, datos: TallerUpdate):
                 raise HTTPException(422, f"Completa el campo {obligatorio}.")
         _preparar_programa(campos, actual)
         if "cupo_maximo" in campos:
-            inscritas = conn.execute(
-                "SELECT count(*) AS n FROM public.taller_inscripcion "
-                "WHERE id_taller = %s AND estado = 'Aceptada'", (id_taller,)
-            ).fetchone()["n"]
-            if campos["cupo_maximo"] < inscritas:
-                raise HTTPException(409, f"El cupo no puede bajar de las {inscritas} participantes ya inscritas.")
+            ocupados = _cupos_ocupados(conn, id_taller)
+            if campos["cupo_maximo"] < ocupados:
+                raise HTTPException(409, f"Hay {ocupados} lugares ya confirmados o reservados.")
         if "palabras_clave" in campos:
             campos["palabras_clave"] = _palabras_clave(campos["palabras_clave"])
         if "ponente" in campos:
@@ -700,6 +729,13 @@ def resource_file(credentials, id_actividad, id_recurso):
 # ---------------------------------------------------------------- join requests
 
 
+def _cupos_ocupados(conn, id_taller):
+    return conn.execute(
+        f"SELECT count(*) AS n FROM public.taller_inscripcion i WHERE i.id_taller = %s AND {OCUPA_CUPO}",
+        (id_taller,),
+    ).fetchone()["n"]
+
+
 def request_join(credentials, id_taller, *, upcoming_only=False):
     """A patient asks to enter a published course; the specialist decides later."""
     paciente = _paciente(credentials)
@@ -710,7 +746,8 @@ def request_join(credentials, id_taller, *, upcoming_only=False):
         if taller["estado"] != "Publicado":
             raise HTTPException(409, "Este curso no está abierto a nuevas solicitudes.")
         actual = conn.execute(
-            "SELECT estado, inscrita_en FROM public.taller_inscripcion "
+            f"SELECT {ESTADO_SOLICITUD} AS estado, inscrita_en, reserva_pago_hasta, precio_reservado_centavos "
+            "FROM public.taller_inscripcion i "
             "WHERE id_taller = %s AND id_paciente = %s",
             (id_taller, paciente["id_usuario"]),
         ).fetchone()
@@ -719,6 +756,10 @@ def request_join(credentials, id_taller, *, upcoming_only=False):
                 if upcoming_only:
                     return {"solicitud": "Aceptada", "id": id_taller}
                 raise HTTPException(409, "Ya formas parte de este curso.")
+            if actual["estado"] in ("Pendiente de pago", "Pago en revisión", "Requiere otro comprobante"):
+                return {"solicitud": actual["estado"], "id": id_taller,
+                        "reserva_pago_hasta": actual["reserva_pago_hasta"],
+                        "precio_reservado_centavos": actual["precio_reservado_centavos"]}
             if actual["estado"] == "Pendiente":
                 # Idempotent: the request is already waiting for a decision.
                 return {"solicitud": "Pendiente", "id": id_taller, "solicitada_en": actual["inscrita_en"]}
@@ -726,17 +767,17 @@ def request_join(credentials, id_taller, *, upcoming_only=False):
             today = conn.execute("SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mazatlan')::date AS hoy").fetchone()["hoy"]
             if taller["fecha_inicio"] is not None and taller["fecha_inicio"] < today:
                 raise HTTPException(409, "Esta actividad ya comenzó.")
-            occupied = conn.execute(
-                "SELECT count(*) AS n FROM public.taller_inscripcion WHERE id_taller = %s AND estado = 'Aceptada'",
-                (id_taller,),
-            ).fetchone()["n"]
+            occupied = _cupos_ocupados(conn, id_taller)
             if occupied >= taller["cupo_maximo"]:
                 raise HTTPException(409, "Esta actividad ya no tiene lugares disponibles.")
         row = conn.execute(
             """INSERT INTO public.taller_inscripcion (id_taller, id_paciente, estado)
                VALUES (%s, %s, 'Pendiente')
                ON CONFLICT (id_taller, id_paciente) DO UPDATE
-               SET estado = 'Pendiente', inscrita_en = now()
+               SET estado = 'Pendiente', inscrita_en = now(), inscrita_por = NULL,
+                   reserva_pago_hasta = NULL, precio_reservado_centavos = NULL,
+                   comprobante_estado = NULL, comprobante_motivo = NULL, comprobante_nombre = NULL,
+                   comprobante_mime = NULL, comprobante_archivo = NULL, comprobante_en = NULL
                RETURNING inscrita_en""",
             (id_taller, paciente["id_usuario"]),
         ).fetchone()
@@ -752,20 +793,33 @@ def decide_request(credentials, id_taller, id_paciente, datos: SolicitudDecision
         if taller is None:
             raise HTTPException(404, "El taller ya no existe.")
         solicitud = conn.execute(
-            "SELECT id_inscripcion, estado FROM public.taller_inscripcion "
+            f"SELECT id_inscripcion, {ESTADO_SOLICITUD} AS estado, reserva_pago_hasta, precio_reservado_centavos "
+            "FROM public.taller_inscripcion i "
             "WHERE id_taller = %s AND id_paciente = %s",
             (id_taller, id_paciente),
         ).fetchone()
+        if solicitud and solicitud["estado"] == "Pendiente de pago" and datos.accion == "aceptar":
+            return {"solicitud": solicitud["estado"], "id": id_paciente,
+                    "reserva_pago_hasta": solicitud["reserva_pago_hasta"],
+                    "precio_reservado_centavos": solicitud["precio_reservado_centavos"]}
         if solicitud is None or solicitud["estado"] != "Pendiente":
             raise HTTPException(404, "No hay una solicitud pendiente de esa paciente.")
         if datos.accion == "aceptar":
+            if _cupos_ocupados(conn, id_taller) >= taller["cupo_maximo"]:
+                raise HTTPException(409, "Todos los lugares de esta actividad están confirmados o reservados.")
+            if (taller["precio_centavos"] or 0) > 0:
+                reserva = conn.execute(
+                    "UPDATE public.taller_inscripcion SET reserva_pago_hasta = "
+                    "statement_timestamp() + %s * interval '1 hour', precio_reservado_centavos = %s, inscrita_por = %s "
+                    "WHERE id_inscripcion = %s RETURNING reserva_pago_hasta, precio_reservado_centavos",
+                    (HORAS_RESERVA_PAGO, taller["precio_centavos"], especialista["id_usuario"], solicitud["id_inscripcion"]),
+                ).fetchone()
+                return {"solicitud": "Pendiente de pago", "id": id_paciente, **reserva}
             inscritas = conn.execute(
                 "SELECT count(*) AS n FROM public.taller_inscripcion "
                 "WHERE id_taller = %s AND estado = 'Aceptada'",
                 (id_taller,),
             ).fetchone()["n"]
-            if inscritas >= taller["cupo_maximo"]:
-                raise HTTPException(409, f"Esta actividad ya alcanzó su cupo de {taller['cupo_maximo']} participantes.")
             conn.execute(
                 "UPDATE public.taller_inscripcion SET estado = 'Aceptada', inscrita_por = %s "
                 "WHERE id_inscripcion = %s",
@@ -785,7 +839,7 @@ def unroll(credentials, id_taller, id_paciente):
         if _buscar_taller(id_taller, conn) is None:
             raise HTTPException(404, "El taller ya no existe.")
         eliminada = conn.execute(
-            "DELETE FROM public.taller_inscripcion WHERE id_taller = %s AND id_paciente = %s "
+            "DELETE FROM public.taller_inscripcion WHERE id_taller = %s AND id_paciente = %s AND estado = 'Aceptada' "
             "RETURNING id_inscripcion",
             (id_taller, id_paciente),
         ).fetchone()
