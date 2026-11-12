@@ -1,0 +1,119 @@
+import { useEffect, useState } from 'react'
+import SelectorArchivo from '../../../components/SelectorArchivo.jsx'
+import { precioActividad } from '../../../components/precioActividad.js'
+import { actionLink, card, primary } from '../../../components/ui.js'
+import { estadoPago, subirComprobante } from '../../../services/actividades.js'
+
+const transferenciaDemo = import.meta.env.DEV ? {
+  banco: 'Banco de prueba',
+  titular: 'NURA Demostración',
+  clabe: '•••• •••• •••• ••0000',
+  referencia: 'NURA-DEMO',
+} : null
+
+export default function PagoActividad({ token, actividad, onActualizado, onMyActivities }) {
+  const [pago, setPago] = useState(actividad)
+  const [archivo, setArchivo] = useState(null)
+  const [cargando, setCargando] = useState(true)
+  const [enviando, setEnviando] = useState(false)
+  const [error, setError] = useState('')
+  const [revision, setRevision] = useState(0)
+
+  useEffect(() => {
+    let vigente = true
+    estadoPago(token, actividad.id)
+      .then(datos => { if (vigente) setPago(datos) })
+      .catch(fallo => { if (vigente) setError(fallo.message) })
+      .finally(() => { if (vigente) setCargando(false) })
+    return () => { vigente = false }
+  }, [token, actividad.id, revision])
+
+  async function enviar(evento) {
+    evento.preventDefault()
+    if (!archivo || enviando) return
+    setError('')
+    setEnviando(true)
+    try {
+      const datos = await subirComprobante(token, actividad.id, archivo)
+      setPago(anterior => ({ ...anterior, ...datos, transferencia: null, motivo: null }))
+      onActualizado(datos)
+      setArchivo(null)
+    } catch (fallo) {
+      setError(fallo.message)
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  const { solicitud } = pago
+  const transferencia = pago.transferencia ?? transferenciaDemo
+  const esDemo = transferencia === transferenciaDemo && transferenciaDemo !== null
+  const puedeSubir = ['Pendiente de pago', 'Requiere otro comprobante'].includes(solicitud)
+  return (
+    <section className="grid items-start gap-4 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" aria-label="Pago de la actividad">
+      <div className={card + ' space-y-4'}>
+        <h3 className="font-serif text-xl font-semibold text-ink">
+          {puedeSubir ? 'Subir comprobante de pago' : solicitud === 'Aceptada' ? 'Inscripción confirmada' : solicitud}
+        </h3>
+        {pago.motivo && solicitud === 'Requiere otro comprobante' && (
+          <p className="whitespace-pre-wrap break-words rounded-xl bg-lila-100 p-3 text-sm text-[#581E4B]">Motivo · {pago.motivo}</p>
+        )}
+        {puedeSubir && (
+          <form onSubmit={enviar} className="space-y-3">
+            <SelectorArchivo id="comprobante-actividad" archivo={archivo} onCambio={setArchivo}
+              etiqueta="Comprobante de transferencia" ayuda="PDF, JPG o PNG de hasta 10 MB."
+              cargando={enviando} disabled={cargando} />
+            <p className="text-sm text-muted">Si lo envías a tiempo, tu lugar sigue reservado durante la revisión.</p>
+            <button type="submit" className={primary} disabled={!archivo || enviando || cargando}>
+              {enviando ? 'Enviando…' : 'Enviar comprobante'}
+            </button>
+          </form>
+        )}
+        {solicitud === 'Pago en revisión' && (
+          <div role="status" className="space-y-2 text-sm">
+            <p>Recibimos tu comprobante. Tu lugar sigue reservado mientras la especialista lo revisa.</p>
+            {pago.comprobante_nombre && <p className="break-words text-muted">{pago.comprobante_nombre}</p>}
+          </div>
+        )}
+        {solicitud === 'Aceptada' && <button type="button" className={primary} onClick={onMyActivities}>Ir a Mis actividades</button>}
+        {solicitud === 'Reserva vencida' && <p className="text-sm text-muted">El lugar reservado se liberó al vencer el plazo.</p>}
+        {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
+        {solicitud !== 'Aceptada' && (
+          <button type="button" className={actionLink} disabled={cargando || enviando}
+            onClick={() => { setCargando(true); setError(''); setRevision(valor => valor + 1) }}>
+            {cargando ? 'Consultando estado…' : 'Actualizar estado'}
+          </button>
+        )}
+      </div>
+      <div className="space-y-4">
+        <div className={card + ' space-y-2'}>
+          <p className="text-sm font-semibold text-ink">{solicitud === 'Aceptada' ? 'Pago confirmado' : solicitud}</p>
+          <p className="font-serif text-xl font-semibold text-ink">{precioActividad(pago.precio_reservado_centavos)}</p>
+          {puedeSubir && pago.reserva_pago_hasta && (
+            <p className="text-sm text-muted">Lugar reservado hasta el{' '}
+              <time dateTime={pago.reserva_pago_hasta}>
+                {new Date(pago.reserva_pago_hasta).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}
+              </time>
+            </p>
+          )}
+        </div>
+        {puedeSubir && !cargando && !error && (
+          <div className={card + ' space-y-2 text-sm'}>
+            <h4 className="font-semibold text-ink">Datos para la transferencia</h4>
+            {esDemo && (
+              <p className="text-xs font-medium text-muted">Datos de prueba · No realices transferencias con estos datos.</p>
+            )}
+            {transferencia ? (
+              <dl className="space-y-1 break-words">
+                <div><dt className="inline font-semibold">Banco</dt><dd className="inline"> · {transferencia.banco}</dd></div>
+                <div><dt className="inline font-semibold">Titular</dt><dd className="inline"> · {transferencia.titular}</dd></div>
+                <div><dt className="inline font-semibold">CLABE</dt><dd className="inline"> · {transferencia.clabe}</dd></div>
+                <div><dt className="inline font-semibold">Referencia</dt><dd className="inline"> · {transferencia.referencia}</dd></div>
+              </dl>
+            ) : <p className="text-muted">La especialista aún no ha configurado los datos de transferencia.</p>}
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}

@@ -10,6 +10,8 @@
 - La agenda 2A conserva exactamente el código de develop. No se utiliza la agenda local divergente de la carpeta original.
 - No se aplican migraciones a bases reales ni se configuran credenciales Meta durante esta integración.
 - Tras integrar: build/lint/smoke, 35 Facebook, 15 integración (Edge, 23 talleres, diario y reseñas), 110 agenda y 3 Node PASS.
+- La integración de Actividades agrega catálogo, historial, formulario por tipo y calendario mixto con cupo único.
+- Las migraciones 016–020 integran solicitudes, calendario, costo, reservas y comprobantes. El pago se confirma manualmente; los archivos son privados.
 
 ## Decisiones tomadas
 - Preservar código del equipo y limitar resoluciones a conectar ambas funciones en API, paneles y documentación; sin force push ni cambios directos a develop/main.
