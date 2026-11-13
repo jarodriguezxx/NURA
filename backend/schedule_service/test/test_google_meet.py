@@ -10,8 +10,8 @@ from unittest.mock import Mock, patch
 from uuid import UUID
 
 from app import google_meet as meet
-from probar_google_meet import main
-from test_google_calendar_auth import credential
+from test.probar_google_meet import main
+from test.test_google_calendar_auth import credential
 
 KEY = UUID("11111111-2222-4333-8444-555555555555")
 START = datetime(2030, 1, 1, 15, tzinfo=timezone.utc)
@@ -107,6 +107,49 @@ class GoogleMeetTests(unittest.TestCase):
         self.client.eliminar_prueba(KEY, START, END)
         self.assertEqual([c.args[0] for c in self.session.request.call_args_list], ["GET", "DELETE"])
 
+    def test_retirar_cita_verifica_identidad_marca_y_fechas(self):
+        for data in (event(prueba=True), {**event(), "start": {"dateTime": END.isoformat()}},
+                     {**event(), "id": "evento-ajeno"}):
+            with self.subTest(data=data):
+                self.session.request.reset_mock(side_effect=True)
+                self.session.request.return_value = response(200, data)
+                with self.assertRaises(meet.GoogleMeetError):
+                    self.client.eliminar_cita(KEY, START, END)
+                self.assertEqual(self.session.request.call_count, 1)
+        self.session.request.reset_mock(side_effect=True)
+        self.session.request.side_effect = [response(200, event()), response(204)]
+        self.assertEqual(self.client.eliminar_cita(KEY, START, END), "retirado")
+        self.assertEqual([c.args[0] for c in self.session.request.call_args_list], ["GET", "DELETE"])
+        self.assertEqual(self.session.request.call_args.kwargs["params"], {"sendUpdates": "none"})
+
+    def test_retirar_cita_es_idempotente_y_no_oculta_errores(self):
+        event_id = meet.datos_evento(KEY, START, END, False)[0]
+        for status, data in ((404, None), (410, None), (200, {"id": event_id, "status": "cancelled"})):
+            with self.subTest(status=status):
+                self.session.request.reset_mock(side_effect=True)
+                self.session.request.return_value = response(status, data)
+                self.assertEqual(self.client.eliminar_cita(KEY, START, END), "ausente")
+                self.assertEqual(self.session.request.call_count, 1)
+        for resultado in ([response(403)], [response(500)],
+                          [response(200, {"id": "ajeno", "status": "cancelled"})],
+                          [response(200, event()), response(500)]):
+            with self.subTest(resultado=resultado):
+                self.session.request.reset_mock(side_effect=True)
+                self.session.request.side_effect = resultado
+                with self.assertRaises(meet.GoogleMeetError):
+                    self.client.eliminar_cita(KEY, START, END)
+
+    def test_retirar_cita_acepta_ausencia_al_borrar_y_no_filtra_error_red(self):
+        for status in (404, 410):
+            self.session.request.reset_mock(side_effect=True)
+            self.session.request.side_effect = [response(200, event()), response(status)]
+            self.assertEqual(self.client.eliminar_cita(KEY, START, END), "ausente")
+        self.session.request.reset_mock(side_effect=True)
+        self.session.request.side_effect = RuntimeError("token-no-exponer")
+        with self.assertRaises(meet.GoogleMeetError) as failure:
+            self.client.eliminar_cita(KEY, START, END)
+        self.assertNotIn("token-no-exponer", str(failure.exception))
+
     def test_fechas_invalidas_no_llegan_a_google(self):
         for start, end in ((START.replace(tzinfo=None), END), (END, START)):
             with self.assertRaises(meet.GoogleMeetError):
@@ -127,7 +170,7 @@ class GoogleMeetCLITests(unittest.TestCase):
                 keys.append(key)
                 return meet.ResultadoMeet("evento-prueba", "lista", "https://meet.google.com/abc-defg-hij")
 
-            with patch("probar_google_meet.GoogleMeetClient.desde_token") as factory, redirect_stdout(StringIO()):
+            with patch("test.probar_google_meet.GoogleMeetClient.desde_token") as factory, redirect_stdout(StringIO()):
                 factory.return_value.__enter__.return_value.crear.side_effect = create
                 args = ["--token", str(token), "--informe", str(report), "--crear"]
                 self.assertEqual(main(args), 0)
@@ -139,7 +182,7 @@ class GoogleMeetCLITests(unittest.TestCase):
             report = Path(directory) / "informe.json"
             report.write_text(json.dumps({"tipo": "prueba_google_meet", "reserva_id": str(KEY),
                                          "inicio": START.isoformat(), "fin": END.isoformat(), "estado": "eliminada"}), encoding="utf-8")
-            with patch("probar_google_meet.GoogleMeetClient.desde_token") as factory, patch("sys.stderr", new_callable=StringIO):
+            with patch("test.probar_google_meet.GoogleMeetClient.desde_token") as factory, patch("sys.stderr", new_callable=StringIO):
                 self.assertEqual(main(["--token", str(Path(directory) / "token.json"), "--informe", str(report), "--crear"]), 1)
                 factory.assert_not_called()
 

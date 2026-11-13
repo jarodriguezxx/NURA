@@ -1,0 +1,55 @@
+# Requisitos: agenda del paciente y profesional (contrato 2B)
+
+## Producto final
+
+La agenda existente de NURA refleja el flujo real de solicitudes, decisiones,
+cancelaciones, reagendas individuales y cambios de franja multi-cita del servicio
+`backend/schedule_service`. Conserva el calendario, la lista, las tarjetas, la
+paleta y la navegación actuales. No introduce datos de ejemplo como si fueran
+operativos ni modifica autenticación, dashboard u otros módulos.
+
+## Requisitos funcionales
+
+1. Una reserva nueva aparece como `Pendiente` hasta que la profesional la acepte;
+   mostrar su vencimiento cuando exista. Nunca anunciarla como confirmada al crearla.
+2. La profesional puede aceptar solicitudes pendientes. Si es virtual, la UI
+   refleja `Preparando Meet` y después el estado real del worker.
+3. La profesional puede rechazar una solicitud con motivo y alternativa de bloque
+   o manual. El paciente puede consultar y aceptar/rechazar contrapropuestas.
+4. Paciente y profesional pueden cancelar citas propias cuando la API lo permita.
+   En citas virtuales, distinguir la cancelación de la cita del retiro de Meet
+   (`pendiente`); consultar estado sin mostrar enlaces o IDs internos.
+5. Paciente o profesional pueden solicitar una reagenda individual de cita
+   confirmada. Solo la otra parte decide. Conservar y presentar la cita original,
+   la alternativa y sus estados; en virtual, no reemplazar la original hasta que
+   el nuevo Meet quede confirmado.
+6. La profesional puede proponer un cambio de horario de una franja. Si hay citas
+   afectadas, mostrar bloqueo, progreso, solicitudes de reagenda asociadas y opción
+   de descartar. No indicar que el cambio terminó hasta que el backend lo confirme.
+7. Consultorio se configura una sola vez por profesional. Las nuevas franjas no
+   configuran modalidad ni consultorio por separado; el paciente elige entre las
+   modalidades que ofrezca la API.
+8. Toda acción usa el JWT en memoria, instantes UTC/zona IANA devueltos por el API,
+   errores explícitos y actualización posterior del estado. No reintentar
+   automáticamente escrituras cuya respuesta se perdió.
+
+## Requisitos de experiencia
+
+- Preservar lenguaje visual y controles actuales; añadir decisiones en las
+  superficies de agenda ya existentes, no rediseñar el dashboard.
+- Estados de carga, vacío, error, vencimiento y conflicto visibles y accesibles;
+  botones con nombres de acción claros y estados ocupados/inhabilitados.
+- La API es autoridad para permisos, plazos y carreras. La UI puede ocultar una
+  acción obviamente vencida, pero debe manejar respuestas 403/404/409 y refrescar.
+- No mostrar nombres/datos de otra persona, datos clínicos ni detalles privados de
+  Google. En agenda profesional, usar solo el nombre de paciente permitido por API.
+- No enviar notificaciones ni cambiar autenticación, sesión, permisos o datos de
+  otras áreas.
+
+## Verificación
+
+- Pruebas del cliente para rutas, métodos, cuerpos, zona, errores y ausencia de
+  reintentos automáticos; pruebas de transformaciones de estado/fecha.
+- `npm --prefix frontend run test:agenda`, `npm --prefix frontend run build` y
+  `npm --prefix frontend run lint`.
+- Revisar el diff para no sobrescribir cambios paralelos. No hacer commit.

@@ -80,12 +80,12 @@ def verificar_horarios(test, client, config, headers, test_app):
     dst = get({**params, "fecha_inicio": "2030-03-10", "fecha_fin": "2030-03-10", "zona_horaria": "America/New_York"})
     test.assertEqual([datetime.fromisoformat(row["inicio_local"]).hour for row in dst], [1, 3, 4])
 
-    # Reloj controlado: inicio exacto permitido; un microsegundo después ya es pasado.
+    # Reloj controlado: dos horas exactas permitidas; un microsegundo después no.
     original_clock = test_app.dependency_overrides[instante_actual]
     try:
-        test_app.dependency_overrides[instante_actual] = lambda: datetime(2030, 6, 3, 18, tzinfo=timezone.utc)
+        test_app.dependency_overrides[instante_actual] = lambda: datetime(2030, 6, 3, 16, tzinfo=timezone.utc)
         test.assertEqual(len(get()), 2)
-        test_app.dependency_overrides[instante_actual] = lambda: datetime(2030, 6, 3, 18, 0, 0, 1, tzinfo=timezone.utc)
+        test_app.dependency_overrides[instante_actual] = lambda: datetime(2030, 6, 3, 16, 0, 0, 1, tzinfo=timezone.utc)
         test.assertEqual([datetime.fromisoformat(r["inicio_local"]).hour for r in get()], [16])
         test_app.dependency_overrides[instante_actual] = lambda: datetime(2030, 6, 4, tzinfo=timezone.utc)
         test.assertEqual(get(), [])

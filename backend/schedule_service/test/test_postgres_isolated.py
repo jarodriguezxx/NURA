@@ -13,7 +13,7 @@ from unittest.mock import patch
 import psycopg
 from psycopg import sql
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 KEY = "clave-sintetica-solo-pruebas-aisladas-32"
 PASSWORD = "clave-temporal-pruebas"
 
@@ -70,12 +70,39 @@ class PostgreSQLIntegration(unittest.TestCase):
                 self.assertEqual(conn.execute("SELECT count(*) FROM public.excepcion_disponibilidad "
                                               "WHERE id_especialista=999").fetchone()[0], 1)
                 conn.execute((ROOT / "backend/migrations/007_citas_reserva.sql").read_text(encoding="utf-8"))
+                conn.execute((ROOT / "backend/migrations/011_schedule_consultorio.sql").read_text(encoding="utf-8"))
+                conn.execute((ROOT / "backend/migrations/012_schedule_solicitudes.sql").read_text(encoding="utf-8"))
+                conn.execute("""
+                    INSERT INTO public.franja_disponibilidad
+                        (id_especialista,fecha,hora_inicio,hora_fin,zona_horaria,inicio_utc,fin_utc,
+                         duracion_minutos,modalidades)
+                    VALUES
+                        (999,'2033-01-01','09:00','10:00','UTC','2033-01-01T09:00Z','2033-01-01T10:00Z',60,NULL),
+                        (999,'2033-01-01','10:00','11:00','UTC','2033-01-01T10:00Z','2033-01-01T11:00Z',60,ARRAY['virtual'])
+                """)
+                conn.execute((ROOT / "backend/migrations/013_schedule_franjas_reservables.sql").read_text(encoding="utf-8"))
+                conn.execute((ROOT / "backend/migrations/014_schedule_contrapropuestas.sql").read_text(encoding="utf-8"))
+                conn.execute((ROOT / "backend/migrations/015_schedule_retiros_meet.sql").read_text(encoding="utf-8"))
+                conn.execute((ROOT / "backend/migrations/016_schedule_reagendas.sql").read_text(encoding="utf-8"))
+                conn.execute((ROOT / "backend/migrations/017_schedule_reagenda_virtual.sql").read_text(encoding="utf-8"))
+                conn.execute((ROOT / "backend/migrations/018_schedule_cambios_franja.sql").read_text(encoding="utf-8"))
+                conn.execute((ROOT / "backend/migrations/019_schedule_pagos.sql").read_text(encoding="utf-8"))
+                conn.execute("INSERT INTO public.tarifa_especialista (id_especialista, precio_centavos) "
+                             "VALUES (31,0),(32,0)")
+                test_rows = conn.execute("SELECT reservable FROM public.franja_disponibilidad "
+                                         "WHERE id_especialista=999 ORDER BY hora_inicio").fetchall()
+                self.assertEqual(test_rows, [(False,), (True,)])
 
             # Instalación nueva: 08 + 10 deben dejar el mismo esquema que 005 + 007.
             with psycopg.connect(dbname="nura_schedule_test_nueva", **config) as conn:
                 schema = (ROOT / "docker-init/04-schedule_db.sql").read_text(encoding="utf-8")
                 conn.execute("\n".join(line for line in schema.splitlines() if not line.startswith("\\connect")))
-                for archivo in ("docker-init/08-schedule_franjas.sql", "docker-init/10-citas_reserva.sql"):
+                for archivo in ("docker-init/08-schedule_franjas.sql", "docker-init/10-citas_reserva.sql",
+                                "docker-init/14-schedule_consultorio.sql", "docker-init/15-schedule_solicitudes.sql",
+                                "docker-init/16-schedule_franjas_reservables.sql", "docker-init/17-schedule_contrapropuestas.sql",
+                                 "docker-init/18-schedule_retiros_meet.sql", "docker-init/19-schedule_reagendas.sql",
+                                 "docker-init/20-schedule_reagenda_virtual.sql", "docker-init/21-schedule_cambios_franja.sql",
+                                 "docker-init/22-schedule_pagos.sql"):
                     schema = (ROOT / archivo).read_text(encoding="utf-8")
                     conn.execute("\n".join(line for line in schema.splitlines() if not line.startswith("\\connect")))
                 self.assertIsNotNone(conn.execute(
@@ -85,6 +112,19 @@ class PostgreSQLIntegration(unittest.TestCase):
                                      "ORDER BY conname").fetchall()
                 nueva_citas = conn.execute("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
                                            "WHERE conrelid='public.cita'::regclass ORDER BY conname").fetchall()
+                nuevo_consultorio = conn.execute("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                                                 "WHERE conrelid='public.consultorio_especialista'::regclass "
+                                                 "ORDER BY conname").fetchall()
+                nueva_propuesta = conn.execute("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                                               "WHERE conrelid='public.contrapropuesta_cita'::regclass "
+                                               "ORDER BY conname").fetchall()
+                nuevo_retiro = conn.execute("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                                            "WHERE conrelid='public.retiro_evento_meet'::regclass "
+                                            "ORDER BY conname").fetchall()
+                nueva_reagenda = conn.execute("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                                               "WHERE conrelid='public.reagenda_cita'::regclass "
+                                               "ORDER BY conname").fetchall()
+                self.assertIsNotNone(conn.execute("SELECT to_regclass('public.uq_reagenda_pendiente')").fetchone()[0])
             with psycopg.connect(dbname="nura_schedule_test_isolated", **config) as conn:
                 migrada = conn.execute("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
                                        "WHERE conrelid='public.franja_disponibilidad'::regclass "
@@ -94,6 +134,25 @@ class PostgreSQLIntegration(unittest.TestCase):
                                              "ORDER BY conname").fetchall()
                 self.assertEqual(migrada, nueva)
                 self.assertEqual(migrada_citas, nueva_citas)
+                migrado_consultorio = conn.execute("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                                                   "WHERE conrelid='public.consultorio_especialista'::regclass "
+                                                   "ORDER BY conname").fetchall()
+                self.assertEqual(migrado_consultorio, nuevo_consultorio)
+                migrada_propuesta = conn.execute("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                                                 "WHERE conrelid='public.contrapropuesta_cita'::regclass "
+                                                 "ORDER BY conname").fetchall()
+                self.assertEqual(migrada_propuesta, nueva_propuesta)
+                migrado_retiro = conn.execute("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                                              "WHERE conrelid='public.retiro_evento_meet'::regclass "
+                                              "ORDER BY conname").fetchall()
+                self.assertEqual(migrado_retiro, nuevo_retiro)
+                migrada_reagenda = conn.execute("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                                                "WHERE conrelid='public.reagenda_cita'::regclass "
+                                                "ORDER BY conname").fetchall()
+                self.assertEqual(migrada_reagenda, nueva_reagenda)
+                self.assertIsNotNone(conn.execute("SELECT to_regclass('public.uq_reagenda_pendiente')").fetchone()[0])
+                with self.assertRaises(psycopg.errors.CheckViolation), conn.transaction():
+                    conn.execute("INSERT INTO public.consultorio_especialista VALUES (31, ' ', 'Calle 1')")
 
             # Migración 006: se detiene sin elegir ni borrar vínculos duplicados.
             with psycopg.connect(dbname="nura_patients_test_dup", **config) as conn:
@@ -133,11 +192,15 @@ class PostgreSQLIntegration(unittest.TestCase):
 
             os.environ.update(DB_USER="admin", DB_PASSWORD=PASSWORD, DB_HOST="127.0.0.1", DB_PORT=str(port),
                               DB_NAME="nura_schedule_test_isolated", AUTH_DB_NAME="nura_auth_test_isolated",
-                              PATIENTS_DB_NAME="nura_patients_test_isolated", JWT_SECRET=KEY)
+                              PATIENTS_DB_NAME="nura_patients_test_isolated", JWT_SECRET=KEY,
+                              AGENDA_TRANSFERENCIA_BANCO="Banco sintético",
+                              AGENDA_TRANSFERENCIA_TITULAR="Titular sintético",
+                              AGENDA_TRANSFERENCIA_CLABE="012345678901234567")
             import jwt
             from fastapi import Depends, FastAPI
             from fastapi.testclient import TestClient
             from app.main import app
+            from app.citas import reloj_aceptacion, reloj_solicitud
             from app.security import Patient, patient_identity
             from app.horarios import instante_actual
             from app.database import get_db, get_auth_db, get_patients_db
@@ -179,6 +242,8 @@ class PostgreSQLIntegration(unittest.TestCase):
             for get_session, engine in zip((get_db, get_auth_db, get_patients_db), engines):
                 test_app.dependency_overrides[get_session] = dependency(engine)
             test_app.dependency_overrides[instante_actual] = lambda: ahora
+            test_app.dependency_overrides[reloj_solicitud] = lambda: lambda: ahora
+            test_app.dependency_overrides[reloj_aceptacion] = lambda: lambda: ahora
 
             @test_app.get("/test-identity")
             async def identity_route(identity: Patient = Depends(patient_identity)):
@@ -187,6 +252,47 @@ class PostgreSQLIntegration(unittest.TestCase):
             body = {"id_especialista": 31, "fecha_inicio": "2026-01-01", "fecha_fin": "2026-12-31",
                     "dia_semana": 1, "hora_inicio": "09:00", "hora_fin": "10:00", "duracion_minutos": 60}
             with TestClient(test_app) as client:
+                consultorio = "/api/agenda/consultorio"
+                self.assertEqual(client.get(consultorio).status_code, 401)
+                self.assertEqual(client.get(consultorio, headers=headers(8, "Paciente")).status_code, 403)
+                self.assertIsNone(client.get(consultorio, headers=headers(7, "Nutrióloga")).json()["consultorio"])
+                datos_consultorio = {"ubicacion": "Consultorio sintético", "direccion": "Calle sintética 1"}
+                self.assertEqual(client.put(consultorio, json=datos_consultorio,
+                                            headers=headers(7, "Nutrióloga")).status_code, 200)
+                self.assertEqual(client.get(consultorio, headers=headers(7, "Nutrióloga")).json(),
+                                 {"consultorio": datos_consultorio})
+                self.assertIsNone(client.get(consultorio, headers=headers(9, "Psicóloga")).json()["consultorio"])
+                actualizados = {"ubicacion": "Otro consultorio", "direccion": "Calle sintética 2"}
+                self.assertEqual(client.put(consultorio, json=actualizados,
+                                            headers=headers(7, "Nutrióloga")).status_code, 200)
+                self.assertEqual(client.get(consultorio, headers=headers(7, "Nutrióloga")).json(),
+                                 {"consultorio": actualizados})
+                franja_temprana = {"tipo": "fecha", "fecha": "2029-01-01", "zona_horaria": "UTC",
+                                   "franjas": [{"hora_inicio": "01:00", "hora_fin": "04:00",
+                                                "duracion_minutos": 60, "modalidades": ["virtual"]}]}
+                response = client.post("/api/agenda/franjas", json=franja_temprana,
+                                       headers=headers(7, "Nutrióloga"))
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(response.json()["guardadas"], 1)
+                horarios = client.get("/api/agenda/horarios", headers=headers(8, "Paciente"), params={
+                    "id_especialista": 31, "fecha_inicio": "2029-01-01", "fecha_fin": "2029-01-01",
+                    "zona_horaria": "UTC"})
+                self.assertEqual(horarios.status_code, 200, horarios.text)
+                self.assertEqual([datetime.fromisoformat(h["inicio_utc"]) for h in horarios.json()["horarios"]],
+                                 [datetime(2029, 1, 1, hour, tzinfo=timezone.utc) for hour in (2, 3)])
+                solicitud = {"id_especialista": 31, "inicio_utc": "2029-01-01T01:00:00Z",
+                             "modalidad": "virtual", "zona_horaria": "UTC"}
+                self.assertEqual(client.post("/api/agenda/citas", json=solicitud,
+                                             headers=headers(8, "Paciente")).status_code, 409)
+                solicitud["inicio_utc"] = "2029-01-01T02:00:00Z"
+                cita_temprana = client.post("/api/agenda/citas", json=solicitud,
+                                            headers=headers(8, "Paciente"))
+                self.assertEqual(cita_temprana.status_code, 201)
+                # Datos de esta prueba dentro del contenedor desechable; no se llamó a Google.
+                with psycopg.connect(dbname="nura_schedule_test_isolated", **config) as conn:
+                    conn.execute("DELETE FROM public.cita WHERE id_cita = %s", (cita_temprana.json()["id_cita"],))
+                    conn.execute("DELETE FROM public.franja_disponibilidad WHERE id_franja = %s",
+                                 (cita_temprana.json()["id_franja"],))
                 self.assertEqual(client.post("/api/agenda/disponibilidad", json=body).status_code, 401)
                 self.assertEqual(client.post("/api/agenda/disponibilidad", json=body,
                                              headers=headers(8, "Paciente")).status_code, 403)
@@ -220,14 +326,58 @@ class PostgreSQLIntegration(unittest.TestCase):
                 self.assertEqual(len(rows.json()), 1)
                 self.assertEqual(rows.json()[0]["fecha"], "2026-01-05")
 
-                from pruebas_franjas_postgres import verificar_franjas
+                token_google_real = os.environ.get("NURA_GOOGLE_REAL_TEST_TOKEN")
+                if token_google_real:
+                    from test.prueba_reagenda_google_real import verificar_reagenda_google_real
+                    verificar_reagenda_google_real(self, client, config, headers, test_app, token_google_real)
+
+                from test.pruebas_franjas_postgres import verificar_franjas
                 verificar_franjas(self, client, config, headers)
 
-                from pruebas_horarios_postgres import verificar_horarios
+                from test.pruebas_horarios_postgres import verificar_horarios
                 verificar_horarios(self, client, config, headers, test_app)
 
-                from pruebas_citas_postgres import verificar_citas
+                from test.pruebas_citas_postgres import verificar_citas
                 verificar_citas(self, client, config, headers, ahora)
+
+                from test.pruebas_cancelacion_postgres import verificar_cancelaciones
+                verificar_cancelaciones(self, client, config, headers, test_app)
+
+                from test.pruebas_solicitudes_postgres import verificar_solicitudes
+                verificar_solicitudes(self, config)
+
+                from test.pruebas_aceptacion_postgres import verificar_aceptacion
+                verificar_aceptacion(self, client, config, headers, test_app)
+
+                from test.pruebas_flujo_solicitudes_postgres import verificar_flujo
+                verificar_flujo(self, client, config, headers, test_app)
+
+                from test.pruebas_contrapropuestas_postgres import verificar_contrapropuestas
+                verificar_contrapropuestas(self, client, config, headers, test_app)
+
+                from test.pruebas_retiros_meet_postgres import verificar_retiros
+                verificar_retiros(self, config)
+
+                from test.pruebas_carrera_meet_postgres import verificar_carrera_meet
+                verificar_carrera_meet(self, client, config, headers, test_app)
+
+                from test.pruebas_reagendas_postgres import verificar_reagendas
+                verificar_reagendas(self, client, config, headers, test_app)
+
+                from test.pruebas_reagendas_virtuales_postgres import verificar_reagendas_virtuales
+                verificar_reagendas_virtuales(self, client, config, headers, test_app)
+
+                from test.pruebas_cambios_franja_postgres import verificar_cambios_franja
+                verificar_cambios_franja(self, client, config, headers, test_app)
+
+                from test.pruebas_pagos_postgres import verificar_pagos
+                verificar_pagos(self, client, config, headers, test_app)
+
+                from test.pruebas_franjas_postgres import verificar_eliminacion_franjas
+                verificar_eliminacion_franjas(self, client, config, headers)
+
+                from test.pruebas_citas_postgres import verificar_visibilidad_profesional
+                verificar_visibilidad_profesional(self, client, config, headers)
 
                 response = client.get("/test-identity", headers=headers(8, "Paciente"))
                 self.assertEqual(response.status_code, 200, response.text)

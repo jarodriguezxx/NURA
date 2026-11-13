@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.database import get_auth_db, get_db
 from app.main import app
-from test_security import Database, KEY, Result, token
+from test.test_security import Database, KEY, Result, token
 
 
 class ExceptionResult(Result):

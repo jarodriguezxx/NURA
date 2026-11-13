@@ -15,9 +15,14 @@ from app.schemas.disponibilidad import DisponibilidadCreate
 from app.schemas.excepcion import ExcepcionCreate
 from app.security import Specialist, specialist_identity
 from app.citas import router as citas_router
+from app.consultorio import router as consultorio_router
+from app.contrapropuestas import router as contrapropuestas_router
+from app.reagendas import router as reagendas_router
+from app.cambios_franja import router as cambios_franja_router
 from app.franjas import router as franjas_router, verificar_escritura_anterior
 from app.horarios import router as horarios_router
 from app.especialistas import router as especialistas_router
+from app.pagos import router as pagos_router
 
 app = FastAPI(
     title="NURA - Servicio de Agenda",
@@ -27,13 +32,18 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[os.getenv("FRONTEND_ORIGIN", "http://localhost:5173").rstrip("/")],
-    allow_methods=["GET", "POST", "PUT"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
 app.include_router(franjas_router)
 app.include_router(horarios_router)
 app.include_router(especialistas_router)
+app.include_router(pagos_router)
 app.include_router(citas_router)
+app.include_router(consultorio_router)
+app.include_router(contrapropuestas_router)
+app.include_router(reagendas_router)
+app.include_router(cambios_franja_router)
 
 @app.get("/health")
 async def health():

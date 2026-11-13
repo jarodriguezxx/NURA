@@ -1,5 +1,7 @@
 # Google Meet: preparación de pruebas locales
 
+> **Etapa 2B:** `worker_meet.py` también procesa retiros persistentes encolados al cancelar o reagendar una cita virtual. La reagenda mantiene la cita y el Meet anteriores hasta confirmar una conferencia nueva; si falla, conserva la original. Creación y retiro comparten un bloqueo por cita; los resultados inciertos permanecen pendientes de verificación y se reintentan con espera creciente. Las migraciones 011–018 se probaron en PostgreSQL aislado; su estructura ya estaba presente en el volumen local al verificarlo de solo lectura el 11-11-2026. La reagenda virtual integrada se verificó con Google real en PostgreSQL desechable ese día; los dos eventos sintéticos se retiraron. Antes de desplegar, detener workers anteriores y esperar sus llamadas; no crear ni retirar eventos reales sin autorización. Ver el contrato actualizado en [README.md](README.md).
+
 ## Alcance acordado y estado
 
 - Se amplía la primera etapa para incluir Google Meet real, además de citas presenciales.
@@ -8,9 +10,11 @@
 - Una cuenta organizadora de NURA autorizará al backend a crear los eventos y conferencias.
 - Cada cita virtual tendrá un Meet distinto. Se desea un acceso autenticado estable de NURA por paciente que conduzca a la conferencia de su cita; no un código Google reutilizado entre pacientes o citas.
 - **Autorización local implementada:** `autorizar_google.py` obtiene consentimiento, valida permisos y comprueba metadatos del calendario primario y capacidad anunciada de Meet. Se verificó con una cuenta de prueba real y se recargó el token en otro proceso. No se crearon eventos.
-- **Cliente de conferencias implementado:** `app/google_meet.py` crea y consulta eventos con conferencia Meet y UUID estable por operación; diferencia resultados listos, pendientes y fallidos. Se verificó una creación real y su repetición sin duplicar el evento. El usuario confirmó entrada manual como organizador y participante y un único evento en Calendar al terminar. La prueba se conserva por autorización del usuario.
+- **Cliente de conferencias implementado:** `app/google_meet.py` crea y consulta eventos con conferencia Meet y UUID estable por operación; diferencia resultados listos, pendientes y fallidos. Se verificó una creación real y su repetición sin duplicar el evento. El usuario confirmó entrada manual como organizador y participante y un único evento en Calendar al terminar. El evento técnico de ese informe fue verificado y retirado de Google el 11-11-2026.
 - **Integración con reservas implementada y verificada:** `POST /api/agenda/citas` crea la cita virtual en estado `preparando`, la cola persistente (`app/meet_queue.py` y `worker_meet.py`) confirma solo con un Meet válido y el acceso virtual autenticado entrega el enlace tras revalidar propiedad y vigencia. El 06-11-2026 se ejecutó una reserva virtual real con autorización: el worker confirmó la cita, Google devolvió un único evento y el enlace coincidió con el de la API. La cita sintética y su evento se conservan.
-- **Pendiente:** definir la política de retirada de la cita/evento sintético y de eventos externos inciertos que ya no puedan recuperarse. No eliminar eventos normales con la herramienta de pruebas.
+- **Verificación 11-11-2026:** token OAuth vigente, calendario compatible con Meet, evento técnico creado y consultado como listo, y luego eliminado con `probar_google_meet.py`; no se creó una cita en PostgreSQL. Su informe privado permanece fuera del repositorio y marcado como eliminado.
+- **Reagenda virtual integrada verificada 11-11-2026:** con PostgreSQL desechable, se creó el Meet original, se solicitó y aceptó una reagenda, el worker creó el Meet nuevo y confirmó la cita, y el worker de retiros retiró el evento anterior. Después se canceló la cita sintética y se retiró el Meet nuevo. Google confirmó ambas ausencias antes de destruir la base temporal. Sin pacientes reales ni invitados.
+- **Pendiente:** definir la política de cierre de eventos externos inciertos que ya no puedan recuperarse. No eliminar eventos normales con la herramienta de pruebas.
 
 ## ¿Se pueden usar cuentas personales?
 
@@ -49,12 +53,12 @@ El token se guarda únicamente después de verificar permisos y calendario, fuer
 ..\.venv\Scripts\python.exe autorizar_google.py --token "D:\NURA-secretos\google\token_agenda.json" --comprobar
 ```
 
-Una autorización revocada o expirada puede requerir repetir el consentimiento con `--credenciales`, `--token` y `--reautorizar`. Esto reemplaza expresamente el token; no compartir ni versionar esos archivos. La herramienta solo configura y verifica, no está conectada todavía al proceso de reserva.
+Una autorización revocada o expirada puede requerir repetir el consentimiento con `--credenciales`, `--token` y `--reautorizar`. Esto reemplaza expresamente el token; no compartir ni versionar esos archivos. `worker_meet.py` usa el token privado para crear/verificar conferencias y procesar retiros; la herramienta de autorización por sí sola no ejecuta reservas.
 
 Pruebas controladas sin cuentas reales ni navegador:
 
 ```powershell
-..\.venv\Scripts\python.exe -m unittest -v test_google_calendar_auth
+..\.venv\Scripts\python.exe -m unittest -v test.test_google_calendar_auth
 ```
 
 ## Prueba real de conferencia (modifica el calendario)
@@ -62,7 +66,7 @@ Pruebas controladas sin cuentas reales ni navegador:
 Ejecutar únicamente con autorización para crear un evento técnico. Adaptar las rutas privadas:
 
 ```powershell
-..\.venv\Scripts\python.exe probar_google_meet.py --token "D:\NURA-secretos\google\token_agenda.json" --informe "D:\NURA-secretos\google\meet_prueba.json" --crear
+..\.venv\Scripts\python.exe -m test.probar_google_meet --token "D:\NURA-secretos\google\token_agenda.json" --informe "D:\NURA-secretos\google\meet_prueba.json" --crear
 ```
 
 La primera ejecución guarda el UUID y las fechas en un informe privado **antes** de llamar a Google. Crea un evento privado de 30 minutos para mañana, sin invitados ni datos de pacientes, sin recordatorios y marcado como transparente para no bloquear disponibilidad. No crea una cita en PostgreSQL. Si Google deja la generación pendiente, la herramienta hace hasta diez consultas adicionales con pausas de un segundo; una respuesta pendiente o fallida nunca devuelve un enlace inventado.
@@ -72,7 +76,7 @@ Conservar el informe: repetir `--crear` con el mismo informe mantiene el UUID y 
 Consultar y, opcionalmente, abrir el Meet verificado en el navegador:
 
 ```powershell
-..\.venv\Scripts\python.exe probar_google_meet.py --token "D:\NURA-secretos\google\token_agenda.json" --informe "D:\NURA-secretos\google\meet_prueba.json" --comprobar --abrir
+..\.venv\Scripts\python.exe -m test.probar_google_meet --token "D:\NURA-secretos\google\token_agenda.json" --informe "D:\NURA-secretos\google\meet_prueba.json" --comprobar --abrir
 ```
 
 `--abrir` no entra automáticamente ni activa cámara o micrófono. Probar manualmente la admisión de las cuentas de organizador y participante según las políticas de Google. El enlace no se imprime en consola: queda en el informe privado, protegido igual que el token.
@@ -80,14 +84,27 @@ Consultar y, opcionalmente, abrir el Meet verificado en el navegador:
 Después, retirar exclusivamente ese evento de prueba:
 
 ```powershell
-..\.venv\Scripts\python.exe probar_google_meet.py --token "D:\NURA-secretos\google\token_agenda.json" --informe "D:\NURA-secretos\google\meet_prueba.json" --eliminar
+..\.venv\Scripts\python.exe -m test.probar_google_meet --token "D:\NURA-secretos\google\token_agenda.json" --informe "D:\NURA-secretos\google\meet_prueba.json" --eliminar
 ```
 
 La eliminación verifica ID, UUID, fechas y marca de prueba antes de operar; no elimina eventos normales ni implementa cancelación de citas de NURA. No recrear una prueba eliminada con el mismo informe. Las pruebas unitarias no ejecutan ninguna de estas operaciones reales:
 
 ```powershell
-..\.venv\Scripts\python.exe -m unittest -v test_google_calendar_auth test_google_meet
+..\.venv\Scripts\python.exe -m unittest -v test.test_google_calendar_auth test.test_google_meet
 ```
+
+La prueba integrada real de reagenda virtual es opt-in y requiere autorización para crear dos eventos sintéticos. Usa el PostgreSQL desechable de `test_postgres_isolated.py`, no el volumen local; al terminar intenta retirar el Meet original y el nuevo. Desde `backend/schedule_service`:
+
+```powershell
+$env:NURA_GOOGLE_REAL_TEST_TOKEN = "D:\NURA-secretos\google\token_agenda.json"
+try {
+    ..\.venv\Scripts\python.exe -m unittest -v test.test_postgres_isolated
+} finally {
+    Remove-Item Env:NURA_GOOGLE_REAL_TEST_TOKEN -ErrorAction SilentlyContinue
+}
+```
+
+No configurar esta variable en CI ni al ejecutar la suite rutinaria. La prueba no imprime el token, enlaces ni IDs de Google. La cola conserva `pendiente` por diseño conservador aunque Google confirme `DELETE`; la prueba comprueba `ultima_salida="retirado"` y confirma que ambos eventos ya no existen antes de destruir la base temporal.
 
 ## Implementación y decisiones que faltan
 

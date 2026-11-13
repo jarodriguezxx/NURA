@@ -35,4 +35,68 @@ export const appointmentTime = item => item.inicio_local?.slice(11, 16) || item.
 export const appointmentEnd = item => item.fin_local?.slice(11, 16) || item.fin_utc.slice(11, 16)
 export const isUpcoming = item => item.estado !== 'cancelada' && new Date(item.fin_utc) > new Date()
 export const sortedAppointments = items => [...items].sort((a, b) => a.inicio_utc.localeCompare(b.inicio_utc))
-export const statusLabel = value => ({ preparando: 'Preparando Meet', confirmada: 'Confirmada', pendiente: 'Pendiente', cancelada: 'Cancelada', completada: 'Completada' })[value] || value
+
+export function isProfessionalAppointmentVisible(item, now = Date.now()) {
+  if (item?.estado === 'cancelada') return false
+  if (item?.estado === 'pendiente') {
+    return Boolean(item.solicitud_vence)
+      && new Date(item.solicitud_vence).getTime() > now
+      && new Date(item.inicio_utc).getTime() > now
+  }
+  if (item?.estado === 'pendiente_pago') {
+    return Boolean(item.pago_vence)
+      && new Date(item.pago_vence).getTime() > now
+      && new Date(item.inicio_utc).getTime() > now
+  }
+  return true
+}
+
+export function isProfessionalRequestVisible(item, now = Date.now()) {
+  if (['cancelada', 'rechazada', 'vencida', 'fallida'].includes(item?.estado)) return false
+  if (item?.estado !== 'pendiente') return true
+  return Boolean(item.solicitud_vence)
+    && new Date(item.solicitud_vence).getTime() > now
+    && new Date(item.inicio_utc).getTime() > now
+}
+
+export const statusLabel = value => ({
+  preparando: 'Preparando Meet', confirmada: 'Confirmada', pendiente: 'Pendiente',
+  pendiente_pago: 'Pago pendiente',
+  cancelada: 'Cancelada', completada: 'Completada', aceptada: 'Aceptada',
+  rechazada: 'Rechazada', vencida: 'Vencida', fallida: 'No se pudo preparar',
+  descartado: 'Descartado', aplicado: 'Aplicado', revision: 'Requiere revisión',
+})[value] || value
+
+export function canCancelAppointment(item, now = Date.now()) {
+  if (!['pendiente', 'pendiente_pago', 'confirmada', 'preparando'].includes(item?.estado)) return false
+  if (item.estado === 'pendiente' && (!item.solicitud_vence || new Date(item.solicitud_vence).getTime() <= now)) return false
+  if (item.estado === 'pendiente_pago' && (!item.pago_vence || new Date(item.pago_vence).getTime() <= now)) return false
+  return new Date(item.inicio_utc).getTime() - now >= 2 * 60 * 60 * 1000
+}
+
+export function canRequestReschedule(item, role, now = Date.now()) {
+  if (item?.estado !== 'confirmada') return false
+  const cutoff = role === 'paciente' ? 6 : 3
+  return new Date(item.inicio_utc).getTime() - now >= cutoff * 60 * 60 * 1000
+}
+
+export function localDateTimeToUtc(date, time) {
+  const parsed = new Date(`${date}T${time}:00`)
+  if (Number.isNaN(parsed.getTime())) return ''
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const parts = Intl.DateTimeFormat('en-US', {
+    timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(parsed)
+  const value = name => parts.find(part => part.type === name)?.value
+  const matches = `${value('year')}-${value('month')}-${value('day')}` === date
+    && `${value('hour')}:${value('minute')}` === time
+  return matches ? parsed.toISOString() : ''
+}
+
+export function displayDeadline(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+}

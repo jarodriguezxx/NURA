@@ -2,7 +2,7 @@
 
 ## Estado actual
 - `app/main.py` está vacío; esta carpeta es una estructura inicial, no una API de diario operativa.
-- El frontend describe el diario como prototipo local; no asumir persistencia desde esta carpeta.
+- El diario y el expediente persistentes están implementados en `backend/app` (API principal), no en esta carpeta. El 10 nov 2026 pasó `diary_smoke_test.py` sobre bases temporales, incluidos permisos, CRUD, expediente y resumen con Ollama simulado.
 
 ## Decisiones tomadas
 - No se ha acordado desarrollar este servicio en la etapa actual de agenda.

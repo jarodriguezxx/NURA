@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.database import get_auth_db, get_patients_db
 from app.security import Patient, patient_identity
-from test_security import Database, KEY, Result, token
+from test.test_security import Database, KEY, Result, token
 
 
 class PatientResult(Result):

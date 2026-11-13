@@ -1,4 +1,4 @@
-"""Reserva y consulta de citas propias; sin cancelación ni reagendamiento."""
+"""Reserva, consulta y cancelación parcial de citas propias."""
 from datetime import timedelta
 from uuid import uuid4
 
@@ -7,17 +7,24 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.cambios_franja_estado import descartar_por_reagendas
 from app.database import get_auth_db, get_db, get_patients_db
 from app.horarios import instante_actual
+from app.plazos_citas import VIGENCIA_PAGO, puede_cancelar, puede_solicitar_cita, vencimiento_solicitud
+from app.retiros_meet import encolar_retiro, operacion_verificada
 from app.schemas.cita import CitaCreate
-from app.security import AgendaIdentity, Patient, agenda_identity, patient_identity
+from app.security import (
+    AgendaIdentity, Patient, Specialist, agenda_identity, patient_identity, specialist_identity,
+)
 from app.zonas import validar_zona_iana
 
 router = APIRouter(prefix="/api/agenda", tags=["Citas"])
 
 CAMPOS_CITA = """
     id_cita, id_paciente, id_especialista, id_franja, modalidad, estado,
-    ubicacion, direccion, fecha_inicio, fecha_fin,
+    ubicacion, direccion, fecha_inicio, fecha_fin, solicitud_vence,
+    precio_centavos, estado_pago, pago_vence, comprobante_nombre,
+    comprobante_mime, comprobante_en, comprobante_version, comprobante_motivo,
     (enlace_virtual IS NOT NULL) AS tiene_enlace
 """
 
@@ -39,6 +46,15 @@ def presentar(fila, zona, nombre_paciente=None, *, profesional=False):
         "inicio_local": inicio.astimezone(zona),
         "fin_local": fin.astimezone(zona),
         "zona_horaria": str(zona),
+        "solicitud_vence": fila.get("solicitud_vence"),
+        "precio_centavos": fila.get("precio_centavos", 0),
+        "estado_pago": fila.get("estado_pago", "no_requerido"),
+        "pago_vence": fila.get("pago_vence"),
+        "comprobante_nombre": fila.get("comprobante_nombre"),
+        "comprobante_mime": fila.get("comprobante_mime"),
+        "comprobante_en": fila.get("comprobante_en"),
+        "comprobante_version": fila.get("comprobante_version", 0),
+        "comprobante_motivo": fila.get("comprobante_motivo"),
         "conferencia_lista": bool(fila["modalidad"] == "virtual"
                                   and fila["estado"] == "confirmada" and fila["tiene_enlace"]),
     }
@@ -77,19 +93,34 @@ def zona_solicitada(valor: str):
         raise HTTPException(422, "Indica una zona horaria IANA válida.") from None
 
 
+def reloj_cancelacion():
+    """Permite consultar el reloj después de obtener el bloqueo de la cita."""
+    return instante_actual
+
+
+def reloj_aceptacion():
+    """Permite comprobar los plazos tras adquirir el bloqueo de la solicitud."""
+    return instante_actual
+
+
+def reloj_solicitud():
+    """Reloj consultado de nuevo tras esperar los bloqueos de la reserva."""
+    return instante_actual
+
+
 @router.post("/citas", status_code=201)
 async def crear_cita(
     datos: CitaCreate,
     identity: Patient = Depends(patient_identity),
     auth_db: AsyncSession = Depends(get_auth_db),
     db: AsyncSession = Depends(get_db),
-    ahora=Depends(instante_actual),
+    reloj=Depends(reloj_solicitud),
 ):
     """Reserva un bloque publicado; la exclusión de PostgreSQL decide las carreras."""
     zona = zona_solicitada(datos.zona_horaria)
     inicio = datos.inicio_utc
-    if inicio < ahora:
-        raise HTTPException(409, "El horario ya no está disponible.")
+    if not puede_solicitar_cita(inicio, reloj()):
+        raise HTTPException(409, "La cita requiere al menos dos horas de anticipación.")
 
     try:
         specialist = await auth_db.execute(text("""
@@ -110,11 +141,18 @@ async def crear_cita(
                          {"id": datos.id_especialista})
         await db.execute(text("SELECT pg_advisory_xact_lock(73644, :id)"),
                          {"id": identity.patient_id})
+        ahora = reloj()
+        if not puede_solicitar_cita(inicio, ahora):
+            raise HTTPException(409, "La cita requiere al menos dos horas de anticipación.")
         franja = (await db.execute(text("""
-            SELECT f.id_franja, f.duracion_minutos, f.modalidades, f.ubicacion, f.direccion
+            SELECT f.id_franja, f.duracion_minutos, consultorio.ubicacion, consultorio.direccion
             FROM public.franja_disponibilidad f
+            LEFT JOIN public.consultorio_especialista consultorio
+                ON consultorio.id_especialista = f.id_especialista
             WHERE f.id_especialista = :especialista
-              AND f.modalidades IS NOT NULL
+              AND f.reservable = true
+              AND NOT EXISTS (SELECT 1 FROM public.cambio_franja cf
+                  WHERE cf.id_franja=f.id_franja AND cf.estado IN ('pendiente','revision'))
               AND f.inicio_utc <= :inicio
               AND mod(EXTRACT(EPOCH FROM (:inicio - f.inicio_utc)),
                       f.duracion_minutos * 60) = 0
@@ -134,34 +172,33 @@ async def crear_cita(
         """), {"especialista": datos.id_especialista, "inicio": inicio})).mappings().one_or_none()
         if franja is None:
             raise HTTPException(409, "El horario no está disponible.")
-        if datos.modalidad not in (franja["modalidades"] or []):
-            raise HTTPException(409, "La modalidad solicitada no está habilitada para este horario.")
-
+        tarifa = (await db.execute(text("""
+            SELECT precio_centavos FROM public.tarifa_especialista
+            WHERE id_especialista=:especialista FOR SHARE
+        """), {"especialista": datos.id_especialista})).scalar_one_or_none()
+        if tarifa is None:
+            raise HTTPException(409, "La especialista aún no configuró su tarifa.")
         fin = inicio + timedelta(minutes=int(franja["duracion_minutos"]))
         if datos.modalidad == "presencial":
             ubicacion, direccion = franja["ubicacion"], franja["direccion"]
             if not ubicacion or not direccion:
-                raise HTTPException(409, "La franja presencial no tiene ubicación completa.")
-            estado, operacion, preparando = "confirmada", None, None
+                raise HTTPException(409, "La especialista no tiene un consultorio configurado.")
         else:
-            # Retiene el horario mientras el worker prepara un Meet real.
             ubicacion, direccion = None, None
-            estado, operacion, preparando = "preparando", uuid4(), ahora
 
         insertada = (await db.execute(text(f"""
             INSERT INTO public.cita
                 (id_paciente, id_especialista, id_franja, fecha_inicio, fecha_fin,
-                 modalidad, estado, ubicacion, direccion, enlace_virtual,
-                 operacion_meet, preparando_desde)
+                 modalidad, estado, ubicacion, direccion, enlace_virtual, precio_centavos,
+                 solicitud_vence)
             VALUES (:paciente, :especialista, :franja, :inicio, :fin,
-                    :modalidad, :estado, :ubicacion, :direccion, NULL,
-                    :operacion, :preparando)
+                    :modalidad, 'pendiente', :ubicacion, :direccion, NULL, :precio, :vence)
             ON CONFLICT DO NOTHING
             RETURNING {CAMPOS_CITA}
         """), {"paciente": identity.patient_id, "especialista": datos.id_especialista,
                 "franja": franja["id_franja"], "inicio": inicio, "fin": fin,
-                "modalidad": datos.modalidad, "estado": estado, "ubicacion": ubicacion,
-                "direccion": direccion, "operacion": operacion, "preparando": preparando}
+                "modalidad": datos.modalidad, "ubicacion": ubicacion,
+                "direccion": direccion, "precio": tarifa, "vence": vencimiento_solicitud(ahora)}
         )).mappings().one_or_none()
         if insertada is None:
             raise HTTPException(409, "El horario ya no está disponible.")
@@ -173,6 +210,206 @@ async def crear_cita(
         await db.rollback()
         raise HTTPException(503, "No se pudo registrar la cita.") from None
     return presentar(insertada, zona)
+
+
+@router.post("/citas/{id_cita}/cancelar")
+async def cancelar_cita(
+    id_cita: int,
+    identity: AgendaIdentity = Depends(agenda_identity),
+    db: AsyncSession = Depends(get_db),
+    reloj=Depends(reloj_cancelacion),
+):
+    """Permite cancelar a la paciente; la especialista debe proponer una reagenda."""
+    if identity.role != "paciente":
+        raise HTTPException(403, "La especialista no puede cancelar citas; debe proponer una reagenda.")
+    columna = "id_paciente"
+    identificador = identity.patient_id
+    try:
+        previo = (await db.execute(text(f"""
+            SELECT id_paciente,id_especialista FROM public.cita
+            WHERE id_cita = :cita AND {columna} = :id
+        """), {"cita": id_cita, "id": identificador})).mappings().one_or_none()
+        if previo is None:
+            raise HTTPException(404, "Cita no encontrada.")
+        await db.execute(text("SELECT pg_advisory_xact_lock(73643,:id)"), {"id": previo["id_especialista"]})
+        await db.execute(text("SELECT pg_advisory_xact_lock(73644,:id)"), {"id": previo["id_paciente"]})
+        relacion = (await db.execute(text("""
+            SELECT id_reagenda,id_cita_original,id_cita_propuesta FROM public.reagenda_cita
+            WHERE estado IN ('pendiente','preparando')
+              AND (id_cita_original=:cita OR id_cita_propuesta=:cita)
+        """), {"cita": id_cita})).mappings().one_or_none()
+        otro = (relacion["id_cita_propuesta"] if relacion and relacion["id_cita_original"] == id_cita
+                else relacion["id_cita_original"] if relacion else id_cita)
+        bloqueadas = (await db.execute(text("""
+            SELECT id_cita,id_paciente,id_especialista,modalidad,estado,fecha_inicio,fecha_fin,
+                   solicitud_vence,pago_vence,estado_pago,operacion_meet,evento_meet,enlace_virtual
+            FROM public.cita WHERE id_cita IN (:cita,:otro) ORDER BY id_cita FOR UPDATE
+        """), {"cita": id_cita, "otro": otro})).mappings().all()
+        por_id = {row["id_cita"]: row for row in bloqueadas}
+        fila = por_id.get(id_cita)
+        if (fila is None or fila[columna] != identificador or fila["id_paciente"] != previo["id_paciente"]
+                or fila["id_especialista"] != previo["id_especialista"]):
+            raise HTTPException(404, "Cita no encontrada.")
+        if relacion:
+            vinculada = por_id.get(otro)
+            if (vinculada is None or vinculada["id_paciente"] != fila["id_paciente"]
+                    or vinculada["id_especialista"] != fila["id_especialista"]):
+                raise HTTPException(409, "La solicitud de reagenda requiere revisión.")
+        ahora = reloj()
+        retirar_meet = False
+        if fila["estado"] == "pendiente":
+            if (fila["solicitud_vence"] is None or ahora >= fila["solicitud_vence"]
+                    or fila["modalidad"] not in ("presencial", "virtual")):
+                raise HTTPException(409, "La solicitud no está vigente o requiere revisión.")
+            if fila["operacion_meet"] or fila["evento_meet"] or fila["enlace_virtual"]:
+                raise HTTPException(409, "La solicitud requiere revisión antes de cancelarse.")
+        elif fila["estado"] == "pendiente_pago":
+            if fila["pago_vence"] is None or ahora >= fila["pago_vence"]:
+                raise HTTPException(409, "La reserva de pago venció o requiere revisión.")
+            if fila["operacion_meet"] or fila["evento_meet"] or fila["enlace_virtual"]:
+                raise HTTPException(409, "La cita requiere revisión antes de cancelarse.")
+        elif fila["estado"] == "confirmada" and fila["modalidad"] == "presencial":
+            pass
+        elif fila["estado"] in ("preparando", "confirmada") and fila["modalidad"] == "virtual":
+            try:
+                operacion = operacion_verificada(fila["operacion_meet"], fila["evento_meet"])
+            except ValueError:
+                raise HTTPException(409, "La cita virtual requiere revisión antes de cancelarse.") from None
+            retirar_meet = True
+        else:
+            raise HTTPException(409, "Esta cita todavía no admite cancelación.")
+        if not puede_cancelar(fila["fecha_inicio"], ahora):
+            raise HTTPException(409, "La cancelación requiere al menos dos horas de anticipación.")
+        if relacion:
+            if relacion["id_cita_original"] == id_cita:
+                propuesta = por_id.get(relacion["id_cita_propuesta"])
+                if propuesta and propuesta["estado"] == "pendiente":
+                    await db.execute(text("""
+                        UPDATE public.cita SET estado='cancelada',solicitud_vence=NULL WHERE id_cita=:cita
+                    """), {"cita": relacion["id_cita_propuesta"]})
+                elif propuesta and propuesta["estado"] == "preparando" and propuesta["modalidad"] == "virtual":
+                    try:
+                        operacion_propuesta = operacion_verificada(propuesta["operacion_meet"], propuesta["evento_meet"])
+                    except ValueError:
+                        raise HTTPException(409, "La reagenda virtual requiere revisión antes de cancelarse.") from None
+                    await encolar_retiro(db, relacion["id_cita_propuesta"], operacion_propuesta,
+                                         propuesta["fecha_inicio"], propuesta["fecha_fin"], ahora)
+                    await db.execute(text("""
+                        UPDATE public.cita SET estado='cancelada',solicitud_vence=NULL,
+                            preparando_desde=NULL,meet_lease_hasta=NULL WHERE id_cita=:cita
+                    """), {"cita": relacion["id_cita_propuesta"]})
+                elif propuesta and propuesta["estado"] != "cancelada":
+                    raise HTTPException(409, "La reagenda requiere revisión antes de cancelarse.")
+            await db.execute(text("""
+                UPDATE public.reagenda_cita SET estado='cancelada'
+                WHERE id_reagenda=:id AND estado IN ('pendiente','preparando')
+            """), {"id": relacion["id_reagenda"]})
+            await descartar_por_reagendas(db, [relacion["id_reagenda"]])
+        if retirar_meet:
+            await encolar_retiro(db, id_cita, operacion, fila["fecha_inicio"], fila["fecha_fin"], ahora)
+        await db.execute(text("""
+            UPDATE public.cita SET estado = 'cancelada', solicitud_vence = NULL, pago_vence = NULL,
+                estado_pago = CASE WHEN estado='pendiente_pago' THEN 'cancelado' ELSE estado_pago END,
+                preparando_desde = NULL, meet_lease_hasta = NULL WHERE id_cita = :cita
+        """), {"cita": id_cita})
+        await db.commit()
+    except HTTPException:
+        await db.rollback()
+        raise
+    except (SQLAlchemyError, OSError):
+        await db.rollback()
+        raise HTTPException(503, "No se pudo cancelar la cita.") from None
+    resultado = {"id_cita": id_cita, "estado": "cancelada"}
+    if retirar_meet:
+        resultado["retiro_evento"] = "pendiente"
+    return resultado
+
+
+@router.get("/citas/{id_cita}/retiro-meet")
+async def consultar_retiro_meet(
+    id_cita: int,
+    identity: AgendaIdentity = Depends(agenda_identity),
+    db: AsyncSession = Depends(get_db),
+):
+    """Estado de retiro propio, sin exponer identificadores ni enlaces de Google."""
+    columna = "id_paciente" if identity.role == "paciente" else "id_especialista"
+    identificador = identity.patient_id if identity.role == "paciente" else identity.specialist_id
+    try:
+        fila = (await db.execute(text(f"""
+            SELECT r.estado,r.requiere_verificacion,r.intentos,r.ultima_salida,r.proximo_intento
+            FROM public.retiro_evento_meet r JOIN public.cita c ON c.id_cita=r.id_cita
+            WHERE c.id_cita=:cita AND c.{columna}=:id
+        """), {"cita": id_cita, "id": identificador})).mappings().one_or_none()
+    except (SQLAlchemyError, OSError):
+        raise HTTPException(503, "No se pudo consultar el retiro del evento.") from None
+    if fila is None:
+        raise HTTPException(404, "Retiro no encontrado.")
+    return {"id_cita": id_cita, **dict(fila)}
+
+
+@router.post("/citas/{id_cita}/aceptar")
+async def aceptar_solicitud(
+    id_cita: int,
+    identity: Specialist = Depends(specialist_identity),
+    db: AsyncSession = Depends(get_db),
+    reloj=Depends(reloj_aceptacion),
+):
+    """Acepta solo una solicitud propia vigente con vencimiento explícito."""
+    try:
+        fila = (await db.execute(text("""
+            SELECT c.estado, c.modalidad, c.fecha_inicio, c.solicitud_vence, c.precio_centavos,
+                   c.operacion_meet, c.evento_meet, c.enlace_virtual,
+                   EXISTS (SELECT 1 FROM public.contrapropuesta_cita p
+                           WHERE p.id_cita_propuesta = c.id_cita) AS es_contrapropuesta,
+                   EXISTS (SELECT 1 FROM public.reagenda_cita r
+                           WHERE r.id_cita_propuesta = c.id_cita) AS es_reagenda
+            FROM public.cita c
+            WHERE c.id_cita = :cita AND c.id_especialista = :especialista
+            FOR UPDATE OF c
+        """), {"cita": id_cita, "especialista": identity.specialist_id})).mappings().one_or_none()
+        if fila is None:
+            raise HTTPException(404, "Solicitud no encontrada.")
+        if (fila["estado"] != "pendiente" or fila["solicitud_vence"] is None
+                or fila["es_contrapropuesta"] or fila["es_reagenda"]):
+            raise HTTPException(409, "La cita no tiene una solicitud pendiente con plazo definido.")
+        ahora = reloj()
+        if ahora >= fila["solicitud_vence"] or ahora >= fila["fecha_inicio"]:
+            raise HTTPException(409, "La solicitud ha vencido o la cita ya comenzó.")
+        if fila["precio_centavos"] > 0:
+            estado, operacion, preparando = "pendiente_pago", None, None
+            vence_pago = ahora + VIGENCIA_PAGO
+            await db.execute(text("""
+                UPDATE public.cita SET estado=:estado, solicitud_vence=NULL,
+                    estado_pago='pendiente', pago_vence=:vence,
+                    operacion_meet=NULL, preparando_desde=NULL
+                WHERE id_cita=:cita
+            """), {"estado": estado, "vence": vence_pago, "cita": id_cita})
+            await db.commit()
+            return {"id_cita": id_cita, "estado": estado,
+                    "precio_centavos": fila["precio_centavos"], "pago_vence": vence_pago}
+        if fila["modalidad"] == "virtual":
+            if fila["operacion_meet"] or fila["evento_meet"] or fila["enlace_virtual"]:
+                raise HTTPException(409, "La solicitud virtual requiere revisión antes de aceptarla.")
+            estado, operacion, preparando = "preparando", uuid4(), ahora
+        elif fila["modalidad"] == "presencial":
+            estado, operacion, preparando = "confirmada", None, None
+        else:
+            raise HTTPException(409, "La modalidad de la solicitud requiere revisión.")
+        await db.execute(text("""
+            UPDATE public.cita
+            SET estado = :estado, solicitud_vence = NULL,
+                operacion_meet = :operacion, preparando_desde = :preparando
+            WHERE id_cita = :cita
+        """), {"cita": id_cita, "estado": estado,
+                "operacion": operacion, "preparando": preparando})
+        await db.commit()
+    except HTTPException:
+        await db.rollback()
+        raise
+    except (SQLAlchemyError, OSError):
+        await db.rollback()
+        raise HTTPException(503, "No se pudo aceptar la solicitud.") from None
+    return {"id_cita": id_cita, "estado": estado}
 
 
 @router.get("/citas")
@@ -188,11 +425,21 @@ async def listar_citas(
     zona = zona_solicitada(zona_horaria)
     columna = "id_paciente" if identity.role == "paciente" else "id_especialista"
     identificador = identity.patient_id if identity.role == "paciente" else identity.specialist_id
+    filtro_vigencia_especialista = "" if identity.role == "paciente" else """
+        AND estado <> 'cancelada'
+        AND NOT (estado = 'pendiente' AND (
+            solicitud_vence IS NULL OR fecha_inicio <= statement_timestamp()
+            OR solicitud_vence <= statement_timestamp()))
+        AND NOT (estado = 'pendiente_pago' AND (
+            pago_vence IS NULL OR fecha_inicio <= statement_timestamp()
+            OR pago_vence <= statement_timestamp()))
+    """
     try:
         filas = (await db.execute(text(f"""
             SELECT {CAMPOS_CITA}
             FROM public.cita
             WHERE {columna} = :id
+              {filtro_vigencia_especialista}
             ORDER BY fecha_inicio DESC, id_cita DESC
             LIMIT :limite
         """), {"id": identificador, "limite": limite})).mappings().all()

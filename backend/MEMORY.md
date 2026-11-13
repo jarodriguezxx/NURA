@@ -12,6 +12,8 @@
 - Tras integrar: build/lint/smoke, 35 Facebook, 15 integración (Edge, 23 talleres, diario y reseñas), 110 agenda y 3 Node PASS.
 - La integración de Actividades agrega catálogo, historial, formulario por tipo y calendario mixto con cupo único.
 - Las migraciones 016–020 integran solicitudes, calendario, costo, reservas y comprobantes. El pago se confirma manualmente; los archivos son privados.
+- 12 nov 2026: aplicadas a `auth_db` las migraciones de talleres/actividades 005–007 y 011–020. `programs_db` legado tenía cinco tablas vacías; se dejó intacta. Respaldos verificados antes del cambio en `D:\NURA-respaldos\before_activities_migration_20261112_214912`.
+- 13 nov 2026: Actividades y Agenda comparten localmente datos de transferencia sintéticos; CLABE inválida solo para demo. Ambas APIs se reiniciaron y las vistas de paciente muestran el mismo banco/titular, enmascaran la CLABE y avisan que no se transfiera. Valores viven solo en los `.env` ignorados.
 
 ## Decisiones tomadas
 - Preservar código del equipo y limitar resoluciones a conectar ambas funciones en API, paneles y documentación; sin force push ni cambios directos a develop/main.

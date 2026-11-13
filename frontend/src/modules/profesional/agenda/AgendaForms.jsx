@@ -1,0 +1,109 @@
+import { useEffect, useState } from 'react'
+import { getCounterproposalSlots, getReagendaSlots } from '../../../services/agenda.js'
+import { dateKey, localDateTimeToUtc, todayKey } from '../../paciente/agenda/agendaModel.js'
+import TimePicker from '../../paciente/agenda/TimePicker.jsx'
+import '../../paciente/agenda/agenda.css'
+
+export function SlotForm({ appointment, token, zone, source = 'reagenda', onSubmit, onClose, title = 'Proponer otro horario', submitLabel = 'Enviar propuesta' }) {
+  const today = zone ? todayKey(zone) : dateKey(new Date())
+  const [date, setDate] = useState(today)
+  const [slots, setSlots] = useState([])
+  const [start, setStart] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (!date || !zone) return
+    let active = true
+    setLoading(true)
+    setError('')
+    setStart('')
+    const load = source === 'counterproposal' ? getCounterproposalSlots : getReagendaSlots
+    load(token, appointment.id_cita, date, date, zone)
+      .then(data => { if (active) setSlots(data.horarios) })
+      .catch(failure => { if (active) { setSlots([]); setError(failure.message) } })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [appointment.id_cita, date, source, token, zone])
+
+  async function submit(event) {
+    event.preventDefault()
+    if (!start || saving) return
+    setSaving(true)
+    setError('')
+    try { await onSubmit(start) }
+    catch (failure) { setError(failure.message) }
+    finally { setSaving(false) }
+  }
+
+  return <form className="agenda-inline-form" onSubmit={submit}>
+    <h4>{title}</h4>
+    <label className="agenda-flow-label">Fecha propuesta<input type="date" min={today} value={date} onChange={event => setDate(event.target.value)} /></label>
+    {loading && <p role="status">Consultando bloques…</p>}
+    {!loading && !error && !slots.length && <p role="status">No hay bloques disponibles en esa fecha.</p>}
+    {!loading && slots.length > 0 && <TimePicker value={start} onChange={setStart} slots={slots} />}
+    {error && <p role="alert" className="text-[#A02C41]">{error}</p>}
+    <div className="agenda-inline-actions">
+      <button type="submit" className="agenda-primary" disabled={!start || loading || saving}>{saving ? 'Enviando…' : submitLabel}</button>
+      <button type="button" className="agenda-outline" onClick={onClose}>Cerrar</button>
+    </div>
+  </form>
+}
+
+export function CounterproposalForm({ appointment, token, zone, onSubmit, onClose }) {
+  const today = zone ? todayKey(zone) : dateKey(new Date())
+  const [type, setType] = useState('bloque')
+  const [date, setDate] = useState(today)
+  const [start, setStart] = useState('')
+  const [reason, setReason] = useState('')
+  const [slots, setSlots] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (type !== 'bloque' || !date || !zone) return
+    let active = true
+    setLoading(true)
+    setError('')
+    setStart('')
+    getCounterproposalSlots(token, appointment.id_cita, date, date, zone)
+      .then(data => { if (active) setSlots(data.horarios) })
+      .catch(failure => { if (active) { setSlots([]); setError(failure.message) } })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [appointment.id_cita, date, token, type, zone])
+
+  async function submit(event) {
+    event.preventDefault()
+    if (saving || !reason.trim()) return
+    const inicio = type === 'bloque' ? start : localDateTimeToUtc(date, start)
+    if (!inicio) { setError('Indica una fecha y hora válidas en tu zona local.'); return }
+    setSaving(true)
+    setError('')
+    try { await onSubmit({ motivo: reason.trim(), tipo: type, inicio_utc: inicio }) }
+    catch (failure) { setError(failure.message) }
+    finally { setSaving(false) }
+  }
+
+  return <form className="agenda-inline-form" onSubmit={submit}>
+    <h4>Rechazar y proponer otro horario</h4>
+    <label className="agenda-flow-label">Motivo<textarea required maxLength={500} value={reason} onChange={event => setReason(event.target.value)} /></label>
+    <label className="agenda-flow-label">Tipo de propuesta<select value={type} onChange={event => { setType(event.target.value); setStart('') }}>
+      <option value="bloque">Bloque disponible</option><option value="manual">Otro horario</option>
+    </select></label>
+    <label className="agenda-flow-label">Fecha propuesta<input type="date" min={today} value={date} onChange={event => setDate(event.target.value)} /></label>
+    {type === 'bloque' ? <>
+      {loading && <p role="status">Consultando bloques…</p>}
+      {!loading && !error && !slots.length && <p role="status">No hay bloques libres para esa fecha.</p>}
+      {!loading && slots.length > 0 && <TimePicker value={start} onChange={setStart} slots={slots} />}
+    </> : <label className="agenda-flow-label">Hora local<input type="time" required value={start} onChange={event => setStart(event.target.value)} /></label>}
+    <p className="text-xs leading-5 text-[#766C72]">La alternativa conserva la modalidad y duración de la solicitud. La hora usa {zone}.</p>
+    {error && <p role="alert" className="text-[#A02C41]">{error}</p>}
+    <div className="agenda-inline-actions">
+      <button type="submit" className="agenda-primary" disabled={saving || loading || !reason.trim() || !start}>{saving ? 'Enviando…' : 'Enviar propuesta'}</button>
+      <button type="button" className="agenda-outline" onClick={onClose}>Cerrar</button>
+    </div>
+  </form>
+}

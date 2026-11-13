@@ -139,3 +139,26 @@ class GoogleMeetClient:
         response = self._request("DELETE", f"{EVENTS_URL}/{event_id}", params={"sendUpdates": "none"})
         if response.status_code not in (204, 404, 410):
             raise GoogleMeetError("No se confirmó la eliminación de la prueba en Google.")
+
+    def eliminar_cita(self, reserva_id, inicio, fin):
+        """Retira solo el evento de cita identificado y verificado; admite reintentos.
+
+        La coordinación con una creación en curso corresponde a la cola persistente:
+        un 404 por sí solo no impide que otro worker cree el evento más tarde.
+        """
+        event_id, marker, inicio, fin = datos_evento(reserva_id, inicio, fin, False)
+        response = self._request("GET", f"{EVENTS_URL}/{event_id}")
+        if response.status_code in (404, 410):
+            return "ausente"
+        if response.status_code != 200:
+            raise GoogleMeetError("No se pudo verificar el evento de la cita antes de retirarlo.")
+        data = self._json(response)
+        if data.get("status") == "cancelled":
+            if data.get("id") != event_id:
+                raise GoogleMeetError("El evento cancelado no coincide con la operación solicitada.")
+            return "ausente"
+        self._validar_evento(data, event_id, marker, inicio, fin)
+        response = self._request("DELETE", f"{EVENTS_URL}/{event_id}", params={"sendUpdates": "none"})
+        if response.status_code not in (204, 404, 410):
+            raise GoogleMeetError("No se confirmó la retirada del evento de la cita en Google.")
+        return "retirado" if response.status_code == 204 else "ausente"

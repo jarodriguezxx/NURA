@@ -9,7 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.database import get_auth_db, get_db
 from app.main import app
-from test_security import Database, KEY, token
+from test.test_security import Database, KEY, token
 
 BODY = {"tipo": "fecha", "fecha": "2030-01-07", "zona_horaria": "America/Mexico_City",
         "franjas": [{"hora_inicio": "09:00", "hora_fin": "13:00", "duracion_minutos": 60}]}
@@ -44,6 +44,8 @@ class ScheduleDatabase:
         self.rolled_back = False
         self.franja = None
         self.citas_vigentes = False
+        self.cambio_pendiente = False
+        self.historial_cambio = False
 
     async def execute(self, query, params=None):
         q = str(query)
@@ -52,6 +54,8 @@ class ScheduleDatabase:
         self.calls.append((q, params))
         if "FROM public.franja_disponibilidad" in q and "FOR UPDATE" in q:
             return QueryResult(self.franja)
+        if "FROM public.cambio_franja" in q:
+            return QueryResult(self.cambio_pendiente if "estado IN" in q else self.historial_cambio)
         if "FROM public.cita" in q and "SELECT EXISTS" in q:
             return QueryResult(self.citas_vigentes)
         return QueryResult(51 if "INSERT INTO" in q else False)
@@ -198,6 +202,38 @@ class FranjasTests(unittest.TestCase):
         self.assertFalse(self.db.committed)
         self.assertTrue(self.db.rolled_back)
         self.assertFalse(any("UPDATE public.franja_disponibilidad" in q for q, _ in self.db.calls))
+
+    def delete(self, id_franja=51):
+        return self.client.delete(f"/api/agenda/franjas/{id_franja}", headers=self.headers)
+
+    def test_eliminar_franja_libre_propia(self):
+        self.db.franja = self.franja_propia()
+        response = self.delete()
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json(), {"id_franja": 51, "eliminada": True})
+        self.assertTrue(self.db.committed)
+        lock_query = next(q for q, _ in self.db.calls if "pg_advisory_xact_lock(73643" in q)
+        self.assertIsNotNone(lock_query)
+        self.assertTrue(any("DELETE FROM public.franja_disponibilidad" in q for q, _ in self.db.calls))
+
+    def test_eliminar_rechaza_ajena_inexistente_ocupada_cambio_e_historial(self):
+        self.assertEqual(self.client.delete("/api/agenda/franjas/51").status_code, 401)
+        self.db.franja = None
+        self.assertEqual(self.delete().status_code, 404)
+        self.db.franja = self.franja_propia(id_especialista=99)
+        self.assertEqual(self.delete().status_code, 403)
+        self.db.franja = self.franja_propia()
+        self.db.citas_vigentes = True
+        self.assertEqual(self.delete().status_code, 409)
+        self.db.citas_vigentes = False
+        self.db.cambio_pendiente = True
+        self.assertEqual(self.delete().status_code, 409)
+        self.db.cambio_pendiente = False
+        self.db.historial_cambio = True
+        self.assertEqual(self.delete().status_code, 409)
+        self.assertFalse(self.db.committed)
+        self.assertTrue(self.db.rolled_back)
+        self.assertFalse(any("DELETE FROM public.franja_disponibilidad" in q for q, _ in self.db.calls))
 
     def test_configurar_validacion_no_consulta(self):
         for body in ({"modalidades": []}, {"modalidades": ["presencial"]},

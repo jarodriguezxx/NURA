@@ -171,3 +171,33 @@
 .agenda-wheel-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
 .agenda-wheel-picker > .agenda-field-hint { margin-top: 10px; }
 @media (max-width: 400px) { .agenda-wheel-panel { padding: 16px; } .agenda-wheel-actions { gap: 8px; } .agenda-wheel-actions button { padding-inline: 10px; } }
+
+.agenda-workflows { margin-top: 20px; padding: 22px; }
+.agenda-workflows-heading, .agenda-workflow-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.agenda-workflows-heading h2 { margin: 0; color: #581e4b; font: 500 22px/1.3 Georgia, serif; }
+.agenda-workflows-heading p, .agenda-workflow-title p { margin: 5px 0 0; color: #766c72; font-size: 12px; line-height: 1.6; }
+.agenda-workflow-list { display: grid; gap: 12px; margin-top: 16px; }
+.agenda-workflow-item, .agenda-inline-form { min-width: 0; border: 1px solid #ece4e7; border-radius: 16px; padding: 16px; background: #fffefd; }
+.agenda-workflow-title h3, .agenda-inline-form h3 { margin: 0; color: #40373c; font-size: 14px; font-weight: 600; }
+.agenda-inline-form { display: grid; gap: 10px; margin-top: 16px; background: #fcfaf2; }
+.agenda-inline-form input[type=date] { min-height: 44px; border: 1px solid #d6cdd3; border-radius: 10px; padding: 8px 10px; background: white; color: #40373c; }
+.agenda-inline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.agenda-inline-actions .agenda-primary, .agenda-inline-actions .agenda-outline { min-height: 42px; padding: 9px 16px; font-size: 13px; }
+.agenda-inline-actions .agenda-outline { border: 1px solid #581e4b; border-radius: 12px; color: #581e4b; background: white; font-weight: 600; }
+.agenda-inline-actions .agenda-outline:hover { background: #f5edf3; }
+.agenda-flow-label { display: grid; gap: 6px; color: #766c72; font-size: 12px; font-weight: 600; }
+.agenda-inline-form input[type=date], .agenda-inline-form input[type=time], .agenda-inline-form select, .agenda-inline-form textarea { width: 100%; min-height: 42px; border: 1px solid #d6cdd3; border-radius: 10px; padding: 9px 11px; background: white; color: #40373c; font: inherit; font-size: 13px; }
+.agenda-inline-form textarea { min-height: 74px; resize: vertical; }
+.agenda-detail-actions + .agenda-cancel-action { margin-top: 16px; }
+.agenda-cancel-action:disabled, .agenda-inline-actions button:disabled { opacity: .6; cursor: wait; }
+@media (max-width: 600px) { .agenda-workflows { padding: 17px; } .agenda-workflow-item { padding: 14px; } }
+
+.agenda-payment-panel { display: grid; gap: 10px; margin-block: 18px; border: 1px solid #e6d8e2; border-radius: 18px; padding: 16px; background: #fcf8fb; }
+.agenda-payment-panel h3 { margin: 0; color: #581e4b; font: 500 20px/1.3 Georgia, serif; }
+.agenda-payment-state { width: fit-content; border-radius: 20px; padding: 6px 10px; color: #8c5415; background: #fff1d9; font-size: 12px; font-weight: 600; }
+.agenda-transfer-details { display: grid; gap: 9px; margin: 0; border-block: 1px solid #ece4e7; padding-block: 12px; font-size: 12px; }
+.agenda-transfer-details > div { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; }
+.agenda-transfer-details dt { color: #766c72; }
+.agenda-transfer-details dd { margin: 0; color: #40373c; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.agenda-payment-panel input[type=file] { width: 100%; min-height: 42px; font-size: 12px; }
+.agenda-payment-panel button:disabled { opacity: .55; cursor: not-allowed; }
