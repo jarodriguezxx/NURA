@@ -14,6 +14,11 @@ export default function App() {
   const pathRef = useRef(window.location.pathname)
   const [session, setSession] = useState(null)
   const [path, setPath] = useState(window.location.pathname)
+  const [actividadInicial, setActividadInicial] = useState(() => {
+    if (window.location.pathname !== '/mi-espacio') return null
+    const id = Number(new URLSearchParams(window.location.search).get('actividad'))
+    return Number.isSafeInteger(id) && id > 0 ? id : null
+  })
   const previousRoute = useRef({ path, signedIn: false })
 
   useEffect(() => {
@@ -47,8 +52,9 @@ export default function App() {
 
   function navigate(next, replace = false) {
     window.history[replace ? 'replaceState' : 'pushState']({}, '', next)
-    pathRef.current = next
-    setPath(next)
+    const pathname = next.split('?')[0]
+    pathRef.current = pathname
+    setPath(pathname)
     window.scrollTo(0, 0)
   }
 
@@ -68,11 +74,12 @@ export default function App() {
       request('/perfil', { token: result.access_token }), request('/health'),
     ])
     setSession({ profile, health, token: result.access_token, expiresAt: Date.now() + result.expires_in * 1000 })
-    navigate('/mi-espacio', true)
+    navigate(actividadInicial ? '/mi-espacio?actividad=' + actividadInicial : '/mi-espacio', true)
   }
 
   function logout() {
     requestLeave(() => {
+      setActividadInicial(null)
       setSession(null)
       window.location.replace('/iniciar-sesion')
     })
@@ -88,7 +95,7 @@ export default function App() {
       ? <AdminDashboard health={session.health} profile={session.profile} token={session.token} onLogout={logout} />
       : professional
         ? <ProfessionalDashboard health={session.health} profile={session.profile} token={session.token} onLogout={logout} />
-        : <Dashboard health={session.health} profile={session.profile} token={session.token} onLogout={logout} />
+        : <Dashboard actividadInicial={actividadInicial} health={session.health} profile={session.profile} token={session.token} onLogout={logout} />
   } else if (path === '/iniciar-sesion' || path === '/mi-espacio') page = <LoginPage onLogin={login} onNavigate={onNavigate} onGoogleSession={completeSession} />
   else page = <main id="main-content" tabIndex={-1} className="home-registration"><h1 tabIndex={-1}>Página no encontrada</h1><a href="/" onClick={onNavigate}>Volver al inicio</a></main>
   return <>

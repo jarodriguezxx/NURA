@@ -81,9 +81,10 @@ function DiaryHome({ entries, total, onRegister, onHistory }) {
   )
 }
 
-export default function Dashboard({ profile, onLogout, token }) {
+export default function Dashboard({ profile, onLogout, token, actividadInicial }) {
   const { requestLeave } = useUnsavedChanges()
-  const [section, setSectionDirect] = useState('Inicio')
+  const [section, setSectionDirect] = useState(actividadInicial ? 'Mis actividades' : 'Inicio')
+  const [actividadEnlazada, setActividadEnlazada] = useState(actividadInicial)
   function setSection(next) { requestLeave(() => setSectionDirect(next)) }
   const [appointments, setAppointments] = useState([])
   const [specialists, setSpecialists] = useState([])
@@ -298,7 +299,7 @@ export default function Dashboard({ profile, onLogout, token }) {
         <UpcomingActivities token={token} profile={displayedProfile} onMyActivities={() => setSection('Mis actividades')} />
       )}
       {section === 'Mis actividades' && (
-        <MisTalleres token={token} onExplore={() => setSection('Actividades próximas')} />
+        <MisTalleres token={token} actividadInicial={actividadEnlazada} onAbrirListado={() => setActividadEnlazada(null)} onExplore={() => setSection('Actividades próximas')} />
       )}
       {section === 'Comunidad' && (
         <CommunityFeed

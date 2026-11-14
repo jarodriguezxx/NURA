@@ -214,12 +214,14 @@ def _preparar_programa(campos, actual=None):
         campos["sede"] = _opcion(datos["sede"]) if modalidad == "Presencial" else None
     if "enlace" in campos or (actual and modalidad != actual["modalidad"]):
         campos["enlace"] = _enlace_sesion(datos["enlace"]) if modalidad == "En línea" else None
-    if datos["modalidad"] == _MIXTA and calendario:
+    if calendario:
         fechas = sorted({str(sesion["fecha"]) for sesion in calendario})
         modalidades = {sesion["modalidad"] for sesion in calendario}
         if len(fechas) != len(calendario):
             raise HTTPException(422, "Asigna una sola modalidad a cada fecha.")
-        if len(modalidades) != 2:
+        if modalidad != _MIXTA and modalidades != {modalidad}:
+            raise HTTPException(422, "Todas las sesiones deben usar la modalidad de la actividad.")
+        if modalidad == _MIXTA and len(modalidades) != 2:
             raise HTTPException(422, "Agrega al menos una fecha en línea y una presencial.")
         campos["fecha_inicio"] = date.fromisoformat(fechas[0])
         campos["fecha_fin"] = date.fromisoformat(fechas[-1])
@@ -227,8 +229,6 @@ def _preparar_programa(campos, actual=None):
     elif datos["modalidad"] == _MIXTA:
         if not actual or actual["modalidad"] != _MIXTA or actual["calendario"] or "calendario" in campos:
             raise HTTPException(422, "Agrega las fechas en línea y presenciales.")
-    elif calendario:
-        raise HTTPException(422, "El calendario por modalidad solo se utiliza en actividades mixtas.")
     else:
         inicio, fin = datos["fecha_inicio"], datos["fecha_fin"]
         if inicio and fin and fin < inicio:

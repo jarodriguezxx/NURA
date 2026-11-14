@@ -239,3 +239,16 @@ Instala Ollama en el equipo donde corre FastAPI. En PowerShell ejecuta `ollama p
 En `backend/.env`, agrega `AI_SUMMARY_ENABLED=true` y, si hace falta, `OLLAMA_BASE_URL=http://127.0.0.1:11434`. Reinicia FastAPI. Cada compañero usa su propia instalación y modelo descargado. Para un equipo que tarde mucho con el modelo predeterminado, ejecuta `ollama pull qwen3:1.7b` y agrega `OLLAMA_MODEL=qwen3:1.7b` a `backend/.env`. La función está desactivada por defecto.
 
 Como nutrióloga, abre **Pacientes → Ver expediente → Resumen con IA**. Selecciona el periodo, las fuentes y el enfoque. Puedes incluir notas de seguimiento vinculadas a citas y entradas del diario compartidas con la nutrióloga. El borrador usa hasta diez registros en total (hasta cinco por fuente si eliges ambas) y un máximo de 750 caracteres por registro. Revisa el texto y pulsa **Aprobar y guardar** para añadirlo a **Notas**. El modelo recibe texto libre de las fuentes seleccionadas con enmascaramiento básico de datos identificativos, que no equivale a anonimizarlo. Para probar, usa expedientes ficticios.
+
+
+## Recordatorios por correo para cursos y talleres
+
+Define fecha y hora de Mazatlán en **Programar fechas y horas por sesión**. Un curso de una sola sesión también puede usar los campos de fecha y hora de inicio. El proceso revisa sesiones publicadas que empiezan dentro de las próximas 24 horas y envía a las pacientes con inscripción confirmada. Los cambios de horario, cierres y bajas se comprueban antes de enviar. El correo abre el detalle de la actividad en NURA después de iniciar sesión.
+
+Aplica la migración `backend/migrations/021_recordatorios_actividades.sql` en `auth_db` para una base existente. Desde `backend`, ejecuta la simulación:
+
+```powershell
+.\.venv\Scripts\python.exe recordatorios_actividades.py
+```
+
+Para activar el envío, configura `RESEND_API_KEY`, `NURA_RECORDATORIOS_REMITENTE` de un dominio verificado en Resend y `NURA_RECORDATORIOS_URL` con el origen HTTPS de NURA en `backend/.env`. Programa `python recordatorios_actividades.py --enviar` cada cinco minutos en el servidor (con el intérprete del backend). El proceso registra los envíos aceptados por el proveedor y aplica una clave de idempotencia por paciente y horario. La prueba en `actividades_smoke_test.py` usa un envío simulado y una base temporal.

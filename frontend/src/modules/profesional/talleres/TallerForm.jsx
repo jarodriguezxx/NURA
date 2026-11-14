@@ -14,6 +14,7 @@ const chip = 'inline-flex items-center gap-1.5 rounded-full bg-[#EDE5F7] px-3 py
 
 export const TIPOS_PROGRAMA = ['Curso', 'Taller', 'Evento', 'Conferencia']
 const MIXTA = 'En línea y presencial'
+const TIPOS_CON_SESIONES = ['Curso', 'Taller']
 const VACIO_TALLER = { tipo_programa: 'Curso', numero_sesiones: '', hora_inicio: '', ponente: '',
                               nombre: '', descripcion: '', costo: '', precio: '', sede: '', enlace: '', palabras_clave: [], fecha_inicio: '', fecha_fin: '',
                               modalidad: 'En línea', cupo_maximo: 10, estado: 'Borrador' }
@@ -55,6 +56,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
     return calendario.map((sesion, id) => ({ ...sesion, id }))
   })
   const siguienteSesion = useRef(sesiones.length)
+  const [usarCalendario, setUsarCalendario] = useState(Boolean(taller?.calendario?.length))
   const [borrador, setBorrador] = useState('') // keyword typed but not committed yet
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
@@ -63,7 +65,11 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
   const { costo, precio, ...campos } = datos
   const precioCentavos = costo === 'gratis' ? 0 : costo === 'pago' && precio
     ? Math.round(Number(precio) * 100) : null
-  const variasSesiones = ['Curso', 'Taller'].includes(datos.tipo_programa)
+  const variasSesiones = TIPOS_CON_SESIONES.includes(datos.tipo_programa)
+  const mostrarCalendario = mixta || (variasSesiones && usarCalendario)
+  const calendarioPrevia = mostrarCalendario
+    ? sesiones.map(sesion => ({ ...sesion, modalidad: mixta ? sesion.modalidad : datos.modalidad }))
+    : []
   const cambiar = campo => event => setDatos(previo => ({ ...previo, [campo]: event.target.value }))
 
   function cambiarSesion(id, campo, valor) {
@@ -91,7 +97,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
   async function guardar(event) {
     event.preventDefault()
     setError('')
-    if (mixta && new Set(sesiones.map(sesion => sesion.fecha)).size !== sesiones.length) {
+    if (mostrarCalendario && new Set(sesiones.map(sesion => sesion.fecha)).size !== sesiones.length) {
       setError('Asigna una sola modalidad a cada fecha.')
       return
     }
@@ -108,17 +114,20 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
       nombre: datos.nombre.trim(),
       descripcion: (datos.descripcion || '').trim() || null,
       palabras_clave: datos.palabras_clave,
-      fecha_inicio: mixta ? null : datos.fecha_inicio || null,
-      fecha_fin: !mixta && variasSesiones ? datos.fecha_fin || null : null,
-      numero_sesiones: !mixta && variasSesiones && datos.numero_sesiones ? Number(datos.numero_sesiones) : null,
-      hora_inicio: mixta ? null : datos.hora_inicio || null,
+      fecha_inicio: mostrarCalendario ? null : datos.fecha_inicio || null,
+      fecha_fin: !mostrarCalendario && variasSesiones ? datos.fecha_fin || null : null,
+      numero_sesiones: !mostrarCalendario && variasSesiones && datos.numero_sesiones ? Number(datos.numero_sesiones) : null,
+      hora_inicio: mostrarCalendario ? null : datos.hora_inicio || null,
       ponente: datos.tipo_programa === 'Conferencia' ? datos.ponente.trim() || null : null,
       cupo_maximo: Number(datos.cupo_maximo),
-      calendario: mixta ? sesiones.map(({ fecha, modalidad, hora, sede, enlace }) => ({
-        fecha, modalidad, hora: hora || null,
-        sede: modalidad === 'Presencial' ? sede?.trim() || null : null,
-        enlace: modalidad === 'En línea' ? enlace?.trim() || null : null,
-      })) : [],
+      calendario: mostrarCalendario ? sesiones.map(sesion => {
+        const modalidad = mixta ? sesion.modalidad : datos.modalidad
+        return {
+          fecha: sesion.fecha, modalidad, hora: sesion.hora || null,
+          sede: modalidad === 'Presencial' ? sesion.sede?.trim() || null : null,
+          enlace: modalidad === 'En línea' ? sesion.enlace?.trim() || null : null,
+        }
+      }) : [],
       estado: datos.estado,
     }
     try {
@@ -217,7 +226,13 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
             <input id="taller-cupo" type="number" min={1} max={100} required value={datos.cupo_maximo}
               onChange={cambiar('cupo_maximo')} className={input} />
           </div>
-          {!mixta && (
+          {!mixta && variasSesiones && (
+            <label className={label + ' flex items-center gap-2 sm:col-span-2'}>
+              <input type="checkbox" checked={usarCalendario} onChange={event => setUsarCalendario(event.target.checked)} />
+              Programar fechas y horas por sesión
+            </label>
+          )}
+          {!mostrarCalendario && (
             <>
               <div>
                 <label className={label} htmlFor="taller-inicio">{variasSesiones ? "Fecha de inicio" : "Fecha"}</label>
@@ -247,10 +262,10 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
                 onChange={(campo, valor) => setDatos(previo => ({ ...previo, [campo]: valor }))} />
             </>
           )}
-          {mixta && (
+          {mostrarCalendario && (
             <fieldset className="space-y-3 rounded-xl border border-[#ECE4E7] p-4 sm:col-span-2">
-              <legend className="px-1 text-sm font-semibold text-[#581E4B]">Fechas por modalidad</legend>
-              <p className="text-sm text-[#766C72]">El mismo grupo participa en todas las fechas.</p>
+              <legend className="px-1 text-sm font-semibold text-[#581E4B]">Calendario de sesiones</legend>
+              <p className="text-sm text-[#766C72]">Indica la hora de Mazatlán para los recordatorios de cada sesión.</p>
               {sesiones.map((sesion, indice) => (
                 <div key={sesion.id} className="grid grid-cols-[1fr_auto] items-end gap-2 rounded-xl bg-[#FCFAFB] p-3 sm:grid-cols-[1fr_1fr_auto]">
                   <div className="col-span-2 min-w-0 sm:col-span-1">
@@ -258,26 +273,26 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
                     <input id={'sesion-fecha-' + sesion.id} type="date" className={input} required value={sesion.fecha}
                       onChange={evento => cambiarSesion(sesion.id, 'fecha', evento.target.value)} />
                   </div>
-                  <div className="min-w-0">
+                  {mixta && <div className="min-w-0">
                     <label className={label} htmlFor={'sesion-modalidad-' + sesion.id}>Modalidad</label>
                     <select id={'sesion-modalidad-' + sesion.id} className={input} value={sesion.modalidad}
                       onChange={evento => cambiarSesion(sesion.id, 'modalidad', evento.target.value)}>
                       <option>En línea</option><option>Presencial</option>
                     </select>
-                  </div>
+                  </div>}
                   <button type="button" aria-label={'Quitar fecha ' + (indice + 1)}
-                    disabled={sesiones.length <= 2} className="grid size-10 place-items-center rounded-xl border border-[#D6CDD3] text-[#581E4B] disabled:opacity-40"
+                    disabled={sesiones.length <= (mixta ? 2 : 1)} className="grid size-10 place-items-center rounded-xl border border-[#D6CDD3] text-[#581E4B] disabled:opacity-40"
                     onClick={() => setSesiones(previas => previas.filter(item => item.id !== sesion.id))}>
                     <IconX size={16} aria-hidden />
                   </button>
                   <div className="col-span-2 sm:col-span-1">
                     <label className={label} htmlFor={'sesion-hora-' + sesion.id}>Hora</label>
-                    <input id={'sesion-hora-' + sesion.id} type="time" className={input}
+                    <input id={'sesion-hora-' + sesion.id} type="time" className={input} required={variasSesiones}
                       value={sesion.hora?.slice(0, 5) || ''}
                       onChange={evento => cambiarSesion(sesion.id, 'hora', evento.target.value)} />
                   </div>
                   <div className="col-span-2">
-                    <CampoAcceso id={'sesion-acceso-' + sesion.id} modalidad={sesion.modalidad}
+                    <CampoAcceso id={'sesion-acceso-' + sesion.id} modalidad={mixta ? sesion.modalidad : datos.modalidad}
                       sede={sesion.sede} enlace={sesion.enlace}
                       onChange={(campo, valor) => cambiarSesion(sesion.id, campo, valor)} />
                   </div>
@@ -314,7 +329,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
             <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-[#581E4B]">
               Vista previa <IconChevronDown size={17} className="group-open:rotate-180" aria-hidden />
             </summary>
-            <VistaPreviaFormulario datos={datos} sesiones={mixta ? sesiones : []} precioCentavos={precioCentavos} />
+            <VistaPreviaFormulario datos={datos} sesiones={calendarioPrevia} precioCentavos={precioCentavos} />
           </details>
           <div className="sm:col-span-2 flex flex-wrap items-center gap-3 border-t border-[#ECE4E7] pt-4">
             <button type="submit" className={primary} disabled={guardando}>
@@ -326,7 +341,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
       </section>
       <aside className={card + ' hidden lg:sticky lg:top-24 lg:block'} aria-label="Vista previa">
         <h3 className="font-serif text-xl font-semibold text-[#581E4B]">Vista previa</h3>
-        <VistaPreviaFormulario datos={datos} sesiones={mixta ? sesiones : []} precioCentavos={precioCentavos} />
+        <VistaPreviaFormulario datos={datos} sesiones={calendarioPrevia} precioCentavos={precioCentavos} />
       </aside>
     </div>
   )

@@ -200,14 +200,14 @@ function FilaEnvio({ token, envio, onCambio }) {
   )
 }
 
-export default function MisTalleres({ token, onExplore }) {
+export default function MisTalleres({ token, onExplore, actividadInicial, onAbrirListado }) {
   const [talleres, setTalleres] = useState(null)
   const [vista, setVista] = useState('Vigentes')
   const [busqueda, setBusqueda] = useState('')
   const [tipo, setTipo] = useState('')
   const [error, setError] = useState('')
   const [exito, setExito] = useState('')
-  const [tallerId, setTallerId] = useState(null)
+  const [tallerId, setTallerId] = useState(actividadInicial ?? null)
   const [taller, setTaller] = useState(null)
   const [formulario, setFormulario] = useState(null) // { id_actividad, comentario, archivo }
   const [enviando, setEnviando] = useState(false)
@@ -255,12 +255,24 @@ export default function MisTalleres({ token, onExplore }) {
     }
   }
 
+  function volverAlListado() {
+    setTallerId(null)
+    setError('')
+    setExito('')
+    onAbrirListado?.()
+  }
+
   if (tallerId !== null) {
-    if (!taller) return <p className="text-sm text-[#766C72]">{error || 'Cargando el curso…'}</p>
+    if (!taller) return (
+      <div className="space-y-3">
+        <button type="button" className={actionLink} onClick={volverAlListado}>← Volver a mis actividades</button>
+        <p role={error ? 'alert' : 'status'} className="text-sm text-[#766C72]">{error || 'Cargando el curso…'}</p>
+      </div>
+    )
     const cerrado = taller.estado === 'Cerrado'
     return (
       <div className="space-y-5">
-        <button type="button" onClick={() => { setTallerId(null); setError(''); setExito('') }} className={actionLink}>
+        <button type="button" onClick={volverAlListado} className={actionLink}>
           <IconArrowLeft size={18} aria-hidden /> Volver a mis actividades
         </button>
 

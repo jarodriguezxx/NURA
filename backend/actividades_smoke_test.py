@@ -31,7 +31,8 @@ def run():
             for migration in ("005_talleres.sql", "006_talleres_recursos.sql", "007_talleres_ediciones.sql",
                               "011_talleres_solicitudes.sql", "012_talleres_fichas.sql",
                               "013_talleres_comentarios.sql", "014_talleres_orden.sql", "017_actividades_tipo_cupos.sql",
-                              "018_actividades_costo_acceso.sql", "019_actividades_reserva_pago.sql", "020_actividades_comprobantes.sql"):
+                              "018_actividades_costo_acceso.sql", "019_actividades_reserva_pago.sql", "020_actividades_comprobantes.sql",
+                              "021_recordatorios_actividades.sql"):
                 conn.execute((BASE / "migrations" / migration).read_text(encoding="utf-8"))
             for activity_id, state, shift, capacity in ((10, "Publicado", 2, 5), (11, "Borrador", 2, 5),
                                                         (12, "Cerrado", 2, 5), (13, "Publicado", -2, 5),
@@ -50,6 +51,8 @@ def run():
             assert conn.execute("SELECT estado FROM taller_inscripcion WHERE id_taller=14 AND id_paciente=2").fetchone()[0] == "Aceptada"
         with patch.dict(os.environ, {"DB_NAME": name, "AUTH_MODE": "postgres"}):
             from app.main import app
+            from app.modules.talleres.database import connection
+            from recordatorios_actividades import candidatos, enviar_pendientes, mensaje
             from app.modules.autenticacion.service import issue_session
             def headers(user, role="Paciente"):
                 return {"Authorization": "Bearer " + issue_session(user, role)["access_token"]}
@@ -234,9 +237,41 @@ def run():
                                                             {**schedule[0], "modalidad": "Presencial"}]})
                 assert updated.status_code == 200, updated.text
                 assert updated.json()["calendario"][0]["modalidad"] == "Presencial"
+
+                proximas = [(datetime.now(ZoneInfo("America/Mazatlan")) + timedelta(hours=hours))
+                            for hours in (2, 26)]
+                agenda = [{"fecha": fecha.date().isoformat(), "hora": fecha.strftime("%H:%M"),
+                           "modalidad": "En línea"} for fecha in proximas]
+                curso = client.post(workshops, headers=specialist, json={
+                    "nombre": "Curso de recordatorios", "tipo_programa": "Curso", "modalidad": "En línea",
+                    "cupo_maximo": 2, "estado": "Publicado", "precio_centavos": 0, "calendario": agenda,
+                })
+                assert curso.status_code == 201, curso.text
+                id_curso = curso.json()["id"]
+                for user in (1, 2):
+                    assert client.post(f"{endpoint}/{id_curso}/solicitudes", headers=headers(user)).status_code == 201
+                assert client.patch(f"{workshops}/{id_curso}/requests/1", headers=specialist,
+                                    json={"accion": "aceptar"}).status_code == 200
+                with connection() as conn:
+                    pendientes = candidatos(conn, taller=id_curso)
+                assert len(pendientes) == 1 and pendientes[0]["id_paciente"] == 1
+                aviso = mensaje(pendientes[0], "NURA <nura@example.invalid>", "https://nura.example.invalid")
+                assert f"/mi-espacio?actividad={id_curso}" in aviso["text"]
+                assert "Ver en NURA" in aviso["html"] and "En línea" in aviso["text"]
+                assert client.patch(f"{workshops}/{id_curso}", headers=specialist,
+                                    json={"estado": "Cerrado"}).status_code == 200
+                enviados = []
+                assert enviar_pendientes(pendientes, enviados.append) == (0, 0)
+                assert client.patch(f"{workshops}/{id_curso}", headers=specialist,
+                                    json={"estado": "Publicado"}).status_code == 200
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    pruebas = list(pool.map(lambda _: enviar_pendientes(pendientes, enviados.append), range(2)))
+                assert sorted(pruebas) == [(0, 0), (1, 0)] and len(enviados) == 1
+                with connection() as conn:
+                    assert candidatos(conn, taller=id_curso) == []
         with psycopg.connect(**config, dbname=name) as conn:
             assert conn.execute("SELECT count(*) FROM taller_inscripcion WHERE id_taller=10 AND id_paciente=1").fetchone()[0] == 1
-        print("OK: catalogo, horarios, precio, privacidad de enlaces, cupo, reservas, privacidad del comprobante, reemplazo y confirmacion del pago.")
+        print("OK: catalogo, horarios, precio, privacidad de enlaces, cupo, reservas, privacidad del comprobante, reemplazo, confirmacion del pago y recordatorios.")
     finally:
         assert name.startswith("nura_auth_test_actividades_")
         with psycopg.connect(**config, dbname="postgres", autocommit=True) as admin:
