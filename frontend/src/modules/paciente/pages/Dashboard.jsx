@@ -21,6 +21,7 @@ import { updateProfile } from '../../../services/perfil.js'
 import MisTalleres from '../talleres/MisTalleres.jsx'
 import UpcomingActivities from '../actividades/UpcomingActivities.jsx'
 import { agendaZone, bookAppointment, listAppointments, listSpecialists } from '../../../services/agenda.js'
+import ChatAssistant from '../../chatbot/ChatAssistant.jsx'
 
 const sections = [
   { name: 'Inicio', icon: IconHome2 },
@@ -87,6 +88,7 @@ export default function Dashboard({ profile, onLogout, token }) {
   function setSection(next) { requestLeave(() => setSectionDirect(next)) }
   const [appointments, setAppointments] = useState([])
   const [specialists, setSpecialists] = useState([])
+  const [chatMessages, setChatMessages] = useState([])
   const [agendaLoading, setAgendaLoading] = useState(true)
   const [agendaError, setAgendaError] = useState('')
   const zone = agendaZone()
@@ -313,6 +315,9 @@ export default function Dashboard({ profile, onLogout, token }) {
       )}
       {section === 'Mi perfil' && (
         <PatientProfile token={token} account={profile} details={patientDetails} onSave={guardarPerfil} onAccountDeleted={onLogout} />
+      )}
+      {section === 'Asistente' && (
+        <ChatAssistant profile={displayedProfile} messages={chatMessages} onMessages={setChatMessages} />
       )}
       <footer className={footerClass}>NURA · Acompañamiento nutricional y psicológico</footer>
     </DashboardLayout>

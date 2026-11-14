@@ -1,0 +1,201 @@
+import { useEffect, useRef, useState } from 'react'
+import { IconRefresh, IconSend, IconSparkles } from '@tabler/icons-react'
+
+const MAX_CARACTERES = 500
+
+const SUGERENCIAS = {
+  paciente: [
+    '¿Cuándo es mi próxima cita?',
+    '¿Qué cursos hay disponibles?',
+    '¿Qué talleres hay disponibles?',
+    '¿Quién es mi psicóloga?',
+  ],
+  profesional: [
+    '¿Cuántos pacientes tengo asignados?',
+    '¿Qué citas tengo mañana?',
+    '¿Qué talleres hay disponibles?',
+    '¿Qué especialistas están disponibles?',
+  ],
+}
+
+// TEMPORAL: respuesta de prueba. Es la ÚNICA función que se cambiará cuando exista
+// el endpoint de FastAPI; el resto de la interfaz no tendrá que tocarse.
+// Debe devolver { texto: string, sinDatos?: boolean } o lanzar un error.
+async function obtenerRespuesta() {
+  await new Promise(resolve => setTimeout(resolve, 900))
+  return {
+    texto: 'Estoy en modo de prueba: todavía no estoy conectado a la base de datos de NURA, así que no puedo darte información real. Cuando la conexión esté lista, responderé con tus datos.',
+    sinDatos: true,
+  }
+}
+
+const TAMANOS_AVATAR = { sm: ['size-8', 16], md: ['size-10', 20], lg: ['size-14', 28] }
+
+function Avatar({ tamano = 'md' }) {
+  const [clase, icono] = TAMANOS_AVATAR[tamano]
+  return (
+    <span aria-hidden="true" className={'grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#b497ea] to-[#6a4aa3] text-white ' + clase}>
+      <IconSparkles size={icono} stroke={1.6} />
+    </span>
+  )
+}
+
+function Burbuja({ mensaje }) {
+  const propia = mensaje.rol === 'usuario'
+  const base = 'max-w-[85%] whitespace-pre-wrap px-4 py-3 text-sm leading-relaxed sm:max-w-[75%] '
+  const estilo = propia
+    ? 'rounded-2xl rounded-br-md bg-gradient-to-br from-[#a083d6] to-[#6a4aa3] text-white'
+    : 'rounded-2xl rounded-bl-md border bg-white/70 text-ink dark:bg-white/10 ' + (mensaje.sinDatos ? 'border-dashed border-lila-300' : 'border-line')
+  return (
+    <div className={'flex items-end gap-2.5 ' + (propia ? 'justify-end' : 'justify-start')}>
+      {!propia && <Avatar tamano="sm" />}
+      <p className={base + estilo}>
+        <span className="sr-only">{propia ? 'Tú: ' : 'NURA: '}</span>
+        {mensaje.texto}
+      </p>
+    </div>
+  )
+}
+
+function Escribiendo() {
+  return (
+    <div className="flex items-end gap-2.5" role="status">
+      <Avatar tamano="sm" />
+      <div className="flex gap-1.5 rounded-2xl rounded-bl-md border border-line bg-white/70 px-4 py-4 dark:bg-white/10">
+        <span className="size-2 animate-bounce rounded-full bg-lila-300" />
+        <span className="size-2 animate-bounce rounded-full bg-lila-300 [animation-delay:150ms]" />
+        <span className="size-2 animate-bounce rounded-full bg-lila-300 [animation-delay:300ms]" />
+      </div>
+      <span className="sr-only">NURA está escribiendo</span>
+    </div>
+  )
+}
+
+export default function ChatAssistant({ profile, messages, onMessages }) {
+  const [texto, setTexto] = useState('')
+  const [cargando, setCargando] = useState(false)
+  const [error, setError] = useState('')
+  const listaRef = useRef(null)
+  const ultimaPregunta = useRef('')
+
+  const esProfesional = profile.rol === 'Nutrióloga' || profile.rol === 'Psicóloga'
+  const sugerencias = esProfesional ? SUGERENCIAS.profesional : SUGERENCIAS.paciente
+  const nombre = profile.nombre.split(' ')[0]
+
+  useEffect(() => {
+    const lista = listaRef.current
+    if (lista) lista.scrollTop = lista.scrollHeight
+  }, [messages, cargando, error])
+
+  async function pedirRespuesta(pregunta) {
+    ultimaPregunta.current = pregunta
+    setError('')
+    setCargando(true)
+    try {
+      const respuesta = await obtenerRespuesta(pregunta)
+      onMessages(previous => [...previous, {
+        id: crypto.randomUUID(), rol: 'asistente', texto: respuesta.texto, sinDatos: Boolean(respuesta.sinDatos),
+      }])
+    } catch {
+      setError('No pude responder en este momento. Revisa tu conexión e inténtalo de nuevo.')
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  function enviar(valor) {
+    const pregunta = valor.trim()
+    if (!pregunta || cargando) return
+    setTexto('')
+    onMessages(previous => [...previous, { id: crypto.randomUUID(), rol: 'usuario', texto: pregunta }])
+    pedirRespuesta(pregunta)
+  }
+
+  function nuevaConversacion() {
+    onMessages([])
+    setError('')
+    setTexto('')
+  }
+
+  return (
+    <section aria-label="Asistente NURA" className="nura-card flex h-[calc(100vh-17rem)] max-h-[720px] min-h-[480px] flex-col overflow-hidden !p-0">
+      {/* Encabezado */}
+      <header className="flex items-center gap-3 border-b border-line px-5 py-4">
+        <Avatar tamano="md" />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[15px] font-medium text-heading">Asistente NURA</h2>
+          <p className="truncate text-xs text-muted">Consulta tu información registrada en NURA</p>
+        </div>
+        <span className="nura-chip">Modo de prueba</span>
+        {messages.length > 0 && (
+          <button type="button" onClick={nuevaConversacion} disabled={cargando} aria-label="Nueva conversación" title="Nueva conversación"
+            className="grid size-10 place-items-center rounded-full text-muted transition-colors hover:bg-white/70 dark:hover:bg-white/10">
+            <IconRefresh size={20} stroke={1.5} aria-hidden="true" />
+          </button>
+        )}
+      </header>
+
+      {/* Historial */}
+      <div ref={listaRef} role="log" aria-live="polite" aria-label="Conversación" tabIndex={0}
+        className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
+        {messages.length === 0 && !cargando ? (
+          <div className="mx-auto flex max-w-md flex-col items-center py-6 text-center">
+            <Avatar tamano="lg" />
+            <p className="mt-4 text-lg font-medium text-heading">Hola, {nombre}</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted">
+              Pregúntame por tus citas, cursos, talleres o especialistas. Solo respondo con la información que está registrada en NURA.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-2">
+              {sugerencias.map(sugerencia => (
+                <button key={sugerencia} type="button" onClick={() => enviar(sugerencia)}
+                  className="rounded-full border border-line bg-white/60 px-4 py-2 text-[13px] text-ink transition-colors hover:bg-lila-100 dark:bg-white/5 dark:hover:bg-[#3a2f4d]">
+                  {sugerencia}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          messages.map(mensaje => <Burbuja key={mensaje.id} mensaje={mensaje} />)
+        )}
+
+        {cargando && <Escribiendo />}
+
+        {error && (
+          <div role="alert" className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-2xl border border-[#efcfd5] bg-rosa-50 px-4 py-3 text-center text-sm text-[#a02c41] dark:border-[#4a2f36] dark:bg-[#3c2a30] dark:text-[#f3b9c4]">
+            <p>{error}</p>
+            <button type="button" onClick={() => pedirRespuesta(ultimaPregunta.current)} className="nura-btn nura-btn-soft !min-h-9">
+              Reintentar
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Campo de texto */}
+      <form onSubmit={event => { event.preventDefault(); enviar(texto) }} className="border-t border-line p-4">
+        <div className="flex items-end gap-3">
+          <div className="flex-1">
+            <label htmlFor="chat-pregunta" className="sr-only">Escribe tu pregunta</label>
+            <textarea id="chat-pregunta" rows={1} maxLength={MAX_CARACTERES} value={texto}
+              onChange={event => setTexto(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault()
+                  enviar(texto)
+                }
+              }}
+              placeholder="Escribe tu pregunta…"
+              className="nura-input max-h-32 resize-none outline-none focus:ring-4 focus:ring-lila-100 dark:focus:ring-[#3a2f4d]" />
+          </div>
+          <button type="submit" disabled={cargando || !texto.trim()} aria-label="Enviar pregunta"
+            className="nura-btn size-12 shrink-0 !min-h-12 bg-lila-500 !p-0 text-white hover:bg-lila-700">
+            <IconSend size={20} stroke={1.6} aria-hidden="true" />
+          </button>
+        </div>
+        <p className="mt-2 flex justify-between gap-3 text-[11px] text-muted">
+          <span>Enter envía · Shift + Enter agrega una línea. No sustituyo a tu especialista.</span>
+          {texto.length > 400 && <span>{texto.length}/{MAX_CARACTERES}</span>}
+        </p>
+      </form>
+    </section>
+  )
+}
