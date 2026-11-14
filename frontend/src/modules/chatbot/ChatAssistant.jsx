@@ -7,14 +7,9 @@ const SUGERENCIAS = {
   paciente: [
     '¿Cuándo es mi próxima cita?',
     '¿Qué cursos hay disponibles?',
-    '¿Qué talleres hay disponibles?',
-    '¿Quién es mi psicóloga?',
   ],
   profesional: [
     '¿Cuántos pacientes tengo asignados?',
-    '¿Qué citas tengo mañana?',
-    '¿Qué talleres hay disponibles?',
-    '¿Qué especialistas están disponibles?',
   ],
 }
 
@@ -24,7 +19,7 @@ const SUGERENCIAS = {
 async function obtenerRespuesta() {
   await new Promise(resolve => setTimeout(resolve, 900))
   return {
-    texto: 'Estoy en modo de prueba: todavía no estoy conectado a la base de datos de NURA, así que no puedo darte información real. Cuando la conexión esté lista, responderé con tus datos.',
+    texto: 'Aun estoy en modo prueba, no puedo responder a tu pregunta.',
     sinDatos: true,
   }
 }
@@ -174,7 +169,7 @@ export default function ChatAssistant({ profile, messages, onMessages }) {
       <form onSubmit={event => { event.preventDefault(); enviar(texto) }} className="border-t border-line p-4">
         <div className="flex items-end gap-3">
           <div className="flex-1">
-            <label htmlFor="chat-pregunta" className="sr-only">Escribe tu pregunta</label>
+            <label htmlFor="chat-pregunta" className="sr-only">Que deseas saber?</label>
             <textarea id="chat-pregunta" rows={1} maxLength={MAX_CARACTERES} value={texto}
               onChange={event => setTexto(event.target.value)}
               onKeyDown={event => {
