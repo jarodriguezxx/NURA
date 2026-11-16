@@ -7,7 +7,7 @@ Basadas en `requirements.md`. Marcar solo lo comprobado; registrar bloqueos real
 - [x] G02. Respaldo externo y commit de cambios propios sin secretos/generados (`192f954`).
 - [x] G03. Integrar Actividades/pagos, agenda, chatbot y PDF sin perder Foro/moderación (`9c29332`).
 - [x] G04. Verificar build/lint/smoke, PostgreSQL aislado y navegador.
-- [ ] G05. Publicar por avance normal en develop, comprobar remoto y actualizar memoria.
+- [x] G05. Publicar por avance normal en develop, comprobar remoto y actualizar memoria.
 
 Reanudación 16 nov: conflictos con `f631555` resueltos; build/lint/smoke/35 Facebook
 PASS. La integración PostgreSQL/navegador agotó el tiempo y no se cuenta como PASS.
@@ -20,6 +20,9 @@ idénticos al remoto; solo se adaptaron dashboards/routers y pruebas propias.
 Instalado `fpdf2` ya requerido por el remoto; prueba de cursos con cliente Google
 sintético y Drive simulado, independiente de credenciales locales. No se aplicaron
 migraciones ni se modificaron datos locales. Avisos previos de bundle y Starlette continúan.
+
+Publicado y verificado `282b49c` en `origin/develop` el 16 nov, por avance normal desde
+`9c29332`, sin force ni cambios a main. Este registro se publica como seguimiento documental.
 
 ## Moderación real y retirada de Testimonios · 12 nov 2026
 - [x] M01. Revisar estado y documentar alcance aprobado.

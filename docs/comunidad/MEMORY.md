@@ -2,7 +2,7 @@
 
 ## Estado actual
 - Publicación anterior en `origin/develop`: `7c363db`; autorización nueva del 12 nov para publicar Foro/moderación, reanudada el 16 nov tras reinicio del entorno.
-- Integrados `f631555` y `9c29332` (Actividades/pagos, agenda 2B, chatbot y PDF) sin reescribir módulos del equipo; main y carpeta original intactos. Push final pendiente de comprobación.
+- Integrados `f631555` y `9c29332` (Actividades/pagos, agenda 2B, chatbot y PDF) sin reescribir módulos del equipo. Publicado/verificado `282b49c` en `origin/develop` el 16 nov, sin force; main y carpeta original intactos.
 - Comunidad paciente abre Facebook y Foro; Testimonios retirado. Nutrióloga tiene además Moderación. Seis iniciales y carga progresiva de seis en Facebook.
 - Admin y nutrióloga activa fijan/desfijan hasta tres para todos; PostgreSQL guarda selección/auditoría, nunca tokens.
 - Añadida migración aditiva 008 y bootstrap Docker 14. 11 nov 2026: aplicada también a la base local existente (volumen previo sin tablas) junto al resto del esquema necesario, sin borrar el volumen ni tocar `schedule_db`.

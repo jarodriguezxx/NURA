@@ -2,7 +2,7 @@
 
 ## Estado actual
 - La API principal se ensambla en `app/main.py`; autenticación persistente y demo en `app/modules/autenticacion`.
-- 16 nov: integrados develop `f631555` y `9c29332` con Foro/moderación; publicación autorizada pendiente de confirmar remoto. Agenda/chatbot/cursos/pagos/PDF del equipo conservados.
+- 16 nov: integrados develop `f631555` y `9c29332` con Foro/moderación; publicado/verificado `282b49c` en `origin/develop`, sin force ni main. Agenda/chatbot/cursos/pagos/PDF del equipo conservados.
 - Se conserva acceso unificado, reseñas moderadas, diario automático de la única nutrióloga activa y Actividades del equipo.
 - La portada usa reseñas persistentes con estrellas; Admin conserva Reseñas además de Comunidad.
 - Reparación local 11 nov 2026: el volumen `nura_pgdata` tenía bases sin tablas. Se respaldó con `pg_dumpall`, se aplicó esquema/migraciones a auth/patients/diary/programs sin tocar `schedule_db`, se sembraron cuentas demo/admin y se configuró `JWT_SECRET` estable; login, perfil, reseñas y Comunidad operativos. Respaldo en carpeta temporal externa.
