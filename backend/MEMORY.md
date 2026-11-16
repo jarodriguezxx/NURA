@@ -17,6 +17,8 @@
 - Antes: build/lint/smoke/35 Facebook PASS; base HEAD en copia temporal: 15 integración (1 navegador omitido). Después: 25 integración con dos scripts Edge, 35 Facebook, smoke, build/lint, 109+1 agenda y 3 Node PASS. Meta real, Foro vacío y login/perfil/logout locales comprobados.
 - Moderación 12 nov: migración 017/Docker 20, `migrate_moderacion.py` (alias de `migrate_foro.py`, ahora aplica 008/016/017). Reportes, snapshots, estados y auditoría persistentes; solo nutrióloga activa decide. Testimonios retirado, reseñas intactas.
 - Baseline 25 integración (1 omitida); después 37 integración con tres scripts Edge, 35 Facebook, build/lint/smoke PASS. Migrada demo local tras respaldo externo `nura-moderacion-backup-20261112`; huellas agenda/contenido/fijadas coinciden. API reiniciada; Meta real y navegación local de tres roles OK.
+- La integración de Actividades agrega catálogo, historial, formulario por tipo y calendario mixto con cupo único.
+- Las migraciones 016–020 integran solicitudes, calendario, costo, reservas y comprobantes. El pago se confirma manualmente; los archivos son privados.
 
 ## Decisiones tomadas
 - Preservar código del equipo y limitar resoluciones a conectar ambas funciones en API, paneles y documentación; sin force push ni cambios directos a develop/main.

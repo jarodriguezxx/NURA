@@ -135,14 +135,9 @@ async function run() {
       await feed.getByRole('alert').filter({ hasText: 'no están configuradas' }).waitFor()
     }
     assert.ok(calls >= 6)
-    for (const section of ['Agenda', 'Actividades', 'Inicio']) {
+    for (const section of ['Agenda', 'Actividades próximas', 'Mis actividades', 'Inicio']) {
       await nav.getByRole('button', { name: section, exact: true }).click()
       assert.equal(await nav.getByRole('button', { name: section, exact: true }).getAttribute('aria-current'), 'page')
-      if (section === 'Actividades') {
-        const areas = page.getByRole('navigation', { name: 'Áreas de actividades', exact: true })
-        assert.deepEqual(await areas.getByRole('button').allTextContents(), ['Cursos', 'Talleres', 'Eventos'])
-        for (const name of ['Talleres', 'Eventos', 'Cursos']) await areas.getByRole('button', { name, exact: true }).click()
-      }
     }
     await page.getByRole('button', { name: 'Menú de cuenta', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Mi perfil', exact: true }).click()

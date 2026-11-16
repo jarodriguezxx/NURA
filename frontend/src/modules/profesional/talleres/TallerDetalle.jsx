@@ -28,6 +28,9 @@ import TallerForm from './TallerForm.jsx'
 import RespuestasRecibidas from './RespuestasRecibidas.jsx'
 import RecursosActividad from './RecursosActividad.jsx'
 import SelectorArchivo from '../../../components/SelectorArchivo.jsx'
+import PagosActividad from './PagosActividad.jsx'
+import CalendarioActividad from '../../../components/CalendarioActividad.jsx'
+import { precioActividad } from '../../../components/precioActividad.js'
 import VistaPreviaCurso from '../../../components/VistaPreviaCurso.jsx'
 import { chipConteo, chipDuracion, chipModalidad, chipPalabra } from '../../../components/chips.js'
 import ChatFicha from '../../../components/ChatFicha.jsx'
@@ -96,15 +99,18 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
 
   useEffect(() => { cargar() }, [cargar])
 
-  // Patients ask to join; the specialist accepts (capacity checked) or rejects here.
   async function decidir(solicitud, accion) {
     setError('')
     setAviso('')
     try {
-      await decideRequest(token, tallerId, solicitud.id, accion)
-      setAviso(accion === 'aceptar'
-        ? `${solicitud.nombre} ya está inscrita en el curso.`
+      const resultado = await decideRequest(token, tallerId, solicitud.id, accion)
+      if (resultado.solicitud === 'Pendiente de pago') {
+        setAviso(solicitud.nombre + ' tiene un lugar reservado por 48 horas y su pago está pendiente.')
+      } else {
+        setAviso(accion === 'aceptar'
+        ? `${solicitud.nombre} ya está inscrita en la actividad.`
         : `Se rechazó la solicitud de ${solicitud.nombre}: podrá solicitar ingresar de nuevo más adelante.`)
+      }
       await cargar()
     } catch (failure) {
       setError(failure.message)
@@ -238,7 +244,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
     return (
       <div className="space-y-5">
         <button type="button" onClick={() => setEditando(false)} className={actionLink}>
-          <IconArrowLeft size={18} aria-hidden /> Volver al curso
+          <IconArrowLeft size={18} aria-hidden /> Volver a la actividad
         </button>
         <TallerForm token={token} taller={taller} onGuardado={() => { setEditando(false); cargar() }}
           onCancel={() => setEditando(false)} />
@@ -249,16 +255,19 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
   if (previa) {
     return (
       <VistaPreviaCurso token={token} tallerId={tallerId}
-        nota="Así se ve tu curso desde fuera: solo las fichas activas que marcaste para la vista previa."
+        nota="Las pacientes pueden ver las fichas activas que marques para la vista previa."
         onVolver={() => setPrevia(false)} />
     )
   }
 
   if (!taller) {
-    return <p className="text-sm text-[#766C72]">{error || 'Cargando el curso…'}</p>
+    return <p className="text-sm text-[#766C72]">{error || 'Cargando la actividad…'}</p>
   }
 
-  const lleno = (taller.participantes || []).length >= taller.cupo_maximo
+  const reservasPago = taller.reservas_pago || []
+  const porAdjuntar = reservasPago.filter(reserva => reserva.estado_pago !== 'Pago en revisión')
+  const lleno = (taller.participantes || []).length + reservasPago.length >= taller.cupo_maximo
+  const requierePago = taller.precio_centavos > 0
   const solicitudes = taller.solicitudes || []
   // La ficha que se está editando, con sus recursos actuales (para embeberlos en el editor).
   const fichaEditada = formActividad?.id_actividad
@@ -268,12 +277,12 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
   return (
     <div className="space-y-5">
       <button type="button" onClick={onVolver} className={actionLink}>
-        <IconArrowLeft size={18} aria-hidden /> Volver a mis cursos
+        <IconArrowLeft size={18} aria-hidden /> Volver a actividades
       </button>
 
       <section className={banner}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className={eyebrow}>ADMINISTRAR CURSO</p>
+          <p className={eyebrow}>{taller.tipo_programa}</p>
           <span className="flex flex-wrap items-center gap-2">
             <span className={taller.estado === 'Publicado' ? pill : pillLavanda}>{taller.estado}</span>
           </span>
@@ -292,19 +301,22 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
             {Fecha(taller.fecha_inicio)}{taller.fecha_fin ? ` → ${Fecha(taller.fecha_fin)}` : ''}
           </li>
           <li className={chipModalidad}>{taller.modalidad}</li>
+          <li className={chipConteo}>{precioActividad(taller.precio_centavos)}</li>
           <li className={chipConteo}>
             {(taller.participantes || []).length}/{taller.cupo_maximo} participantes
           </li>
         </ul>
         <div className="mt-5 flex flex-wrap gap-3">
           <button type="button" className={ghost} onClick={() => setEditando(true)}>
-            <IconPencil size={16} aria-hidden /> Editar datos del curso
+            <IconPencil size={16} aria-hidden /> Editar datos de la actividad
           </button>
           <button type="button" className={ghost} onClick={() => setPrevia(true)}>
             <IconEye size={16} aria-hidden /> Ver vista previa
           </button>
         </div>
       </section>
+
+      <CalendarioActividad sesiones={taller.calendario} hora={taller.hora_inicio} sede={taller.sede} enlace={taller.enlace} />
 
       {error && <p role="alert" className={errorClass}>{error}</p>}
       {aviso && <p role="status" className={avisoClass}>{aviso}</p>}
@@ -323,8 +335,9 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
             </span>
           </div>
           <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">
-            Estas pacientes solicitaron ingresar al curso. Acepta o rechaza cada solicitud: al aceptar se les
-            aparta un cupo.
+            {requierePago
+              ? 'Al aprobar una solicitud, reservas un lugar durante 48 horas y el pago queda pendiente.'
+              : 'Al aceptar una solicitud, se confirma la inscripción.'}
           </p>
           <ul className="mt-4 divide-y divide-[#ECE4E7]">
             {solicitudes.map(solicitud => (
@@ -336,7 +349,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
                 <div className="flex flex-wrap items-center gap-3">
                   <button type="button" className={primaryChico} onClick={() => decidir(solicitud, 'aceptar')}
                     disabled={lleno}>
-                    <IconCheck size={14} aria-hidden /> Aceptar
+                    <IconCheck size={14} aria-hidden /> {requierePago ? 'Aprobar y reservar' : 'Aceptar'}
                   </button>
                   <button type="button" className={ghostChico} onClick={() => decidir(solicitud, 'rechazar')}>
                     Rechazar
@@ -347,9 +360,38 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
           </ul>
           {lleno && (
             <p className="mt-3 text-[12px] text-[#766C72]">
-              El curso ya alcanzó su cupo máximo: libera un lugar antes de aceptar más solicitudes.
+              Todos los lugares están confirmados o reservados.
             </p>
           )}
+        </section>
+      )}
+
+      {(requierePago || reservasPago.length > 0) && (
+        <PagosActividad token={token} tallerId={tallerId} reservas={reservasPago}
+          onCambio={async avisoPago => { setAviso(avisoPago); await cargar() }} />
+      )}
+
+      {porAdjuntar.length > 0 && (
+        <section className={card} aria-labelledby="reservas-pago-title">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 id="reservas-pago-title" className="font-serif text-2xl font-semibold text-[#581E4B]">Pendientes de pago</h3>
+            <span className={pillSolicitud}>{porAdjuntar.length} {porAdjuntar.length === 1 ? 'lugar reservado' : 'lugares reservados'}</span>
+          </div>
+          <ul className="mt-3 divide-y divide-[#ECE4E7]">
+            {porAdjuntar.map(reserva => (
+              <li key={reserva.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                <div className="min-w-0">
+                  <p className="break-words font-semibold text-[#40373C]">{reserva.nombre}</p>
+                  <p className="break-words text-[#766C72]">{reserva.correo}</p>
+                </div>
+                <div className="text-[#766C72]">
+                  <p>{precioActividad(reserva.precio_reservado_centavos)}</p>
+                  {reserva.estado_pago === 'Requiere otro comprobante' && <p>Se pidió otro comprobante</p>}
+                  <p>Vence el <time dateTime={reserva.reserva_pago_hasta}>{new Date(reserva.reserva_pago_hasta).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}</time></p>
+                </div>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -358,7 +400,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
           <div>
             <p className={eyebrow}>PARTICIPANTES</p>
             <h3 id="participantes-title" className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">
-              Quiénes están en el curso
+              Quiénes están inscritas
             </h3>
           </div>
           <span className={pillLavanda}><IconUsersGroup size={14} aria-hidden /> {taller.cupo_maximo} cupos</span>
@@ -382,7 +424,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
             </li>
           )}
         </ul>
-        {lleno && <p className="mt-3 text-[12px] text-[#766C72]">El curso ya alcanzó su cupo máximo.</p>}
+        {lleno && <p className="mt-3 text-[12px] text-[#766C72]">Todos los lugares están confirmados o reservados.</p>}
       </section>
 
       <section className={card} aria-labelledby="actividades-title">
@@ -390,7 +432,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
           <div>
             <p className={eyebrow}>FICHAS</p>
             <h3 id="actividades-title" className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">
-              El contenido del curso
+              Contenido de la actividad
             </h3>
           </div>
           <button type="button" className={primary} onClick={() => setFormActividad(formActividad ? null : { ...VACIA_ACTIVIDAD })}>
@@ -398,7 +440,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
           </button>
         </div>
         <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">
-          Compón el curso con fichas: bienvenida, temas, recursos, prácticas y cierre. Nacen en borrador (solo tú
+          Organiza el contenido con fichas: bienvenida, temas, recursos, prácticas y cierre. Nacen en borrador (solo tú
           las ves) y las habilitas conforme avanza el curso. Reordena el flujo arrastrando cada ficha por el asa de
           la izquierda. Solo Actividad y Autoevaluación reciben evidencias; las fichas marcadas para vista
           previa las ve cualquiera antes de solicitar ingresar.

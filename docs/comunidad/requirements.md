@@ -3,6 +3,8 @@
 ## Publicación autorizada · 12 nov 2026
 - Publicar Foro/moderación y fijación por nutrióloga en `origin/develop`, sin force ni
   modificar main. Incorporar antes el avance remoto `f631555` (Actividades/pagos).
+- Al reanudar el 16 nov, incorporar además `9c29332` (agenda, chatbot y PDF de cursos)
+  sin reescribir esos módulos; adaptar únicamente la convivencia y las pruebas propias.
 - Conservar íntegro el trabajo del equipo, secretos fuera de Git y respaldar el estado
   previo. Resolver únicamente convivencia en routers, dashboards, memorias y pruebas.
 - Repetir build/lint/smoke y regresión PostgreSQL/Edge en base desechable con los

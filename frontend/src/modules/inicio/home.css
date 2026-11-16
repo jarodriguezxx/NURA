@@ -225,6 +225,55 @@
 @media (max-width: 720px) {
   .home-review-grid { grid-template-columns: 1fr; }
 }
+.home-contact {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: clamp(32px, 6vw, 76px);
+  padding: clamp(24px, 6vw, 68px);
+  border-radius: 24px;
+  background: #462135;
+  color: var(--home-cream);
+}
+.home-contact .home-contact-brand { color: var(--home-cream); }
+.home-contact h2, .home-contact h3 { color: var(--home-cream); }
+.home-contact h2 { margin: 0 0 24px; }
+.home-contact-intro h3 { margin-top: 24px; }
+.home-contact-intro ul { margin: 12px 0 22px; padding-inline-start: 20px; list-style: disc; }
+.home-contact-intro li + li { margin-top: 8px; }
+.home-contact-intro li, .home-contact-hours p { color: #f1dfe8; line-height: 1.6; }
+.home-contact-back, .home-contact-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--home-cream);
+  text-decoration: none;
+}
+.home-contact-back { min-height: 44px; padding: 0 15px; border: 1px solid #f1dfe8; border-radius: 999px; }
+.home-contact-back:hover, .home-contact-phone:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.home-contact a:focus-visible { outline-color: var(--home-cream); }
+.home-contact-phone-icon {
+  display: grid;
+  flex: 0 0 56px;
+  height: 56px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--home-cream);
+  color: var(--home-plum);
+}
+.home-contact-phone small, .home-contact-phone strong { display: block; }
+.home-contact-phone small { color: #f1dfe8; }
+.home-contact-phone strong { font-size: 1.2rem; }
+.home-contact-hours {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #80546c;
+}
+.home-contact-hours h3 { margin: 0; font: inherit; font-weight: 650; }
+.home-contact-hours p { margin: 4px 0 0; }
+
 .home-landing-footer { border-top: 1px solid var(--home-border); background: #f8eeea; color: var(--home-muted); }
 .home-landing-footer .home-shell { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; padding-block: 14px; font-size: .875rem; }
 .home-up { transform: rotate(180deg); }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import HomeReviews from './HomeReviews.jsx'
 import BrandLogo from '../../../components/BrandLogo.jsx'
-import { IconArrowDown, IconArrowRight, IconChevronLeft, IconChevronRight, IconHeartHandshake, IconPlant2, IconSparkles } from '@tabler/icons-react'
+import { IconArrowDown, IconArrowRight, IconChevronLeft, IconChevronRight, IconClock, IconHeartHandshake, IconPhone, IconPlant2, IconSparkles } from '@tabler/icons-react'
 import '../home.css'
 
 const activities = [
@@ -99,6 +99,7 @@ export default function HomePage({ onNavigate }) {
           <a href="#nutriologa">Nutrición</a>
           <a href="#nosotros">Conócenos</a>
           <a href="#resenas">Reseñas</a>
+          <a href="#contacto">Contáctanos</a>
         </nav>
         <div className="home-account">
           <a className="home-button home-button-outline" href="/iniciar-sesion" onClick={onNavigate}>Iniciar sesión</a>
@@ -179,12 +180,48 @@ export default function HomePage({ onNavigate }) {
         </section>
 
         <HomeReviews />
+
+        <section id="contacto" className="home-section home-contact" aria-labelledby="home-contact-title">
+          <div className="home-contact-intro">
+            <div className="home-brand home-contact-brand">
+              <BrandLogo className="home-brand-logo" decorative />
+              <span>NURA<small>Nutrir mente y cuerpo</small></span>
+            </div>
+            <h3>¿En qué podemos ayudarte?</h3>
+            <ul>
+              <li>Disponibilidad y modalidades de consulta</li>
+              <li>Fechas, costos e inscripción a cursos y talleres</li>
+              <li>Acceso a tu cuenta y uso de la plataforma</li>
+            </ul>
+            <a href="#home-title" className="home-contact-back">
+              Volver al inicio <IconArrowDown size={16} className="home-up" aria-hidden="true" />
+            </a>
+          </div>
+
+          <div className="home-contact-details">
+            <h2 id="home-contact-title">Contáctanos</h2>
+            <a href="tel:+523111380611" className="home-contact-phone" aria-label="Llamar al 311 138 0611">
+              <span className="home-contact-phone-icon"><IconPhone size={26} aria-hidden="true" /></span>
+              <span><small>Teléfono</small><strong>311 138 0611</strong></span>
+            </a>
+            <div className="home-contact-hours">
+              <IconClock size={22} aria-hidden="true" />
+              <div>
+                <h3>Horario de atención</h3>
+                <p>Lunes a viernes, de 9:00 a 18:00.</p>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
       <footer className="home-landing-footer">
         <div className="home-shell">
           <span><strong>NURA</strong> · Nutrir mente y cuerpo</span>
-          <a href="#home-title" className="home-text-link">Volver al inicio <IconArrowDown size={15} className="home-up" aria-hidden="true" /></a>
+          <nav className="home-actions" aria-label="Enlaces del pie de página">
+            <a href="#contacto" className="home-text-link">Contáctanos</a>
+            <a href="#home-title" className="home-text-link">Volver al inicio <IconArrowDown size={15} className="home-up" aria-hidden="true" /></a>
+          </nav>
         </div>
       </footer>
     </div>

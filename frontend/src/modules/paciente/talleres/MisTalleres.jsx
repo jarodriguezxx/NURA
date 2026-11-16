@@ -1,11 +1,13 @@
+import CalendarioActividad from '../../../components/CalendarioActividad.jsx'
+import { precioActividad } from '../../../components/precioActividad.js'
 import { useEffect, useState } from 'react'
 import {
   IconArrowLeft,
   IconEdit,
   IconExternalLink,
-  IconEye,
   IconFileText,
   IconSchool,
+  IconSearch,
   IconSend,
   IconTrash,
   IconUsersGroup,
@@ -15,14 +17,12 @@ import {
   evidenceFilePath,
   fetchWorkshop,
   fetchWorkshops,
-  requestJoin,
   submitActivity,
   updateEvidence,
 } from '../../../services/talleres.js'
 import ImagenArchivo from '../../../components/ImagenArchivo.jsx'
 import { chipConteo, chipDuracion, chipModalidad, chipPalabra } from '../../../components/chips.js'
 import SelectorArchivo from '../../../components/SelectorArchivo.jsx'
-import VistaPreviaCurso from '../../../components/VistaPreviaCurso.jsx'
 import ChatFicha from '../../../components/ChatFicha.jsx'
 import Ficha, { TIPOS_EVIDENCIA } from '../../../components/Ficha.jsx'
 
@@ -30,7 +30,6 @@ const banner = 'rounded-[30px] bg-[#F1ECEF] p-6 sm:p-8'
 const card = 'rounded-[26px] border border-[#ECE4E7] bg-white p-5 sm:p-6'
 const eyebrow = 'text-xs font-semibold uppercase tracking-[0.12em] text-[#617223]'
 const pill = 'inline-flex items-center gap-1.5 rounded-full bg-[#EAF0D8] px-3 py-1.5 text-[11px] font-semibold text-[#617223]'
-const pillLavanda = 'inline-flex items-center gap-1.5 rounded-full bg-[#F5EDF3] px-3 py-1.5 text-[11px] font-semibold text-[#7A426E]'
 const pillTerminado = 'inline-flex items-center gap-1.5 rounded-full border border-[#D6CDD3] px-3 py-1.5 text-[11px] font-semibold text-[#766C72]'
 
 // Chips de datos del curso (duración, palabras clave, modalidad, conteos): un color por tipo.
@@ -60,26 +59,21 @@ function Cuándo(valor) {
   return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(fecha)
 }
 
-// One course card: enrolled patients open it, everyone else sees the join request state.
-// The word "Publicado" is never shown here — being in this list already means it is published.
-function TarjetaCurso({ tallerItem, onAbrir, onSolicitar, onPrevia, solicitando }) {
+function textoBusqueda(valor = '') {
+  return String(valor ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es-MX')
+}
+
+function TarjetaActividad({ tallerItem, onAbrir }) {
   const terminado = tallerItem.estado === 'Cerrado'
-  const inscrito = tallerItem.inscrito
-  const solicitud = tallerItem.solicitud // 'Pendiente' | 'Rechazada' | null
   return (
     <article className={card}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className={pill}><IconSchool size={14} aria-hidden /> Curso</span>
-        <span className="flex flex-wrap items-center gap-2">
-          {inscrito && terminado && <span className={pillTerminado}>Terminado</span>}
-          {!inscrito && !solicitud && <span className={pill}>Disponible</span>}
-          {solicitud === 'Pendiente' && <span className={pillLavanda}>Solicitud enviada</span>}
-          {solicitud === 'Rechazada' && <span className={pillTerminado}>Solicitud rechazada</span>}
-        </span>
+        <span className={pill}><IconSchool size={14} aria-hidden /> {tallerItem.tipo_programa}</span>
+        {terminado && <span className={pillTerminado}>Terminado</span>}
       </div>
-      <h3 className="mt-4 font-serif text-lg font-semibold leading-snug text-[#40373C]">{tallerItem.nombre}</h3>
+      <h3 className="mt-4 break-words font-serif text-lg font-semibold leading-snug text-[#40373C]">{tallerItem.nombre}</h3>
       {tallerItem.descripcion && (
-        <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">{tallerItem.descripcion}</p>
+        <p className="mt-2 break-words text-[13px] leading-relaxed text-[#766C72]">{tallerItem.descripcion}</p>
       )}
       {(tallerItem.palabras_clave || []).length > 0 && (
         <ul className="mt-3 flex flex-wrap gap-2">
@@ -97,27 +91,9 @@ function TarjetaCurso({ tallerItem, onAbrir, onSolicitar, onPrevia, solicitando 
           {tallerItem.actividades} fichas
         </li>
       </ul>
-      {inscrito && (
-        <button type="button" className={actionLink + ' mt-4'} onClick={onAbrir}>
-          {terminado ? 'Ver curso (solo lectura) →' : 'Abrir curso →'}
-        </button>
-      )}
-      { !inscrito && (
-        <div className="mt-4 flex flex-wrap items-center gap-4">
-          {solicitud === 'Pendiente' ? (
-            <p className="text-[13px] leading-relaxed text-[#766C72]">
-              Tu solicitud está en revisión: la especialista te avisará cuando la resuelva.
-            </p>
-          ) : (
-            <button type="button" className={primaryChico} disabled={solicitando} onClick={onSolicitar}>
-              {solicitando ? 'Enviando solicitud…' : solicitud === 'Rechazada' ? 'Volver a solicitar' : 'Solicitar ingresar'}
-            </button>
-          )}
-          <button type="button" className={actionLink} onClick={onPrevia}>
-            <IconEye size={14} aria-hidden /> Ver vista previa
-          </button>
-        </div>
-      )}
+      <button type="button" className={actionLink + ' mt-4'} onClick={onAbrir}>
+        {terminado ? 'Ver actividad (solo lectura) →' : 'Abrir actividad →'}
+      </button>
     </article>
   )
 }
@@ -224,16 +200,17 @@ function FilaEnvio({ token, envio, onCambio }) {
   )
 }
 
-export default function MisTalleres({ token }) {
+export default function MisTalleres({ token, onExplore }) {
   const [talleres, setTalleres] = useState(null)
+  const [vista, setVista] = useState('Vigentes')
+  const [busqueda, setBusqueda] = useState('')
+  const [tipo, setTipo] = useState('')
   const [error, setError] = useState('')
   const [exito, setExito] = useState('')
   const [tallerId, setTallerId] = useState(null)
   const [taller, setTaller] = useState(null)
   const [formulario, setFormulario] = useState(null) // { id_actividad, comentario, archivo }
   const [enviando, setEnviando] = useState(false)
-  const [solicitando, setSolicitando] = useState(null) // id del curso con solicitud en vuelo
-  const [previa, setPrevia] = useState(null) // id del curso que se está previsualizando
 
   useEffect(() => {
     let vigente = true
@@ -258,28 +235,6 @@ export default function MisTalleres({ token }) {
     setTaller(detalle)
   }
 
-  // The catalog behind the detail (and behind the preview) follows every request.
-  async function refrescarLista() {
-    const lista = await fetchWorkshops(token)
-    setTalleres(lista)
-  }
-
-  // The patient asks to join a published course; the specialist decides later.
-  async function solicitar(curso) {
-    setError('')
-    setExito('')
-    setSolicitando(curso.id)
-    try {
-      await requestJoin(token, curso.id)
-      setExito(`Solicitud enviada para «${curso.nombre}». La especialista la revisará y te avisará.`)
-      await refrescarLista()
-    } catch (failure) {
-      setError(failure.message)
-    } finally {
-      setSolicitando(null)
-    }
-  }
-
   async function enviar(event, actividad) {
     event.preventDefault()
     setEnviando(true)
@@ -300,27 +255,18 @@ export default function MisTalleres({ token }) {
     }
   }
 
-  // Before entering a course: only the fichas marked for preview, plus the join request.
-  if (previa !== null) {
-    return (
-      <VistaPreviaCurso token={token} tallerId={previa} solicitable
-        onSolicitud={refrescarLista}
-        onVolver={() => { setPrevia(null); setError(''); setExito('') }} />
-    )
-  }
-
   if (tallerId !== null) {
     if (!taller) return <p className="text-sm text-[#766C72]">{error || 'Cargando el curso…'}</p>
     const cerrado = taller.estado === 'Cerrado'
     return (
       <div className="space-y-5">
         <button type="button" onClick={() => { setTallerId(null); setError(''); setExito('') }} className={actionLink}>
-          <IconArrowLeft size={18} aria-hidden /> Volver a mis cursos
+          <IconArrowLeft size={18} aria-hidden /> Volver a mis actividades
         </button>
 
         <section className={banner}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className={eyebrow}>{cerrado ? 'MI CURSO · HISTORIAL' : 'MI CURSO'}</p>
+            <p className={eyebrow}>{taller.tipo_programa}{cerrado && ' · Historial'}</p>
             <span className="flex flex-wrap items-center gap-2">
               {/* Patients never see "Publicado": reaching this detail already means it is. */}
               {cerrado && <span className={pillTerminado}>Terminado</span>}
@@ -340,9 +286,10 @@ export default function MisTalleres({ token }) {
               {Fecha(taller.fecha_inicio)}{taller.fecha_fin ? ` → ${Fecha(taller.fecha_fin)}` : ''}
             </li>
             <li className={chipModalidad}>{taller.modalidad}</li>
+            <li className={chipConteo}>{precioActividad(taller.precio_centavos)}</li>
             <li className={chipConteo}>
               <IconUsersGroup size={12} aria-hidden className="mr-1 inline" />
-              {(taller.participantes || []).length} participantes
+              {taller.inscritas} {taller.inscritas === 1 ? 'participante' : 'participantes'}
             </li>
           </ul>
           <p className="mt-4 max-w-2xl text-sm leading-6 text-[#6F636B]">
@@ -352,7 +299,8 @@ export default function MisTalleres({ token }) {
 
         {error && <p role="alert" className={errorClass}>{error}</p>}
         {exito && <p role="status" className={okClass}>{exito}</p>}
-        {cerrado && <p className={okClass}>Este curso terminó: lo conservas aquí como referencia y puedes consultar tus evidencias enviadas.</p>}
+        <CalendarioActividad sesiones={taller.calendario} hora={taller.hora_inicio} sede={taller.sede} enlace={taller.enlace} />
+        {cerrado && <p className={okClass}>Puedes consultar los materiales y evidencias de esta actividad terminada.</p>}
 
         <ul className="space-y-5">
           {(taller.actividades || []).map(actividad => {
@@ -435,101 +383,77 @@ export default function MisTalleres({ token }) {
     )
   }
 
-  const inscritos = (talleres || []).filter(item => item.inscrito)
-  const vigentes = inscritos.filter(item => item.estado !== 'Cerrado')
-  const historial = inscritos.filter(item => item.estado === 'Cerrado')
-  const disponibles = (talleres || []).filter(item => !item.inscrito)
+  const inscritas = (talleres || []).filter(actividad => actividad.inscrito)
+  const tipos = [...new Set(inscritas.map(actividad => actividad.tipo_programa))]
+    .sort((a, b) => a.localeCompare(b, 'es-MX'))
+  const verHistorial = vista === 'Historial'
+  const actividades = inscritas.filter(actividad => (actividad.estado === 'Cerrado') === verHistorial)
+  const termino = textoBusqueda(busqueda.trim())
+  const resultados = actividades.filter(actividad => {
+    const campos = [actividad.nombre, actividad.descripcion, ...(actividad.palabras_clave || [])]
+    return (!tipo || actividad.tipo_programa === tipo) &&
+      (!termino || campos.some(campo => textoBusqueda(campo).includes(termino)))
+  })
 
   return (
     <div className="space-y-5">
-      <section className={banner}>
-        <p className={eyebrow}>MIS CURSOS</p>
-        <h2 className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">Practica a tu ritmo</h2>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6F636B]">
-          Abre tus cursos para practicar y enviar tus evidencias, sin evaluaciones ni fechas límite. Si ves un
-          curso disponible que te interesa, solicita ingresar y tu especialista revisará tu solicitud.
-        </p>
-      </section>
+      <nav aria-label="Estado de mis actividades"
+        className="flex flex-wrap gap-2 rounded-[16px] border border-[#ECE4E7] bg-white p-1.5">
+        {['Vigentes', 'Historial'].map(opcion => (
+          <button key={opcion} type="button" aria-pressed={vista === opcion} onClick={() => setVista(opcion)}
+            className={'min-h-11 rounded-xl px-4 text-sm font-semibold ' +
+              (vista === opcion ? 'bg-[#F5EDF3] text-[#581E4B]' : 'text-[#617223] hover:bg-[#FCFAF2]')}>
+            {opcion}
+          </button>
+        ))}
+      </nav>
+
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)]">
+        <div>
+          <label className={label} htmlFor="mis-actividades-busqueda">Buscar actividad</label>
+          <div className="relative">
+            <IconSearch size={17} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#766C72]" />
+            <input id="mis-actividades-busqueda" type="search" className={input + ' pl-9'}
+              value={busqueda} onChange={evento => setBusqueda(evento.target.value)} placeholder="Nombre, descripción o palabra clave" />
+          </div>
+        </div>
+        <div>
+          <label className={label} htmlFor="mis-actividades-tipo">Tipo</label>
+          <select id="mis-actividades-tipo" className={input} value={tipo} onChange={evento => setTipo(evento.target.value)}>
+            <option value="">Todos los tipos</option>
+            {tipos.map(opcion => <option key={opcion}>{opcion}</option>)}
+          </select>
+        </div>
+      </div>
 
       {error && <p role="alert" className={errorClass}>{error}</p>}
-      {exito && <p role="status" className={okClass}>{exito}</p>}
+      {talleres === null && <p role="status" className="text-sm text-[#766C72]">Cargando tus actividades…</p>}
 
-      {talleres === null && <p className="text-sm text-[#766C72]">Cargando tus cursos…</p>}
-
-      {talleres !== null && talleres.length === 0 && (
-        <section className={card + ' text-center'}>
-          <span className="mx-auto grid size-12 place-items-center rounded-[14px] bg-[#ECEFDF] text-[#617223]" aria-hidden>
-            <IconSchool size={22} stroke={1.5} />
-          </span>
-          <h3 className="mt-4 font-serif text-xl font-semibold text-[#40373C]">Aún no hay cursos</h3>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#766C72]">
-            Cuando tu especialista publique un curso aparecerá aquí para que puedas solicitar ingresar.
-          </p>
-        </section>
-      )}
-
-      {vigentes.length > 0 && (
-        <section aria-labelledby="mis-cursos-title" className="space-y-4">
-          <div>
-            <p className={eyebrow}>MIS CURSOS</p>
-            <h3 id="mis-cursos-title" className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">
-              En los que estás inscrita
-            </h3>
-          </div>
-          <div className="grid gap-5 lg:grid-cols-2">
-            {vigentes.map(tallerItem => (
-              <TarjetaCurso key={tallerItem.id} tallerItem={tallerItem} solicitando={solicitando === tallerItem.id}
-                onAbrir={() => { setError(''); setExito(''); setTallerId(tallerItem.id) }}
-                onSolicitar={() => solicitar(tallerItem)}
-                onPrevia={() => { setError(''); setExito(''); setPrevia(tallerItem.id) }} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {disponibles.length > 0 && (
-        <section aria-labelledby="disponibles-title" className="space-y-4 pt-2">
-          <div>
-            <p className={eyebrow}>CURSOS DISPONIBLES</p>
-            <h3 id="disponibles-title" className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">
-              Pide ingresar a un curso
-            </h3>
-            <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-[#766C72]">
-              Estos cursos están abiertos: revísalos en vista previa, solicita unirte y tu especialista aceptará o
-              rechazará tu solicitud.
-            </p>
-          </div>
-          <div className="grid gap-5 lg:grid-cols-2">
-            {disponibles.map(tallerItem => (
-              <TarjetaCurso key={tallerItem.id} tallerItem={tallerItem} solicitando={solicitando === tallerItem.id}
-                onAbrir={() => { setError(''); setExito(''); setTallerId(tallerItem.id) }}
-                onSolicitar={() => solicitar(tallerItem)}
-                onPrevia={() => { setError(''); setExito(''); setPrevia(tallerItem.id) }} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {historial.length > 0 && (
-        <section aria-labelledby="historial-title" className="space-y-4 pt-2">
-          <div>
-            <p className={eyebrow}>HISTORIAL</p>
-            <h3 id="historial-title" className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">
-              Cursos terminados
-            </h3>
-            <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-[#766C72]">
-              Se conservan como referencia futura: puedes volver a ver sus instrucciones, recursos de apoyo y tus
-              propias evidencias.
-            </p>
-          </div>
-          <div className="grid gap-5 lg:grid-cols-2">
-            {historial.map(tallerItem => (
-              <TarjetaCurso key={tallerItem.id} tallerItem={tallerItem} solicitando={solicitando === tallerItem.id}
-                onAbrir={() => { setError(''); setExito(''); setTallerId(tallerItem.id) }}
-                onSolicitar={() => solicitar(tallerItem)}
-                onPrevia={() => { setError(''); setExito(''); setPrevia(tallerItem.id) }} />
-            ))}
-          </div>
+      {talleres !== null && !error && (
+        <section aria-labelledby="mis-actividades-listado" className="space-y-4">
+          <h2 id="mis-actividades-listado" className="font-serif text-2xl font-semibold text-[#581E4B]">
+            {verHistorial ? 'Actividades terminadas' : 'Actividades vigentes'}
+          </h2>
+          {resultados.length > 0 ? (
+            <div className="grid gap-5 lg:grid-cols-2">
+              {resultados.map(actividad => (
+                <TarjetaActividad key={actividad.id} tallerItem={actividad}
+                  onAbrir={() => { setError(''); setExito(''); setTallerId(actividad.id) }} />
+              ))}
+            </div>
+          ) : (
+            <div className={card + ' text-center'}>
+              <p role="status" className="font-semibold text-[#40373C]">
+                {actividades.length > 0 ? 'No hay actividades con esos filtros.'
+                  : verHistorial ? 'Todavía no tienes actividades terminadas.' : 'No tienes inscripciones vigentes.'}
+              </p>
+              {actividades.length > 0 ? (
+                <button type="button" className={actionLink + ' mt-3'} onClick={() => { setBusqueda(''); setTipo('') }}>Limpiar filtros</button>
+              ) : !verHistorial && (
+                <button type="button" className={actionLink + ' mt-3'} onClick={onExplore}>Ver actividades próximas</button>
+              )}
+            </div>
+          )}
         </section>
       )}
     </div>

@@ -62,7 +62,9 @@ class FacebookPostgresTests(unittest.TestCase):
                          "005_talleres.sql", "006_talleres_recursos.sql", "007_talleres_ediciones.sql",
                          "011_resenas_inicio.sql", "011_talleres_solicitudes.sql", "012_talleres_fichas.sql",
                          "013_talleres_comentarios.sql", "014_talleres_orden.sql", "015_talleres_palabras_clave.sql",
-                         "008_comunidad_facebook.sql", "016_comunidad_foro.sql", "017_foro_moderacion.sql"):
+                         "008_comunidad_facebook.sql", "016_comunidad_foro.sql", "017_foro_moderacion.sql",
+                         "016_integrar_postulaciones.sql", "017_actividades_tipo_cupos.sql", "018_actividades_costo_acceso.sql",
+                         "019_actividades_reserva_pago.sql", "020_actividades_comprobantes.sql"):
                 conn.execute((ROOT / "migrations" / name).read_text(encoding="utf-8"))
             conn.execute("INSERT INTO public.admins (id_admin, nombre, correo, contrasena) VALUES (77, %s, %s, %s)",
                          ("Administración prueba", "admin@nura-demo.com", HASHER.hash(PASSWORD)))
@@ -274,6 +276,11 @@ class FacebookPostgresTests(unittest.TestCase):
 
     def test_talleres_regression(self):
         result = subprocess.run([sys.executable, "taller_smoke_test.py"], cwd=ROOT, env=os.environ.copy(), timeout=120,
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_actividades_payments_regression(self):
+        result = subprocess.run([sys.executable, "actividades_smoke_test.py"], cwd=ROOT, env=os.environ.copy(), timeout=120,
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 

@@ -4,10 +4,14 @@ Basadas en `requirements.md`. Marcar solo lo comprobado; registrar bloqueos real
 
 ## Publicación de Foro/moderación en develop · 12 nov 2026
 - [x] G01. Autorización, fetch y revisión de avance remoto `f631555`.
-- [ ] G02. Respaldo externo y commit de cambios propios sin secretos/generados.
+- [x] G02. Respaldo externo y commit de cambios propios sin secretos/generados (`192f954`).
 - [ ] G03. Integrar Actividades/pagos sin perder Foro/moderación ni avances del equipo.
 - [ ] G04. Verificar build/lint/smoke, PostgreSQL aislado y navegador.
 - [ ] G05. Publicar por avance normal en develop, comprobar remoto y actualizar memoria.
+
+Reanudación 16 nov: conflictos con `f631555` resueltos; build/lint/smoke/35 Facebook
+PASS. La integración PostgreSQL/navegador agotó el tiempo y no se cuenta como PASS.
+Nuevo remoto `9c29332`: integrar agenda/chatbot/PDF antes de la validación final.
 
 ## Moderación real y retirada de Testimonios · 12 nov 2026
 - [x] M01. Revisar estado y documentar alcance aprobado.

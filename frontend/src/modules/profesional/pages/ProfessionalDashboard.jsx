@@ -18,10 +18,9 @@ import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import ProfessionalAgenda from '../agenda/ProfessionalAgenda.jsx'
 import PatientsSection from '../expediente/PatientsSection.jsx'
 import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
-import GestionTalleres from '../talleres/GestionTalleres.jsx'
+import TalleresAdmin from '../talleres/TalleresAdmin.jsx'
 import ComunidadProfesional from '../gestion/ComunidadProfesional.jsx'
 import { fetchWorkshops } from '../../../services/talleres.js'
-import { crearEventosAdmin } from '../gestion/gestionModel.js'
 import { moderationSummary } from '../../../services/moderacion.js'
 import { agendaZone, listAppointments } from '../../../services/agenda.js'
 
@@ -51,7 +50,6 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
   const [agendaLoading, setAgendaLoading] = useState(true)
   const [agendaError, setAgendaError] = useState('')
   const zone = agendaZone()
-  const [eventos, setEventos] = useState(crearEventosAdmin)
   const [talleres, setTalleres] = useState(null)
   const [pendingReports, setPendingReports] = useState(null)
   const [moderationError, setModerationError] = useState('')
@@ -202,7 +200,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
       )}
       {section === 'Pacientes' && <PatientsSection key={token} token={token} />}
       {section === 'Actividades' && (
-        <GestionTalleres token={token} eventos={eventos} onEventos={setEventos} />
+        <TalleresAdmin token={token} />
       )}
       {section === 'Comunidad' && (
         <ComunidadProfesional token={token} profile={profile} />
