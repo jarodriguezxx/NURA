@@ -15,9 +15,13 @@
 - En la configuración del consultorio solo se expone la dirección: tras guardarla el campo queda bloqueado, con opción explícita de cambiarla y cancelar cambios.
 - El precio sigue el mismo patrón de valor guardado bloqueado con “Cambiar precio” y Cancelar; se quitaron las etiquetas visibles sobre los campos, conservando sus nombres accesibles.
 - Verificados `npm --prefix frontend run test:agenda`, `lint` y `build`; el build conserva el aviso de chunk mayor de 500 kB.
+- 14 nov 2026: `TallerDetalle.jsx` suma flechas ↑↓ de reorden y, en cursos Cerrado, muestra aviso de historial congelado, oculta toda edición (datos, crear/editar/habilitar/eliminar ficha, recursos, reorden) y ofrece "Crear nueva edición" (`duplicateWorkshop` → `POST /api/v1/workshops/{id}/edicion`).
+- 14 nov 2026: decisión con la clienta: el reorden es **solo flechas ↑↓**; se quitó el asa de arrastre por redundancia. No reintroducir el drag HTML5 (`arrastrando`, `sobre`, `soltarActividad` ni `IconGripVertical` quedaron eliminados a propósito).
+- 15 nov 2026: `TallerDetalle.jsx` suma el botón «Exportar a PDF» (dossier de auditoría): visible siempre (también en Cerrado), muestra «Abrir en Drive» y la fecha de la última generación cuando `taller.dossier_generada_en` existe. La regeneración automática del dossier es del backend; el frontend solo tiene el botón manual (`exportDossier` → `POST /api/v1/workshops/{id}/dossier`).
 
 ## Decisiones y errores a evitar
 - Mantener el lenguaje visual de NURA y la zona IANA local en las horas.
+- En `TallerDetalle.jsx` la bandera `cerrado` (taller Cerrado) oculta controles de escritura; el backend también lo rechaza con 409. No volver a mostrar el borrado de fichas en cerrado.
 - Los vencimientos, permisos y conflictos son autoridad de la API; tras error de red no reintentar escrituras automáticamente.
 - No presentar una cita pendiente como confirmada ni un retiro de Meet como finalizado si requiere verificación.
 - No editar cambios paralelos del backend al trabajar en la agenda.

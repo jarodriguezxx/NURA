@@ -216,6 +216,14 @@ def _mock_enlace(file_id):
     return f"https://drive.google.com/file/d/{file_id}/view"
 
 
+def enlace_archivo(file_id):
+    """Secure webViewLink built from a stored id (the API never persists real links for
+    the dossier, only its id). Same shape in mock and real mode."""
+    if not file_id:
+        return None
+    return _mock_enlace(file_id)
+
+
 def _png_solido(ancho, alto, rgb):
     """Minimal valid PNG of a solid color, built with only the standard library."""
     def chunk(tipo, datos):
@@ -315,6 +323,20 @@ def upload_file(folder_id, nombre, mime, data):
     return created["id"], link
 
 
+def update_file(file_id, nombre, mime, data):
+    """Overwrite the bytes of an existing file, keeping its id and webViewLink (Drive
+    keeps the previous content as a version). Returns (file_id, webViewLink)."""
+    if _es_mock() or str(file_id or "").startswith(MOCK_PREFIX):
+        enlace = _mock_enlace(file_id) if file_id else _mock_enlace(_mock_archivo())
+        return file_id or _mock_archivo(), enlace
+    media = MediaIoBaseUpload(io.BytesIO(data), mimetype=mime, resumable=True)
+    updated = _call(lambda: drive().files().update(fileId=file_id, body={"name": nombre},
+                                                   media_body=media, fields="id,webViewLink",
+                                                   supportsAllDrives=True).execute())
+    link = updated.get("webViewLink") or f"https://drive.google.com/file/d/{updated['id']}/view"
+    return updated["id"], link
+
+
 def delete_file(file_id, silencioso=True):
     """Remove a file from Drive. By default it is best effort cleanup after a failed write;
     silencioso=False lets user-triggered deletions surface the failure instead of orphaning."""
@@ -366,5 +388,88 @@ def rename_file(file_id, nombre):
     try:
         _call(lambda: drive().files().update(fileId=file_id, body={"name": nombre},
                                              supportsAllDrives=True).execute())
+    except HTTPException:
+        return
+
+
+# ------------------------------------------------------------------- sharing
+#
+# Permissions make the stored webViewLink usable outside the authenticated proxy:
+#   - resources on a vista_previa ficha → anyone with the link can view (the preview
+#     visitor is not enrolled, so the proxy would refuse her);
+#   - resources of private fichas and one's own evidence → reader granted to the
+#     patient's Google email (the file is owned by the app's OAuth account).
+# Everything here is idempotent (list first) and best effort: a Drive failure never
+# breaks the request, because the proxy preview keeps working without the link.
+
+def _permisos(file_id):
+    """Existing permissions of a file we own (id, type, role, emailAddress)."""
+    result = _call(lambda: drive().permissions().list(
+        fileId=file_id, fields="permissions(id,type,role,emailAddress)",
+        supportsAllDrives=True).execute())
+    return result.get("permissions") or []
+
+
+def _compartible(file_id):
+    return bool(file_id) and not str(file_id).startswith(MOCK_PREFIX) and not _es_mock()
+
+
+def asegurar_lectura_publica(file_id):
+    """'Anyone with the link' as reader, once. Best effort; silent in mock mode."""
+    if not _compartible(file_id):
+        return
+    try:
+        if any(permiso.get("type") == "anyone" and permiso.get("role") in ("reader", "writer")
+               for permiso in _permisos(file_id)):
+            return
+        _call(lambda: drive().permissions().create(
+            fileId=file_id, body={"type": "anyone", "role": "reader"},
+            supportsAllDrives=True).execute())
+    except HTTPException:
+        return  # the proxy preview keeps working without the public link
+
+
+def asegurar_lectura_correo(file_id, correo):
+    """Reader for one Google account by email, once. Best effort: a non-Google address
+    is refused by Google and simply stays without the direct link."""
+    correo = (correo or "").strip().lower()
+    if not correo or not _compartible(file_id):
+        return
+    try:
+        if any(permiso.get("type") == "user" and permiso.get("role") in ("reader", "writer")
+               and (permiso.get("emailAddress") or "").strip().lower() == correo
+               for permiso in _permisos(file_id)):
+            return
+        _call(lambda: drive().permissions().create(
+            fileId=file_id, body={"type": "user", "role": "reader", "emailAddress": correo},
+            supportsAllDrives=True, sendNotificationEmail=False).execute())
+    except HTTPException:
+        return  # the proxy preview keeps working without the direct link
+
+
+def quitar_lectura_publica(file_id):
+    """Revoke the 'anyone' reader permission (e.g. the ficha left the preview). Best effort."""
+    if not _compartible(file_id):
+        return
+    try:
+        for permiso in _permisos(file_id):
+            if permiso.get("type") == "anyone" and permiso.get("role") in ("reader", "writer"):
+                _call(lambda id_permiso=permiso["id"]: drive().permissions().delete(
+                    fileId=file_id, permissionId=id_permiso, supportsAllDrives=True).execute())
+    except HTTPException:
+        return
+
+
+def quitar_lectura_correo(file_id, correo):
+    """Revoke the reader granted to one email (e.g. the patient left the course). Best effort."""
+    correo = (correo or "").strip().lower()
+    if not correo or not _compartible(file_id):
+        return
+    try:
+        for permiso in _permisos(file_id):
+            if permiso.get("type") == "user" and permiso.get("role") in ("reader", "writer") \
+                    and (permiso.get("emailAddress") or "").strip().lower() == correo:
+                _call(lambda id_permiso=permiso["id"]: drive().permissions().delete(
+                    fileId=file_id, permissionId=id_permiso, supportsAllDrives=True).execute())
     except HTTPException:
         return

@@ -32,6 +32,18 @@ def crear_taller(datos: TallerCreate, credentials: HTTPAuthorizationCredentials 
     return service.create_workshop(credentials, datos)
 
 
+@router.post("/workshops/{id_taller}/edicion", status_code=201)
+def crear_nueva_edicion(id_taller: int, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    """Duplicate a (usually closed) course into a fresh Borrador: a new edition."""
+    return service.duplicate_workshop(credentials, id_taller)
+
+
+@router.post("/workshops/{id_taller}/dossier")
+def exportar_dossier(id_taller: int, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    """Regenerate the course's audit PDF inside its own Drive folder and return its link."""
+    return service.exportar_dossier(credentials, id_taller)
+
+
 @router.get("/workshops/{id_taller}")
 def ver_taller(id_taller: int, response: Response, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
     response.headers["Cache-Control"] = "no-store"

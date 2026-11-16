@@ -38,6 +38,17 @@ export function reorderActivities(token, idTaller, ids) {
   })
 }
 
+// New edition: duplicate the course (usually a closed one) into a fresh Borrador.
+export function duplicateWorkshop(token, idTaller) {
+  return request(`/api/v1/workshops/${idTaller}/edicion`, { method: 'POST', token })
+}
+
+// Audit dossier: regenerate the course PDF inside its own Drive folder; the same
+// file is rewritten, so its link never changes.
+export function exportDossier(token, idTaller) {
+  return request(`/api/v1/workshops/${idTaller}/dossier`, { method: 'POST', token })
+}
+
 export function updateActivity(token, idActividad, datos) {
   return request(`/api/v1/activities/${idActividad}`, { method: 'PATCH', token, body: JSON.stringify(datos) })
 }
