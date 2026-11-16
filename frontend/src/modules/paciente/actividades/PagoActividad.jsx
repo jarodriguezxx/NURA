@@ -10,6 +10,7 @@ const transferenciaDemo = import.meta.env.DEV ? {
   clabe: '•••• •••• •••• ••0000',
   referencia: 'NURA-DEMO',
 } : null
+const clabeDemoVisible = '•••• •••• •••• ••0000'
 
 export default function PagoActividad({ token, actividad, onActualizado, onMyActivities }) {
   const [pago, setPago] = useState(actividad)
@@ -47,7 +48,8 @@ export default function PagoActividad({ token, actividad, onActualizado, onMyAct
 
   const { solicitud } = pago
   const transferencia = pago.transferencia ?? transferenciaDemo
-  const esDemo = transferencia === transferenciaDemo && transferenciaDemo !== null
+  const esDemo = Boolean(transferencia && import.meta.env.DEV
+    && transferencia.banco === 'Banco de prueba' && transferencia.titular === 'NURA Demostración')
   const puedeSubir = ['Pendiente de pago', 'Requiere otro comprobante'].includes(solicitud)
   return (
     <section className="grid items-start gap-4 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" aria-label="Pago de la actividad">
@@ -107,7 +109,7 @@ export default function PagoActividad({ token, actividad, onActualizado, onMyAct
               <dl className="space-y-1 break-words">
                 <div><dt className="inline font-semibold">Banco</dt><dd className="inline"> · {transferencia.banco}</dd></div>
                 <div><dt className="inline font-semibold">Titular</dt><dd className="inline"> · {transferencia.titular}</dd></div>
-                <div><dt className="inline font-semibold">CLABE</dt><dd className="inline"> · {transferencia.clabe}</dd></div>
+                <div><dt className="inline font-semibold">CLABE</dt><dd className="inline"> · {esDemo ? clabeDemoVisible : transferencia.clabe}</dd></div>
                 <div><dt className="inline font-semibold">Referencia</dt><dd className="inline"> · {transferencia.referencia}</dd></div>
               </dl>
             ) : <p className="text-muted">La especialista aún no ha configurado los datos de transferencia.</p>}

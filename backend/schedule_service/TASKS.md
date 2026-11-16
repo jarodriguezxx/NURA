@@ -1,6 +1,13 @@
 # Tareas: microservicio de agenda y citas
 
-Estado de referencia: 9 de noviembre de 2026. `[x]` indica trabajo realizado o decisión explícitamente acordada (según el texto de cada tarea); `[ ]` indica trabajo pendiente. El backend de la primera etapa y su verificación local constan en [REPORT.md](REPORT.md). La integración frontend de la etapa 2A está implementada y verificada en un entorno aislado; queda revisar el diff antes de commit.
+Estado de referencia: 13 de noviembre de 2026. `[x]` indica trabajo realizado o decisión explícitamente acordada (según el texto de cada tarea); `[ ]` indica trabajo pendiente. El backend de la primera etapa y su verificación local constan en [REPORT.md](REPORT.md). Los flujos 2A/2B y pagos están verificados en entorno aislado; revisar el diff antes de commit.
+
+## Restricción de cancelación para especialista
+
+- [x] Acordar que la especialista no cancela citas por transferencia; debe proponer reagenda. La paciente conserva la cancelación existente.
+- [x] Retirar acción/estado de cancelación de la UI profesional y rechazar el endpoint de cancelación para especialistas sin tocar la cita.
+- [x] Ajustar pruebas del endpoint y de carreras; conservar pruebas de cancelación para pacientes y reagendas.
+- [x] Verificar suite completa aislada (156 pruebas), pruebas frontend de agenda (7), lint y build; actualizar memoria.
 
 ## Etapa 1 — Backend de disponibilidad y reserva
 
@@ -67,9 +74,9 @@ Estado de referencia: 9 de noviembre de 2026. `[x]` indica trabajo realizado o d
 - [x] Autorizar una cuenta de prueba real y verificar metadatos del calendario primario, permisos y capacidad anunciada de Meet; token fuera del repositorio con acceso privado.
 - [x] Implementar consentimiento local, recarga/comprobación del token y pruebas controladas de permisos, errores y almacenamiento; no crea eventos.
 - [x] Implementar cliente Calendar/Meet con UUID/ID estable, consulta ante duplicados, validación de evento/enlace y estados de conferencia lista/pendiente/fallida; probar errores controlados.
-- [x] Crear un evento técnico real autorizado y verificar que repetir la operación conserva una sola prueba activa; informe privado fuera del repositorio. Evento conservado para prueba manual.
+- [x] Crear un evento técnico real autorizado y verificar que repetir la operación conserva una sola prueba activa; informe privado fuera del repositorio. Se retiró con autorización el 11-11-2026.
 - [x] Prueba manual confirmada por el usuario: entrada y admisión de organizador/participante y un único evento en Calendar después de terminar la reunión.
-- [ ] Retirar el evento técnico cuando el usuario lo autorice; permanece conservado.
+- [x] Retirar el evento técnico cuando el usuario lo autorice; retirado de Google el 11-11-2026 y su informe privado quedó marcado como eliminado.
 - [x] Acordar preparación virtual hasta diez minutos con horario retenido, sin confirmación ni enlace ficticio, reintentos con el mismo ID y liberación al expirar sin éxito.
 - [x] Acordar acceso estable: citas virtuales propias confirmadas no finalizadas, actuales/próximas, lista vacía sin citas y elección explícita del paciente; solo API.
 - [x] Implementar cola persistente, leases acotados, expiración y recuperación/limpieza de eventos inciertos, sin llamadas de red dentro de transacciones largas.
@@ -112,8 +119,8 @@ Estado de referencia: 9 de noviembre de 2026. `[x]` indica trabajo realizado o d
 ### 2A.3 Agenda profesional
 
 - [x] Sustituir `crearAgendaEjemplo`/`crearDisponibilidadEjemplo` en agenda e indicadores por citas reales (`limite=100`) y franjas propias; mostrar nombre autorizado y aviso de límite, sin cambiar el resto de prototipos.
-- [x] Adaptar formulario profesional a fecha o repetición por período/días con hora, duración, zona, modalidades y consultorio; mostrar guardadas/rechazadas por fecha y recargar rango.
-- [x] Configurar modalidades/consultorio con `PUT` (409 sin alteración local); no ofrecer edición de horas, eliminación, confirmación/rechazo/reactivación ni reagenda sin API.
+- [x] Adaptar formulario profesional a fecha o repetición por período/días, horarios y zona; la duración se conserva con el valor predeterminado del API y la modalidad la elige el paciente al reservar.
+- [x] Retirar de la interfaz profesional la configuración de modalidad por franja; los endpoints `PUT` antiguos se conservan solo por compatibilidad. Mostrar franjas guardadas/rechazadas por fecha y recargar el rango.
 - [x] Distinguir carga, error y lista vacía de franjas; no publicar excepciones/modelo anterior como horarios nuevos. Falta inspección manual del caso de fecha mezclada en navegador.
 
 ### 2A.4 Agenda del paciente
@@ -141,16 +148,94 @@ Estado de referencia: 9 de noviembre de 2026. `[x]` indica trabajo realizado o d
 - Meet real: worker `revisadas=1 confirmadas=1`; enlace coincidente entre API y UI; evento sintético eliminado de Google (`DELETE 204`).
 - Evidencias (capturas y resultados) fuera del repositorio en `D:\NURA-respaldos\pruebas_2A_20261109`. No se hizo commit.
 
-## Etapa 2B — Cancelación y reagendamiento (definición/implementación pendientes)
+## Etapa 2B — Solicitudes, cancelación y reagendamiento (en desarrollo; solo backend)
 
 - [x] Acordar plazos mínimos de solicitud de reagenda: 3 horas para especialista y 6 para paciente, con límite inclusivo.
 - [x] Acordar cambio de franja pendiente: una solicitud por cita, aplicar el cambio solo si todas aceptan y quedan reagendadas; cualquier rechazo descarta el cambio sin revertir citas ya reagendadas.
-- [ ] Acordar quién puede cancelar y definir aceptación/rechazo de reagenda y transiciones de estado.
-- [ ] Definir qué ocurre fuera del plazo, liberación de horarios y tratamiento de conflictos.
-- [ ] Probar el instante exacto de ambos límites y las diferencias de zonas horarias.
-- [ ] Diseñar e implementar las operaciones acordadas, preservando autorización y consistencia bajo concurrencia.
-- [ ] Añadir migraciones necesarias, pruebas aisladas y documentación.
+- [x] Acordar cancelación por ambas partes hasta 2 horas antes, con límite inclusivo; solicitudes nuevas requieren al menos 2 horas antes del inicio.
+- [x] Acordar solicitud pendiente hasta 2 horas, aprobación por especialista y rechazo con motivo y propuesta; propuesta retenida y aceptada o rechazada por paciente, también con vencimiento a 2 horas.
+- [x] Acordar modalidad elegida por paciente y consultorio fijo por especialista; propuesta manual fuera de franjas sin solaparlas; reagenda por cualquiera con aceptación de la otra parte y retención de ambos horarios.
+- [x] Acordar Meet después de aceptación, retirada del evento al cancelar y evento nuevo al reagendar; WhatsApp/correo quedan diferidos.
+- [x] Implementar y probar cálculos de plazos en `app/plazos_citas.py`; conectados a reserva, cancelación y reagenda presencial.
+- [x] Implementar `GET/PUT /api/agenda/consultorio` propios y migración 011 / init 14; las solicitudes presenciales copian sus datos.
+- [x] Probar migración y rutas de consultorio con PostgreSQL aislado; estructura local confirmada el 11-11-2026.
+- [x] Aplicar límite inclusivo de 2 horas a la consulta de bloques y a la reserva; probar ambos con PostgreSQL aislado.
+- [x] Implementar en el cliente Google la retirada idempotente y verificada de eventos de citas; pruebas simuladas.
+- [x] Preparar cola persistente de retiros y migración 015 / init 18; probar reintentos, leases, concurrencia y resultados inciertos con PostgreSQL aislado y Google simulado. Estructura local confirmada el 11-11-2026.
+- [x] Implementar `POST /citas/{id_cita}/cancelar` para presenciales confirmadas propias, paciente o especialista, con límite inclusivo de 2 horas; pruebas de propiedad, estado, liberación y carrera en PostgreSQL aislado.
+- [x] Ampliar cancelación a solicitudes y contrapropuestas propias pendientes de ambas modalidades, siempre que estén vigentes y sin datos de Meet; probar carrera entre cancelación y aceptación virtual con PostgreSQL aislado.
+- [x] Preparar migración 012 / init 15 para vencimiento explícito y virtual pendiente sin enlace; conservar pendientes anteriores sin plazo. Probar equivalencia, retención y liberación en PostgreSQL aislado.
+- [x] Preparar operación por lotes y `worker_solicitudes.py` para vencer pendientes con plazo explícito; probar procesamiento concurrente y rollback. Worker no activado en volumen local.
+- [x] Implementar `POST /citas/{id_cita}/aceptar` para especialista propia, solo solicitudes con plazo explícito y vigente; confirmación presencial o preparación virtual, sin llamar a Google. Pruebas PostgreSQL de propiedad, vencimiento y carreras.
+- [x] Conectar `POST /citas` a solicitudes pendientes con plazo de 2 horas y retención, modalidad elegida por paciente, consultorio fijo y aceptación profesional; probar flujo presencial/virtual y vencimiento con PostgreSQL aislado.
+- [x] Migración 013 / init 16 preserva franjas anteriores sin configurar como no reservables; franjas nuevas sí se publican sin modalidad. Estructuras 011–013 confirmadas en el volumen local el 11-11-2026.
+- [x] Implementar rechazo profesional con motivo y contrapropuesta de bloque o manual, retención y decisión exclusiva del paciente; migración 014 / init 17, autorización, vencimiento, conflictos y concurrencia probados en PostgreSQL aislado.
+- [x] Ofrecer `GET /citas/{id}/horarios-propuesta` solo a la especialista propietaria, descontando conflictos del paciente sin revelar citas ajenas y revalidando al proponer.
+- [x] Evitar solapes de franjas nuevas o escrituras del modelo anterior con una contrapropuesta manual vigente; la cancelación libera el impedimento.
+- [x] Coordinar cambio de contrato con frontend: las reservas ya no se confirman de inmediato y requieren ejecuci?n del worker de vencimiento; el contrato queda documentado para la sesi?n de frontend y no se trata como integraci?n verificada.
+- [x] Permitir cancelaci?n virtual propia en preparaci?n o confirmada con identidad verificable; encolar el retiro en la misma transacci?n y ofrecer consulta protegida de su estado.
+- [x] Coordinar creaci?n y retiro mediante bloqueo de sesi?n por cita, sin transacci?n abierta durante la red; probar carrera con Google simulado y cancelaci?n de una llamada en hilo.
+- [x] Implementar reagenda presencial por paciente o especialista para un bloque libre, con retenci?n de ambos horarios y decisi?n de la otra parte; migraci?n 016 / init 19, estructura local confirmada el 11-11-2026.
+- [x] Probar en PostgreSQL aislado plazos inclusivos 3/6 h, zonas, aceptaci?n, rechazo, vencimiento, privacidad y carreras con cancelaci?n, decisi?n y reservas. La cancelaci?n de la original anula la retenci?n; cancelar la retenci?n conserva la original.
+- [x] Implementar reagenda virtual con migraci?n 017 / init 20: conservar cita y Meet anteriores hasta tener el nuevo; al confirmarlo, cambiar cita y encolar retiro anterior at?micamente. Pruebas aisladas con Google simulado de rechazo, fallos, recuperaci?n, cancelaci?n y carreras; estructura local confirmada el 11-11-2026.
+- [x] Definir y documentar la pol?tica segura de cierre de retiros inciertos: `pendiente` permanece sin cerrar como exitoso salvo confirmaci?n final de eliminaci?n de Google.
+- [x] Implementar el cambio pendiente de franja con m?ltiples citas seg?n el acuerdo de aceptaci?n de todas; no est? incluido en la reagenda individual.
+- [x] Verificar en PostgreSQL aislado el bloqueo de toda la franja, el consenso, el rechazo sin revertir reagendas aceptadas, el vencimiento/limpieza y las carreras de inicio y reserva; corregir el `mod()` SQL del worker para usar tipos numéricos compatibles.
+- [x] Definir y verificar el cierre de retiros inciertos: ni un 404 ni un borrado garantizan que una creaci?n incierta no llegue despu?s. Actualmente permanecen pendientes y se reintentan con espera creciente.
+- [x] Antes de desplegar, detener workers anteriores y comprobar que no queden llamadas en curso; no mezclar versiones que no compartan el bloqueo. No crear ni retirar eventos reales sin autorizaci?n.
+- [x] Verificar la reagenda virtual con Google real tras autorización explícita: prueba opt-in con PostgreSQL desechable, cita sintética, Meet original y Meet nuevo. El worker confirmó la reagenda y retiró el original; al cancelar se retiró el nuevo. Google confirmó ambos eventos ausentes; no se usaron pacientes reales.
+- [x] Definir qu? ocurre fuera del plazo, liberaci?n de horarios y tratamiento de conflictos, y documentar la regla conservadora para decisiones at?micas y reservas vigentes.
+- [x] Probar en rutas y PostgreSQL aislado los límites inclusivos, vencimientos y zonas horarias; cálculos de plazo y diferencias de zona cubiertos además por pruebas unitarias.
+- [x] Diseñar e implementar las operaciones acordadas de solicitudes, cancelación, contrapropuestas, reagenda individual y cambio multi-cita, con aislamiento y carreras probadas en PostgreSQL.
+- [x] Añadir migraciones 011–018 y equivalentes docker-init, pruebas aisladas y documentación del contrato; estructuras confirmadas en el volumen local y respaldo legible creado el 11-11-2026. Esta sesión no ejecutó los scripts.
 
 ## Fuera de alcance de la etapa 2A
 
 Cancelación/reagendamiento hasta acordar 2B; confirmación/rechazo profesional, eliminación de franjas, notificaciones, conversión/CRUD de excepciones anteriores, funciones clínicas adicionales y preparación para producción. La etapa 1 no incluía frontend; la etapa 2A integra únicamente sus capacidades operativas seguras.
+
+## Pagos de citas — implementación acordada (12 nov 2026)
+
+Decisiones: tarifa por especialista; pago después de aceptación profesional; reserva de pago por 48 horas; pago confirmado se conserva al aceptar reagenda, sin segundo cobro ni reembolsos automáticos. Contrato y criterios detallados en [REQUIREMENTS.md](REQUIREMENTS.md), sección «Pagos de citas».
+
+Actualización 13 nov 2026: tarifa única por especialista, válida para todas sus citas nuevas (presenciales/virtuales y todas las fechas); los snapshots de solicitudes existentes no se reescriben. Configurarla desde «Definir disponibilidad».
+
+- [x] Crear y probar requisitos de tarifa por especialista, transferencia, comprobantes privados/versionados, reserva, aceptación, expiración, Meet, cancelación y reagenda pagada.
+- [x] Añadir migración aditiva de tarifas y pago de cita, restricciones para estado/plazo/comprobante, y SQL equivalente de instalación nueva; verificar ambas en PostgreSQL temporal.
+- [x] Implementar API protegida de tarifa, estado/instrucciones de pago, carga/descarga privada de comprobante y decisión de la especialista; no confiar en IDs del cliente.
+- [x] Integrar aceptación, contrapropuesta, cita gratuita/pagada, cancelación, expiración y worker sin cambiar el flujo de citas existentes gratuitas.
+- [x] Propagar snapshot de tarifa/pago a una reagenda y probar que el mismo pago no se cobra dos veces; conservar la política actual de cancelación sin asumir reembolsos.
+- [x] Adaptar interfaces paciente y profesional y `services/agenda.js`: configurar tarifa, mostrar instrucciones, subir/reemplazar comprobante, revisar/descargar/confirmar/pedir otro, estados y vencimiento.
+- [x] Añadir pruebas unitarias, API/seguridad, PostgreSQL aislado y frontend para validación de archivos, permisos, carreras, plazos, migración, pago virtual y reagenda.
+- [x] Actualizar README operativo, requisitos/tareas y `MEMORY.md`; ejecutar suite de agenda, tests frontend, lint, build y smoke. No aplicar la migración al volumen Docker local sin autorización aparte.
+- [x] Mover la configuración de tarifa a «Definir disponibilidad», explicar que es una tarifa plana para todas las citas nuevas de la especialista y mostrar errores accionables para una API desactualizada (404) o una migración no aplicada (503).
+- [ ] Reiniciar el servicio correcto y, solo con autorización explícita, respaldar/aplicar migración 019 al volumen local para habilitar la persistencia allí; probar guardado y reserva desde navegador.
+
+## Eliminar franjas de disponibilidad
+
+Producto acordado: la especialista podrá eliminar una franja concreta de «Mi disponibilidad» solo si no tiene citas activas ni cambios de franja pendientes. La operación protege registros históricos, actualiza la oferta y mantiene intactas las demás franjas. Detalle de criterios y respuestas HTTP en [REQUIREMENTS.md](REQUIREMENTS.md), sección «Eliminar franjas de disponibilidad».
+
+- [x] Acordar alcance, estados de cita que bloquean, canceladas/completadas, propiedad, cambios pendientes, preservación de historial y manejo de concurrencia.
+- [x] Implementar `DELETE /api/agenda/franjas/{id_franja}` con autorización, bloqueo transaccional, comprobación de citas/cambios, borrado atómico y errores 404/403/409/503.
+- [x] Añadir pruebas de API y PostgreSQL aislado: franja libre, cita activa, cancelada/completada, franja ajena, inexistente, carrera con reserva; pruebas unitarias cubren cambio pendiente e historial.
+- [x] Añadir acción confirmada y accesible en el calendario profesional, refrescar tras borrar y probar mensajes/error; actualizar cliente frontend.
+- [x] Actualizar README y `MEMORY.md`; ejecutar suite de agenda, tests frontend, lint, build y smoke. No aplicar migraciones ni modificar la base local sin autorización.
+
+## Visibilidad de citas en pantalla profesional
+
+Producto acordado: ocultar citas canceladas/rechazadas y solicitudes vencidas en la agenda profesional, aunque el worker aún no haya procesado el vencimiento; conservar historial y la vista del paciente. Los filtros se aplican antes del límite de resultados. Criterios completos en [REQUIREMENTS.md](REQUIREMENTS.md), sección «Visibilidad de citas y solicitudes de especialista».
+
+- [x] Acordar estados a ocultar, expiración por plazo/inicio, alcance de paciente vs. especialista y conservación del registro.
+- [x] Filtrar en `GET /api/agenda/citas` de especialista canceladas y solicitudes/pagos expirados antes de límite/orden; preservar respuesta del paciente.
+- [x] Filtrar defensivamente tarjetas/calendario y bandejas profesionales, incluidas reagendas y contrapropuestas expiradas/rechazadas.
+- [x] Probar con PostgreSQL aislado la visibilidad, incluyendo registros aún no procesados por worker; agregar cobertura frontend.
+- [x] Actualizar README y `MEMORY.md`; ejecutar suite de agenda, pruebas frontend, lint, build y smoke.
+
+## Bandeja superior de pendientes profesionales
+
+Producto acordado: un panel superior desplazable reúne solicitudes accionables y pagos con comprobante por revisar. Cada tarjeta identifica el tipo y «Administrar» revela sus acciones; tareas atendidas desaparecen. Las secciones inferiores actuales de pagos/solicitudes se retiran sin perder la gestión de reagendas entrantes.
+
+- [x] Acordar contenido, etiquetas, expansión «Administrar», retiro al completar, estados que requieren intervención y conservación de reagendas entrantes.
+- [x] Unificar solicitudes de cita/reagenda entrante y comprobantes en revisión en bandeja scrollable superior con estados accesibles.
+- [x] Mover las acciones existentes dentro de tarjetas desplegables y retirar de inmediato tras resultado exitoso; conservar tarea en errores y distinguir versiones nuevas de comprobante.
+- [x] Quitar las secciones inferiores «Pagos de citas» y «Solicitudes y reagendas» y evitar duplicar solicitudes/pagos en la lista de próximas citas.
+- [x] Añadir cobertura frontend de vigencia/estados; actualizar README/MEMORY y ejecutar pruebas, lint, build y smoke.

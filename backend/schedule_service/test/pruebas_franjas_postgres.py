@@ -122,3 +122,79 @@ def verificar_franjas(test, client, config, headers):
     r = client.post(ruta, json=dst, headers=own)
     test.assertEqual((r.json()["guardadas"], r.json()["rechazadas"]), (2, 1))
     test.assertEqual(r.json()["resultados"][1]["error"], "hora_inexistente")
+
+
+
+def verificar_eliminacion_franjas(test, client, config, headers):
+    ruta = "/api/agenda/franjas"
+    own, other, patient = headers(7, "Nutrióloga"), headers(9, "Psicóloga"), headers(8, "Paciente")
+    managed = {"tipo": "fecha", "fecha": "2050-01-03", "zona_horaria": "America/Mexico_City",
+               "franjas": [{"hora_inicio": "09:00", "hora_fin": "11:00"}]}
+
+    # Una cita activa bloquea la eliminación; cancelarla no borra su registro.
+    created = client.post(ruta, json=managed, headers=own)
+    busy_slot = created.json()["resultados"][0]["id_franja"]
+    test.assertEqual(client.delete(f"{ruta}/{busy_slot}", headers=other).status_code, 403)
+    with psycopg.connect(dbname="nura_schedule_test_isolated", **config) as conn:
+        conn.execute("""
+            INSERT INTO public.cita (id_paciente,id_especialista,id_franja,fecha_inicio,fecha_fin,
+                modalidad,estado,ubicacion,direccion)
+            VALUES (83,31,%s,'2050-01-03T15:00Z','2050-01-03T16:00Z',
+                'presencial','confirmada','Consultorio de prueba','Calle de prueba 1')
+        """, (busy_slot,))
+    test.assertEqual(client.delete(f"{ruta}/{busy_slot}", headers=own).status_code, 409)
+    with psycopg.connect(dbname="nura_schedule_test_isolated", **config) as conn:
+        conn.execute("UPDATE public.cita SET estado='cancelada' WHERE id_franja=%s", (busy_slot,))
+    removed = client.delete(f"{ruta}/{busy_slot}", headers=own)
+    test.assertEqual(removed.status_code, 200, removed.text)
+    with psycopg.connect(dbname="nura_schedule_test_isolated", **config) as conn:
+        test.assertEqual(conn.execute("SELECT estado,id_franja FROM public.cita WHERE id_franja=%s",
+                                      (busy_slot,)).fetchone(), ("cancelada", busy_slot))
+        test.assertIsNone(conn.execute("SELECT id_franja FROM public.franja_disponibilidad WHERE id_franja=%s",
+                                       (busy_slot,)).fetchone())
+
+    # Los registros completados también se conservan, pero no bloquean retirar la oferta.
+    completed = client.post(ruta, json={**managed, "fecha": "2050-01-04"}, headers=own)
+    completed_slot = completed.json()["resultados"][0]["id_franja"]
+    with psycopg.connect(dbname="nura_schedule_test_isolated", **config) as conn:
+        conn.execute("""
+            INSERT INTO public.cita (id_paciente,id_especialista,id_franja,fecha_inicio,fecha_fin,
+                modalidad,estado,ubicacion,direccion)
+            VALUES (83,31,%s,'2050-01-04T15:00Z','2050-01-04T16:00Z',
+                'presencial','completada','Consultorio de prueba','Calle de prueba 1')
+        """, (completed_slot,))
+    test.assertEqual(client.delete(f"{ruta}/{completed_slot}", headers=own).status_code, 200)
+
+    # Reservar y eliminar comparten el bloqueo del especialista: nunca queda una cita sin franja.
+    racing = client.post(ruta, json={**managed, "fecha": "2050-04-04"}, headers=own)
+    racing_slot = racing.json()["resultados"][0]["id_franja"]
+    with psycopg.connect(dbname="nura_schedule_test_isolated", **config) as conn:
+        conn.execute("INSERT INTO public.tarifa_especialista (id_especialista,precio_centavos) VALUES (31,0) "
+                     "ON CONFLICT (id_especialista) DO UPDATE SET precio_centavos=0")
+    barrier = Barrier(2)
+
+    def race_delete():
+        barrier.wait(timeout=10)
+        return client.delete(f"{ruta}/{racing_slot}", headers=own)
+
+    def race_booking():
+        barrier.wait(timeout=10)
+        return client.post("/api/agenda/citas", headers=patient, json={
+            "id_especialista": 31, "inicio_utc": "2050-04-04T15:00:00Z",
+            "modalidad": "virtual", "zona_horaria": "America/Mexico_City"})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        deletion, booking = pool.submit(race_delete), pool.submit(race_booking)
+        delete_response, booking_response = deletion.result(timeout=30), booking.result(timeout=30)
+    test.assertIn((delete_response.status_code, booking_response.status_code), ((200, 409), (409, 201)))
+    with psycopg.connect(dbname="nura_schedule_test_isolated", **config) as conn:
+        slot_exists = conn.execute("SELECT EXISTS(SELECT 1 FROM public.franja_disponibilidad WHERE id_franja=%s)",
+                                   (racing_slot,)).fetchone()[0]
+        active = conn.execute("SELECT id_franja FROM public.cita WHERE id_franja=%s "
+                              "AND estado <> 'cancelada'", (racing_slot,)).fetchone()
+    if delete_response.status_code == 200:
+        test.assertFalse(slot_exists)
+        test.assertIsNone(active)
+    else:
+        test.assertTrue(slot_exists)
+        test.assertEqual(active, (racing_slot,))

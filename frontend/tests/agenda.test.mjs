@@ -1,11 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  appointmentDate, appointmentEnd, bookingDateError, isUpcoming, sortedAppointments, todayKey,
+  appointmentDate, appointmentEnd, bookingDateError, canCancelAppointment, canRequestReschedule,
+  isProfessionalAppointmentVisible, isProfessionalRequestVisible, isUpcoming,
+  localDateTimeToUtc, sortedAppointments, todayKey,
 } from '../src/modules/paciente/agenda/agendaModel.js'
 import {
-  AgendaError, bookAppointment, conference, configureAvailability, createAvailability,
-  listAppointments, listAvailability, listSlots, listSpecialists, virtualAccess,
+  AgendaError, acceptAppointment, bookAppointment, cancelAppointment, conference,
+  configureAvailability, createAvailability, createChangeReagenda, createFranjaChange, deleteAvailability,
+  createReagenda, decideCounterproposal, decideReagenda, discardFranjaChange,
+  getCounterproposalSlots, getFranjaChange, getMeetRetirement, getOffice,
+  getAppointmentPayment, getAppointmentTariff, getReagendaSlots, listAppointmentPayments,
+  listAppointments, listAvailability, listCounterproposals,
+  listFranjaChanges, listReagendas, listSlots, listSpecialists, rejectWithCounterproposal,
+  saveAppointmentTariff, saveOffice, uploadAppointmentReceipt, decideAppointmentPayment,
+  paymentReceiptUrl, virtualAccess,
 } from '../src/services/agenda.js'
 
 test('citas y fechas usan instantes y horas devueltas, sin horario local ficticio', () => {
@@ -37,23 +46,174 @@ test('cliente usa Bearer, zona, ids reales y rutas de lectura/escritura', async 
     await listAvailability('token-sintetico', '2030-06-03', '2030-06-10')
     await createAvailability('token-sintetico', { tipo: 'fecha', fecha: '2030-06-03' })
     await configureAvailability('token-sintetico', 9, { modalidades: ['virtual'] })
-    assert.equal(calls.length, 9)
+    await deleteAvailability('token-sintetico', 9)
+    assert.equal(calls.length, 10)
     assert.ok(calls.every(call => call.options.headers.Authorization === 'Bearer token-sintetico'))
     assert.match(calls[1].url, /limite=100/)
     assert.match(calls[2].url, /id_especialista=31/)
     assert.match(calls[2].url, /zona_horaria=America%2FMexico_City/)
     assert.equal(calls[3].options.method, 'POST')
     assert.equal(calls[8].options.method, 'PUT')
+    assert.equal(calls[9].options.method, 'DELETE')
     assert.ok(calls.every(call => !call.url.includes('token-sintetico')))
   } finally { globalThis.fetch = saved }
 })
 
 test('conflictos y cortes de red no se presentan como reservas confirmadas', async () => {
   const saved = globalThis.fetch
+  let attempts = 0
   try {
     globalThis.fetch = async () => ({ ok: false, status: 409, json: async () => ({ detail: 'El horario ya no está disponible.' }) })
     await assert.rejects(() => bookAppointment('demo', {}), failure => failure instanceof AgendaError && failure.status === 409)
-    globalThis.fetch = async () => { throw new Error('network') }
+    globalThis.fetch = async () => { attempts += 1; throw new Error('network') }
     await assert.rejects(() => bookAppointment('demo', {}), failure => failure instanceof AgendaError && failure.status === 0 && failure.message.includes('Consulta tus citas'))
+    assert.equal(attempts, 1, 'una escritura con respuesta incierta no se reintenta automáticamente')
+  } finally { globalThis.fetch = saved }
+})
+
+test('acciones visibles respetan estados y plazos inclusivos del backend', () => {
+  const now = Date.parse('2030-06-03T09:00:00Z')
+  const start = '2030-06-03T15:00:00Z'
+  assert.equal(canCancelAppointment({ estado: 'confirmada', inicio_utc: start }, now), true)
+  assert.equal(canCancelAppointment({ estado: 'confirmada', inicio_utc: '2030-06-03T10:59:59Z' }, now), false)
+  assert.equal(canCancelAppointment({ estado: 'pendiente', inicio_utc: start, solicitud_vence: '2030-06-03T10:00:00Z' }, now), true)
+  assert.equal(canCancelAppointment({ estado: 'pendiente', inicio_utc: start, solicitud_vence: '2030-06-03T08:59:59Z' }, now), false)
+  assert.equal(canCancelAppointment({ estado: 'pendiente_pago', inicio_utc: start, pago_vence: '2030-06-03T10:00:00Z' }, now), true)
+  assert.equal(canCancelAppointment({ estado: 'pendiente_pago', inicio_utc: start, pago_vence: '2030-06-03T08:59:59Z' }, now), false)
+  assert.equal(canRequestReschedule({ estado: 'confirmada', inicio_utc: '2030-06-03T15:00:00Z' }, 'paciente', now), true)
+  assert.equal(canRequestReschedule({ estado: 'confirmada', inicio_utc: '2030-06-03T14:59:59Z' }, 'paciente', now), false)
+  assert.equal(canRequestReschedule({ estado: 'pendiente', inicio_utc: start }, 'paciente', now), false)
+  assert.equal(localDateTimeToUtc('2030-06-03', '15:00'), new Date('2030-06-03T15:00:00').toISOString())
+  assert.equal(localDateTimeToUtc('2030-02-30', '15:00'), '')
+})
+
+test('la agenda profesional oculta canceladas y solicitudes vencidas sin tocar vigentes', () => {
+  const now = Date.parse('2030-06-03T09:00:00Z')
+  const start = '2030-06-03T15:00:00Z'
+  assert.equal(isProfessionalAppointmentVisible({ estado: 'cancelada', inicio_utc: start }, now), false)
+  assert.equal(isProfessionalAppointmentVisible({ estado: 'pendiente', inicio_utc: start,
+    solicitud_vence: '2030-06-03T08:59:59Z' }, now), false)
+  assert.equal(isProfessionalAppointmentVisible({ estado: 'pendiente', inicio_utc: start,
+    solicitud_vence: '2030-06-03T09:00:01Z' }, now), true)
+  assert.equal(isProfessionalAppointmentVisible({ estado: 'pendiente_pago', inicio_utc: start,
+    pago_vence: '2030-06-03T08:59:59Z' }, now), false)
+  assert.equal(isProfessionalAppointmentVisible({ estado: 'confirmada', inicio_utc: start }, now), true)
+  assert.equal(isProfessionalAppointmentVisible({ estado: 'completada', inicio_utc: start }, now), true)
+  assert.equal(isProfessionalRequestVisible({ estado: 'rechazada' }, now), false)
+  assert.equal(isProfessionalRequestVisible({ estado: 'cancelada' }, now), false)
+  assert.equal(isProfessionalRequestVisible({ estado: 'pendiente', inicio_utc: start,
+    solicitud_vence: '2030-06-03T08:00:00Z' }, now), false)
+  assert.equal(isProfessionalRequestVisible({ estado: 'pendiente', inicio_utc: start,
+    solicitud_vence: '2030-06-03T10:00:00Z' }, now), true)
+})
+
+test('cliente de pagos mantiene Bearer, tarifa, decisiones versionadas y comprobantes multipart privados', async () => {
+  const savedFetch = globalThis.fetch
+  const savedCreate = URL.createObjectURL
+  const calls = []
+  URL.createObjectURL = () => 'blob:comprobante-sintetico'
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url, options })
+    if (new URL(url).pathname.includes('/comprobante/')) {
+      return { ok: true, blob: async () => new Blob(['bytes privados'], { type: 'image/png' }) }
+    }
+    return { ok: true, json: async () => ({}) }
+  }
+  try {
+    await getAppointmentTariff('token-privado')
+    await saveAppointmentTariff('token-privado', 15050)
+    await listAppointmentPayments('token-privado')
+    await getAppointmentPayment('token-privado', 27)
+    const file = new Blob(['PNG'], { type: 'image/png' })
+    await uploadAppointmentReceipt('token-privado', 27, file)
+    await decideAppointmentPayment('token-privado', 27, { accion: 'pedir_otro', version: 2, motivo: 'No es legible' })
+    assert.equal(await paymentReceiptUrl('token-privado', 27, 2), 'blob:comprobante-sintetico')
+
+    assert.equal(calls.length, 7)
+    assert.ok(calls.every(call => call.options.headers.Authorization === 'Bearer token-privado'))
+    assert.ok(calls.every(call => !call.url.includes('token-privado')))
+    assert.deepEqual(calls.slice(0, 6).map(call => [new URL(call.url).pathname, call.options.method]), [
+      ['/api/agenda/tarifa', undefined], ['/api/agenda/tarifa', 'PUT'],
+      ['/api/agenda/pagos', undefined], ['/api/agenda/citas/27/pago', undefined],
+      ['/api/agenda/citas/27/pago/comprobante', 'POST'], ['/api/agenda/citas/27/pago', 'PATCH'],
+    ])
+    assert.equal(JSON.parse(calls[1].options.body).precio_centavos, 15050)
+    assert.ok(calls[4].options.body instanceof FormData)
+    assert.equal(calls[4].options.headers['Content-Type'], undefined, 'el navegador fija boundary para multipart')
+    assert.deepEqual(JSON.parse(calls[5].options.body), { accion: 'pedir_otro', version: 2, motivo: 'No es legible' })
+    assert.match(new URL(calls[6].url).pathname, /comprobante\/2$/)
+  } finally {
+    globalThis.fetch = savedFetch
+    URL.createObjectURL = savedCreate
+  }
+})
+
+test('cliente de agenda cubre decisiones, cancelación, reagendas y cambios de franja', async () => {
+  const saved = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, options })
+    return { ok: true, json: async () => ({}) }
+  }
+  try {
+    await acceptAppointment('token-privado', 4)
+    await cancelAppointment('token-privado', 4)
+    await getMeetRetirement('token-privado', 4)
+    await listCounterproposals('token-privado')
+    await decideCounterproposal('token-privado', 5, 'aceptar')
+    await getCounterproposalSlots('token-privado', 4, '2030-06-03', '2030-06-05', 'America/Mexico_City')
+    const proposal = { motivo: 'Cambio de horario', tipo: 'bloque', inicio_utc: '2030-06-03T15:00:00Z' }
+    await rejectWithCounterproposal('token-privado', 4, proposal)
+    await listReagendas('token-privado')
+    await getReagendaSlots('token-privado', 4, '2030-06-03', '2030-06-05', 'America/Mexico_City')
+    const reschedule = { inicio_utc: '2030-06-03T15:00:00Z' }
+    await createReagenda('token-privado', 4, reschedule)
+    await decideReagenda('token-privado', 9, 'rechazar')
+    await getOffice('token-privado')
+    await saveOffice('token-privado', { ubicacion: 'Consultorio norte', direccion: 'Calle 10' })
+    const change = { hora_inicio: '10:00', hora_fin: '13:00', duracion_minutos: 60 }
+    await createFranjaChange('token-privado', 8, change)
+    await getFranjaChange('token-privado', 12)
+    await listFranjaChanges('token-privado', 8)
+    await createChangeReagenda('token-privado', 12, { id_cita: 4, ...reschedule })
+    await discardFranjaChange('token-privado', 12)
+
+    assert.equal(calls.length, 18)
+    assert.ok(calls.every(call => call.options.headers.Authorization === 'Bearer token-privado'))
+    assert.ok(calls.every(call => !call.url.includes('token-privado')))
+    assert.deepEqual(calls.slice(0, 5).map(call => [new URL(call.url).pathname, call.options.method]), [
+      ['/api/agenda/citas/4/aceptar', 'POST'],
+      ['/api/agenda/citas/4/cancelar', 'POST'],
+      ['/api/agenda/citas/4/retiro-meet', undefined],
+      ['/api/agenda/contrapropuestas', undefined],
+      ['/api/agenda/contrapropuestas/5/aceptar', 'POST'],
+    ])
+    assert.deepEqual(calls.map(call => [new URL(call.url).pathname, call.options.method]), [
+      ['/api/agenda/citas/4/aceptar', 'POST'],
+      ['/api/agenda/citas/4/cancelar', 'POST'],
+      ['/api/agenda/citas/4/retiro-meet', undefined],
+      ['/api/agenda/contrapropuestas', undefined],
+      ['/api/agenda/contrapropuestas/5/aceptar', 'POST'],
+      ['/api/agenda/citas/4/horarios-propuesta', undefined],
+      ['/api/agenda/citas/4/rechazar', 'POST'],
+      ['/api/agenda/reagendas', undefined],
+      ['/api/agenda/citas/4/horarios-reagenda', undefined],
+      ['/api/agenda/citas/4/reagendas', 'POST'],
+      ['/api/agenda/reagendas/9/rechazar', 'POST'],
+      ['/api/agenda/consultorio', undefined],
+      ['/api/agenda/consultorio', 'PUT'],
+      ['/api/agenda/franjas/8/cambios', 'POST'],
+      ['/api/agenda/cambios-franja/12', undefined],
+      ['/api/agenda/franjas/8/cambios', undefined],
+      ['/api/agenda/cambios-franja/12/reagendas', 'POST'],
+      ['/api/agenda/cambios-franja/12/descartar', 'POST'],
+    ])
+    assert.match(calls[5].url, /zona_horaria=America%2FMexico_City/)
+    assert.deepEqual(JSON.parse(calls[6].options.body), proposal)
+    assert.deepEqual(JSON.parse(calls[9].options.body), reschedule)
+    assert.deepEqual(JSON.parse(calls[12].options.body), { ubicacion: 'Consultorio norte', direccion: 'Calle 10' })
+    assert.deepEqual(JSON.parse(calls[13].options.body), change)
+    assert.deepEqual(JSON.parse(calls[16].options.body), { id_cita: 4, ...reschedule })
+    assert.equal(calls[17].options.method, 'POST')
   } finally { globalThis.fetch = saved }
 })

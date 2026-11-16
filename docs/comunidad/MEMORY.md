@@ -1,8 +1,8 @@
 # Memoria: Comunidad y Facebook
 
 ## Estado actual
-- 11 nov 2026: incorporado develop `8f518b1` en `integracion/facebook-comunidad`; posteriormente el usuario autoriza expresamente publicar el resultado en develop.
-- Código `bd435e0` publicado en `origin/develop` por avance fast-forward desde `8f518b1`, sin force ni reescritura. Main y la carpeta original permanecen intactos.
+- Publicación anterior en `origin/develop`: `7c363db`; autorización nueva del 12 nov para publicar Foro/moderación, reanudada el 16 nov tras reinicio del entorno.
+- Integrados `f631555` y `9c29332` (Actividades/pagos, agenda 2B, chatbot y PDF) sin reescribir módulos del equipo; main y carpeta original intactos. Push final pendiente de comprobación.
 - Comunidad paciente abre Facebook y Foro; Testimonios retirado. Nutrióloga tiene además Moderación. Seis iniciales y carga progresiva de seis en Facebook.
 - Admin y nutrióloga activa fijan/desfijan hasta tres para todos; PostgreSQL guarda selección/auditoría, nunca tokens.
 - Añadida migración aditiva 008 y bootstrap Docker 14. 11 nov 2026: aplicada también a la base local existente (volumen previo sin tablas) junto al resto del esquema necesario, sin borrar el volumen ni tocar `schedule_db`.
@@ -13,7 +13,7 @@
 - Migración 016 y bootstrap 19 añaden Foro y actor de auditoría (Admin/Nutrióloga). Aplicada local tras respaldo externo `nura-foro-backup-20261112`, sin tocar agenda; dos roles demo con acentos dañados corregidos.
 - Pruebas antes/después PASS: build/lint/smoke, 35 Facebook; base HEAD 15 integración (1 omitida), actual 25 con dos scripts Edge y regresión cursos/diario; 109+1 agenda, 3 Node. Local: Meta real, paciente/nutrióloga, Foro vacío y logout OK.
 - Moderación: migración 017/Docker 20 aplicada local con respaldo externo `nura-moderacion-backup-20261112`; conserva agenda/contenido/fijadas por huella. `migrate_moderacion.py` y `migrate_foro.py` aplican el mismo plan explícito 008/016/017.
-- Última verificación: baseline 25 integración (1 omitida), posterior 37 con tres scripts Edge + build/lint/smoke/35 Facebook PASS. Local: Meta real, permisos moderación (solo nutrióloga), pestañas y logout de paciente/nutrióloga/psicóloga OK.
+- 16 nov: build/lint/smoke/35 Facebook, 38 integración con tres scripts Edge y regresión 25 cursos/PDF, Actividades/pagos, diario y reseñas PASS. Agenda: 156 Python + 7 Node PASS. Sin migraciones nuevas a la base local durante la publicación.
 
 ## Decisiones tomadas
 - Trabajar según `requirements.md` y `tasks.md`; documentar antes de programar.
@@ -26,7 +26,7 @@
 - Guía de clienta en `docs/GUIA_FACEBOOK_CLIENTA.md`; operación/token/pruebas en `docs/FACEBOOK.md`.
 - Se conservó el historial del equipo al promover la integración verificada a develop con autorización explícita; main sigue fuera del alcance.
 - Conflictos resueltos sumando routers Reseñas/Comunidad, panel Admin con ambas secciones y paciente con Actividades + Comunidad.
-- Pruebas propias adaptadas al login unificado y esquema 011–015; no modificar módulos del equipo para recuperar comportamientos antiguos.
+- Pruebas propias usan esquema de cursos hasta 021, Google sintético para vinculación y Drive simulado. Instalar requirements (incluido fpdf2); no modificar módulos del equipo para recuperar comportamientos antiguos.
 
 ## Errores a evitar
 - No confundir seis iniciales con seis como límite total ni prometer seis si no hay suficientes.
@@ -36,3 +36,4 @@
 - No tocar la agenda, el merge original ni datos reales para ejecutar pruebas.
 - No activar Require App Secret en Meta antes de configurar/probar proof; no prometer token irrevocable.
 - Para Edge, Vite y fixture deben coincidir en puerto; nunca usar el fixture como API del producto.
+- Un timeout no es PASS: repetir con diagnóstico y margen suficiente, comprobar limpieza del contenedor propio; no tocar `NURApostgres`.

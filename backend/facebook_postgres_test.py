@@ -64,7 +64,8 @@ class FacebookPostgresTests(unittest.TestCase):
                          "013_talleres_comentarios.sql", "014_talleres_orden.sql", "015_talleres_palabras_clave.sql",
                          "008_comunidad_facebook.sql", "016_comunidad_foro.sql", "017_foro_moderacion.sql",
                          "016_integrar_postulaciones.sql", "017_actividades_tipo_cupos.sql", "018_actividades_costo_acceso.sql",
-                         "019_actividades_reserva_pago.sql", "020_actividades_comprobantes.sql"):
+                         "019_actividades_reserva_pago.sql", "020_actividades_comprobantes.sql",
+                         "021_taller_dossier.sql"):
                 conn.execute((ROOT / "migrations" / name).read_text(encoding="utf-8"))
             conn.execute("INSERT INTO public.admins (id_admin, nombre, correo, contrasena) VALUES (77, %s, %s, %s)",
                          ("Administración prueba", "admin@nura-demo.com", HASHER.hash(PASSWORD)))
@@ -275,7 +276,10 @@ class FacebookPostgresTests(unittest.TestCase):
                 server.wait(timeout=10)
 
     def test_talleres_regression(self):
-        result = subprocess.run([sys.executable, "taller_smoke_test.py"], cwd=ROOT, env=os.environ.copy(), timeout=120,
+        # Esta suite comprueba tanto la vinculación exigida como el fallback sin Google;
+        # no depender de que el .env privado del equipo tenga un cliente configurado.
+        env = {**os.environ, "GOOGLE_CLIENT_ID": "cliente-sintetico.apps.googleusercontent.com", "DRIVE_MODE": "mock"}
+        result = subprocess.run([sys.executable, "taller_smoke_test.py"], cwd=ROOT, env=env, timeout=480,
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 

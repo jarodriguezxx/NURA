@@ -7,6 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_auth_db, get_db
+from app.plazos_citas import VIGENCIA_SOLICITUD
 from app.security import Patient, patient_identity
 from app.zonas import hora_local_a_utc, validar_zona_iana
 
@@ -57,17 +58,25 @@ async def consultar_horarios(
 
         result = await db.execute(text("""
             WITH bloques AS (
-                SELECT f.id_franja, f.duracion_minutos, f.modalidades, f.ubicacion, f.direccion,
+                SELECT f.id_franja, f.duracion_minutos,
+                       CASE WHEN consultorio.id_especialista IS NOT NULL
+                            THEN ARRAY['presencial', 'virtual']::text[]
+                            ELSE ARRAY['virtual']::text[] END AS modalidades,
+                       consultorio.ubicacion, consultorio.direccion,
                        paso.inicio AS inicio_utc,
                        paso.inicio + f.duracion_minutos * interval '1 minute' AS fin_utc
                 FROM public.franja_disponibilidad f
+                LEFT JOIN public.consultorio_especialista consultorio
+                    ON consultorio.id_especialista = f.id_especialista
                 CROSS JOIN LATERAL generate_series(
                     f.inicio_utc,
                     f.fin_utc - f.duracion_minutos * interval '1 minute',
                     f.duracion_minutos * interval '1 minute'
                 ) AS paso(inicio)
                 WHERE f.id_especialista = :id
-                  AND f.modalidades IS NOT NULL
+                  AND f.reservable = true
+                  AND NOT EXISTS (SELECT 1 FROM public.cambio_franja cf
+                      WHERE cf.id_franja=f.id_franja AND cf.estado IN ('pendiente','revision'))
                   AND f.inicio_utc < :fin AND f.fin_utc > :inicio
                   AND NOT EXISTS (
                       SELECT 1 FROM public.disponibilidad d
@@ -93,7 +102,7 @@ async def consultar_horarios(
             ORDER BY b.inicio_utc, b.id_franja
             LIMIT :limite
         """), {"id": id_especialista, "paciente": identity.patient_id, "inicio": inicio,
-                "fin": fin, "ahora": ahora, "limite": MAX_HORARIOS + 1})
+                "fin": fin, "ahora": ahora + VIGENCIA_SOLICITUD, "limite": MAX_HORARIOS + 1})
         rows = result.mappings().all()
     except (SQLAlchemyError, OSError):
         raise HTTPException(503, "No se pudieron consultar los horarios. Verifica las bases y la migración 005.") from None

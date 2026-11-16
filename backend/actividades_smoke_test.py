@@ -28,10 +28,15 @@ def run():
             conn.execute("""CREATE TABLE usuario(id_usuario integer PRIMARY KEY, nombre text, correo text, tipo text);
                 INSERT INTO usuario VALUES (1,'Paciente A','a@example.invalid','Paciente'),
                 (2,'Paciente B','b@example.invalid','Paciente'), (3,'Especialista','c@example.invalid','Nutrióloga'), (4,'Otra especialista','d@example.invalid','Nutrióloga')""")
+            # Activities/resources are shared by Google email: test patients are linked and
+            # the linking table exists so the Google-account requirement can be evaluated.
+            conn.execute("""CREATE TABLE cuenta_social(id_usuario integer NOT NULL, proveedor text, sujeto_proveedor text);
+                INSERT INTO cuenta_social VALUES (1,'google','google-1'), (2,'google','google-2')""")
             for migration in ("005_talleres.sql", "006_talleres_recursos.sql", "007_talleres_ediciones.sql",
                               "011_talleres_solicitudes.sql", "012_talleres_fichas.sql",
                               "013_talleres_comentarios.sql", "014_talleres_orden.sql", "017_actividades_tipo_cupos.sql",
-                              "018_actividades_costo_acceso.sql", "019_actividades_reserva_pago.sql", "020_actividades_comprobantes.sql"):
+                              "018_actividades_costo_acceso.sql", "019_actividades_reserva_pago.sql", "020_actividades_comprobantes.sql",
+                              "021_taller_dossier.sql"):
                 conn.execute((BASE / "migrations" / migration).read_text(encoding="utf-8"))
             for activity_id, state, shift, capacity in ((10, "Publicado", 2, 5), (11, "Borrador", 2, 5),
                                                         (12, "Cerrado", 2, 5), (13, "Publicado", -2, 5),

@@ -89,6 +89,14 @@ def run():
             "Access-Control-Request-Headers": "content-type",
         })
         assert status == 200 and headers["Access-Control-Allow-Origin"] == "http://localhost:5173"
+        # PUT is the preflighted method of the ficha reorder endpoint: without it the
+        # browser blocks the request before it ever reaches the API.
+        status, _, _ = call("/workshops/1/activities/order", method="OPTIONS", headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Headers": "authorization, content-type",
+        })
+        assert status == 200, "El preflight CORS de PUT debe responder 200"
         assert "Access-Control-Allow-Origin" not in call(
             "/health", headers={"Origin": "https://example.com"},
         )[2]

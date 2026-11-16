@@ -118,15 +118,15 @@ El worker debe ejecutarse **fuera** de Uvicorn: no mantiene transacciones abiert
 | CLI | `worker_meet.py` | Worker de la cola Meet |
 | CLI | `vincular_paciente.py` | Diagnóstico y creación explícita del vínculo |
 | CLI | `autorizar_google.py` | Consentimiento OAuth y comprobación del token |
-| CLI | `probar_google_meet.py` | Prueba técnica controlada de Meet |
+| CLI de prueba | `test/probar_google_meet.py` | Prueba técnica controlada de Meet |
 | Migraciones | `backend/migrations/005_schedule_franjas.sql` | Tabla de franjas |
 | Migraciones | `backend/migrations/006_patient_usuario_unico.sql` | Unicidad del vínculo de paciente |
 | Migraciones | `backend/migrations/007_citas_reserva.sql` | Reservas, estados y exclusiones |
 | Instalación nueva | `docker-init/08-schedule_franjas.sql` | Equivalente a 005 |
 | Instalación nueva | `docker-init/09-patient_usuario_unico.sql` | Equivalente a 006 |
 | Instalación nueva | `docker-init/10-citas_reserva.sql` | Equivalente a 007 |
-| Pruebas | `test_*.py` (12 módulos) | Contratos, identidad, zonas, citas, Meet |
-| Pruebas PostgreSQL | `test_postgres_isolated.py` y `pruebas_*_postgres.py` | Migraciones, concurrencia y SQL directo |
+| Pruebas | `test/test_*.py` | Contratos, identidad, zonas, citas, Meet |
+| Pruebas PostgreSQL | `test/test_postgres_isolated.py` y `test/pruebas_*_postgres.py` | Migraciones, concurrencia y SQL directo |
 | Documentación | `README.md`, `REQUIREMENTS.md`, `TASKS.md`, `MEMORY.md`, `GOOGLE_MEET.md`, `REPORT.md` | Contrato, requisitos, seguimiento y operación |
 
 ### 4.2 Archivos modificados
@@ -482,10 +482,10 @@ Documentación interactiva: `http://127.0.0.1:8001/docs`.
 
 ```powershell
 # Pruebas del microservicio
-..\.venv\Scripts\python.exe -m unittest discover -v
+..\.venv\Scripts\python.exe -m unittest discover -s test -t . -v
 
 # PostgreSQL aislado (requiere Docker)
-..\.venv\Scripts\python.exe -m unittest -v test_postgres_isolated
+..\.venv\Scripts\python.exe -m unittest -v test.test_postgres_isolated
 
 # Smoke test del backend
 cd ..
@@ -504,7 +504,7 @@ npm --prefix frontend run lint
 
 - **108 pruebas** en total.
 - Cobertura de: JWT y roles, vínculo de paciente, provisión, excepciones, zonas IANA, repeticiones, franjas, horarios, citas, cola Meet, OAuth y cliente de Google.
-- `test_postgres_isolated.py`: crea un contenedor PostgreSQL propio, aplica migraciones 004–007 y las inicializaciones equivalentes, prueba persistencia, resultados parciales, fallos, concurrencia, SQL directo y expiración/confirmación de Meet con cliente simulado.
+- `test/test_postgres_isolated.py`: crea un contenedor PostgreSQL propio, aplica migraciones 004–007 y las inicializaciones equivalentes, prueba persistencia, resultados parciales, fallos, concurrencia, SQL directo y expiración/confirmación de Meet con cliente simulado.
 - Smoke test, build y lint pasan.
 - Única advertencia conocida: deprecación futura de Starlette/httpx; no afecta resultados.
 
@@ -583,7 +583,7 @@ Incidencias de la ronda:
 | `backend/schedule_service/worker_meet.py` | Confirmación de citas virtuales |
 | `backend/schedule_service/vincular_paciente.py` | Provisión de pacientes |
 | `backend/schedule_service/autorizar_google.py` | OAuth de Meet |
-| `backend/schedule_service/probar_google_meet.py` | Prueba técnica controlada |
+| `backend/schedule_service/test/probar_google_meet.py` | Prueba técnica controlada |
 | `D:\NURA-secretos\google\` | Credenciales y token (nunca versionar) |
 
 ### B. Comandos de referencia rápida
@@ -596,8 +596,8 @@ Incidencias de la ronda:
 ..\.venv\Scripts\python.exe worker_meet.py --token "<token>" --una-vez
 
 # Pruebas
-..\.venv\Scripts\python.exe -m unittest discover -v
-..\.venv\Scripts\python.exe -m unittest -v test_postgres_isolated
+..\.venv\Scripts\python.exe -m unittest discover -s test -t . -v
+..\.venv\Scripts\python.exe -m unittest -v test.test_postgres_isolated
 
 # Vinculación
 ..\.venv\Scripts\python.exe vincular_paciente.py --id-usuario 8 --aplicar

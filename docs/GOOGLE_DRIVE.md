@@ -62,9 +62,58 @@ Con `auto` y sin credenciales, la demo siempre arranca en `mock`: nunca truena p
 - Vista previa en línea: los endpoints `GET .../resources/{id}/archivo` y `GET .../evidencias/{id}/archivo` descargan el archivo desde Drive y lo sirven por HTTP validando el **JWT en el encabezado** (jamás en la query string). El frontend usa esos bytes para mostrar las imágenes PNG/JPG dentro de la aplicación; en modo `mock` devuelven un PNG/PDF generado localmente.
 - Renombrar un recurso de tipo archivo actualiza también el nombre en Drive (mejor esfuerzo: si Drive falla, el enlace guardado sigue siendo válido y solo difiere el nombre cosmético).
 
+## Permisos de visualización
+
+Los enlaces `webViewLink` guardados (`drive_enlace`) funcionan fuera de la app gracias a
+permisos de lector que el backend administra con la API (idempotentes: se listan antes de
+crear; best-effort: un fallo de Drive nunca rompe la petición, porque la vista previa por
+proxy sigue funcionando; no-op en modo `mock`):
+
+| Contenido | Permiso |
+| --- | --- |
+| Recurso en ficha con `vista_previa` | **"Cualquiera con el enlace"** (lector): la visitante de la vista previa no está inscrita y el proxy la rechazaría. |
+| Recurso en ficha sin vista previa | **Lector por correo** de cada paciente inscrita: se otorga al servirle el curso o el recurso (lazy) y se revoca al retirarla del taller. |
+| Evidencia subida por la paciente | **Lector por correo** de la dueña, al subir y al verla: puede abrir su propio archivo desde "Mis actividades". |
+
+Para que el permiso por correo siempre funcione, acceder a un taller inscrito, sus recursos
+y el envío de evidencias **requiere que la cuenta del paciente esté vinculada a Google**
+(`public.cuenta_social`): el backend responde 403 con instrucciones si no lo está. La
+salvaguarda es que en modo demo o sin `GOOGLE_CLIENT_ID` el requisito no se aplica (no
+habría forma de vincular). Las especialistas están exentas; catálogo, vista previa y
+solicitud de ingreso quedan abiertos.
+
+## Dossier del curso (auditoría)
+
+Cada curso puede generar un **PDF de auditoría** — «Dossier del curso.pdf» — que vive en la
+propia carpeta del taller (`NURA/<taller>/`) y documenta todo su contenido: los **datos del
+curso** (exactamente los campos rellenables de `TallerForm.jsx`, en el mismo orden y con las
+mismas etiquetas; los condicionales del formulario se respetan — ponente solo en Conferencia,
+fechas/sesiones/hora solo fuera de la modalidad mixta, sede o enlace según modalidad — y los
+campos que quedaron vacíos se **omiten**, no se imprimen con «—»; sin datos extra como quién
+creó el taller), el calendario por sesión cuando la modalidad es mixta, fichas **en su orden
+actual** con sus recursos y conteo de evidencias, participantes inscritas, solicitudes
+pendientes y el detalle de cada evidencia (quién, qué archivo, cuándo y su comentario).
+
+Reglas del dossier:
+
+- **Se reescribe siempre el mismo archivo** (`drive_file_id` guardado en
+  `taller.export_drive_file_id`): el enlace nunca cambia y Drive conserva las versiones
+  anteriores. La fecha de la última generación queda en `export_generada_en`.
+- **Regeneración automática y best-effort**: se reconstruye al crear/editar/eliminar/reordenar
+  fichas, al tocar recursos, al editar el taller (incluido cerrarlo), al enviar/editar/borrar
+  evidencias y al decidir o retirar inscripciones. Un fallo de Drive **nunca bloquea** la
+  edición (solo se registra en el log).
+- **Botón "Exportar a PDF"** en la ficha del curso para regenerarlo a mano (es el reintento);
+  disponible en cualquier estado, incluso en un curso **Cerrado**: genera el documento es una
+  lectura, no una edición congelada.
+- **Sin permisos de compartido**: contiene datos personales de pacientes, así que vive
+  únicamente en el Drive de la cuenta que autorizó la app.
+- La **nueva edición** (duplicado de un curso) nace **sin** dossier, sin carpeta y sin
+  inscripciones: su documento se genera la primera vez que algo cambia en ella.
+
 ## Límites conocidos
 
-- **Enlaces de pacientes en la demo**: `demo@nura.com` no es cuenta Google, así que "Abrir en Drive" no abre para ellas. Ya no bloquea la demo porque las **imágenes** (recursos y evidencias) se previsualizan en línea a través del proxy autenticado; siguen sin verse en línea los **PDF** (solo enlace) y cualquier archivo no imagen.
+- **Enlaces de pacientes en la demo**: `demo@nura.com` no es cuenta Google, así que "Abrir en Drive" no abre para ellas. Ya no bloquea la demo porque las **imágenes** (recursos y evidencias) se previsualizan en línea a través del proxy autenticado; siguen sin verse en línea los **PDF** (solo enlace) y cualquier archivo no imagen. Además, si el acceso con Google está configurado, el requisito de vinculación de la sección anterior orienta a las pacientes a vincular su cuenta.
 - **Refresh token en Testing**: las apps en modo Testing expiran el token a los **7 días**. Vuelve a correr `autorizar_drive.py` y actualizar `.env`.
 - **Archivos simulados**: en modo `mock` los IDs empiezan con `mock-` y no existen en Google; si más adelante pasas a `real`, esos registros quedan como evidencia de la demo (borrarlos desde la UI, no desde Drive).
 

@@ -1,7 +1,7 @@
 """Casos de reserva que se ejecutan dentro del contenedor de test_postgres_isolated."""
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from threading import Barrier
 
 import psycopg
@@ -94,6 +94,8 @@ def verificar_citas(test, client, config, headers, ahora):
     especialista = headers(7, "Nutrióloga")
     ruta = "/api/agenda/citas"
     franjas(client, headers)
+    test.assertEqual(client.put("/api/agenda/consultorio", headers=especialista,
+                               json={"ubicacion": "Consultorio Norte", "direccion": "Calle Salud 12"}).status_code, 200)
 
     catalog = client.get('/api/agenda/especialistas', headers=paciente)
     test.assertEqual(catalog.status_code, 200, catalog.text)
@@ -113,7 +115,8 @@ def verificar_citas(test, client, config, headers, ahora):
     primera = reserva(client, paciente, "2030-08-05T15:00:00Z")
     test.assertEqual(primera.status_code, 201, primera.text)
     datos = primera.json()
-    test.assertEqual(datos["estado"], "confirmada")
+    test.assertEqual(datos["estado"], "pendiente")
+    test.assertEqual(client.post(f"{ruta}/{datos['id_cita']}/aceptar", headers=especialista).json()["estado"], "confirmada")
     test.assertEqual((datos["ubicacion"], datos["direccion"]),
                      ("Consultorio Norte", "Calle Salud 12"))
     test.assertEqual(datos["inicio_local"], "2030-08-05T09:00:00-06:00")
@@ -123,8 +126,8 @@ def verificar_citas(test, client, config, headers, ahora):
     # Misma paciente, otra especialista, mismo instante: conflicto de paciente.
     test.assertEqual(reserva(client, otro, "2030-08-05T15:00:00Z").status_code, 409)
     test.assertEqual(reserva(client, paciente, "2030-08-05T15:00:00Z", especialista=32).status_code, 409)
-    # Modalidad no habilitada en la franja presencial de la psicóloga.
-    test.assertEqual(reserva(client, otro, "2030-08-05T15:00:00Z", "virtual", 32).status_code, 409)
+    # Sin consultorio no se admite presencial, aunque antes la franja lo indicara.
+    test.assertEqual(reserva(client, otro, "2030-08-05T15:00:00Z", "presencial", 32).status_code, 409)
 
     detalle = client.get(f"{ruta}/{datos['id_cita']}",
                          params={"zona_horaria": ZONA}, headers=paciente)
@@ -164,11 +167,11 @@ def verificar_citas(test, client, config, headers, ahora):
                 VALUES (94,31,'2030-08-05T15:00:00Z','2030-08-05T16:00:00Z',
                         'presencial','confirmada','Consultorio','Calle')""")
 
-    # Virtual: retiene el bloque sin enlace hasta que el worker confirma.
-    test.assertEqual(reserva(client, paciente, "2030-08-05T18:00:00Z").status_code, 409)
+    # Virtual: espera aceptación y luego retiene el bloque hasta confirmar Meet.
     virtual = reserva(client, paciente, "2030-08-05T18:00:00Z", "virtual")
     test.assertEqual(virtual.status_code, 201, virtual.text)
-    test.assertEqual(virtual.json()["estado"], "preparando")
+    test.assertEqual(virtual.json()["estado"], "pendiente")
+    test.assertEqual(client.post(f"{ruta}/{virtual.json()['id_cita']}/aceptar", headers=especialista).json()["estado"], "preparando")
     test.assertEqual(reserva(client, otro, "2030-08-05T18:00:00Z").status_code, 409)
     test.assertEqual(client.get(f"{ruta}/{virtual.json()['id_cita']}/conferencia",
                                 headers=paciente).status_code, 409)
@@ -187,6 +190,7 @@ def verificar_citas(test, client, config, headers, ahora):
     # Reintento y recuperación tras vencer la ventana de diez minutos.
     recuperable = reserva(client, otro, "2030-08-05T19:00:00Z", "virtual")
     test.assertEqual(recuperable.status_code, 201, recuperable.text)
+    test.assertEqual(client.post(f"{ruta}/{recuperable.json()['id_cita']}/aceptar", headers=especialista).status_code, 200)
     resumen = pasada(config, ClienteFalso(crear=RuntimeError("red")), ahora)
     test.assertEqual(resumen["reintentos"], 1)
     with psycopg.connect(dbname="nura_schedule_test_isolated", **config) as conn:
@@ -200,6 +204,7 @@ def verificar_citas(test, client, config, headers, ahora):
     # Fallo definitivo: libera el horario y no deja una cita vigente.
     fallida = reserva(client, paciente, "2030-08-06T15:00:00Z", "virtual")
     test.assertEqual(fallida.status_code, 201, fallida.text)
+    test.assertEqual(client.post(f"{ruta}/{fallida.json()['id_cita']}/aceptar", headers=especialista).status_code, 200)
     resumen = pasada(config, ClienteFalso(crear=ResultadoMeet("evento-f", "fallida")), ahora)
     test.assertEqual(resumen["canceladas"], 1)
     with psycopg.connect(dbname="nura_schedule_test_isolated", **config) as conn:
@@ -209,3 +214,41 @@ def verificar_citas(test, client, config, headers, ahora):
         "id_especialista": 31, "fecha_inicio": "2030-08-06", "fecha_fin": "2030-08-06",
         "zona_horaria": ZONA}, headers=paciente)
     test.assertEqual([h["inicio_local"][11:16] for h in libres.json()["horarios"]], ["09:00"])
+
+
+def verificar_visibilidad_profesional(test, client, config, headers):
+    """Los registros vencidos/cancelados siguen en paciente y base, no en agenda profesional."""
+    now = datetime.now(timezone.utc)
+    records = [
+        ("cancelada", now + timedelta(days=20), None, None, None),
+        ("pendiente", now + timedelta(days=22), now - timedelta(minutes=1), None, None),
+        ("pendiente", now + timedelta(days=24), now + timedelta(hours=1), None, None),
+        ("pendiente_pago", now + timedelta(days=26), None, "pendiente", now - timedelta(minutes=1)),
+        ("pendiente_pago", now + timedelta(days=28), None, "pendiente", now + timedelta(hours=1)),
+        ("confirmada", now + timedelta(days=30), None, None, None),
+        ("completada", now - timedelta(days=2), None, None, None),
+    ]
+    ids = {}
+    with psycopg.connect(dbname="nura_schedule_test_isolated", **config) as conn:
+        for index, (state, start, request_deadline, payment_state, payment_deadline) in enumerate(records):
+            values = conn.execute("""
+                INSERT INTO public.cita (id_paciente,id_especialista,fecha_inicio,fecha_fin,modalidad,estado,
+                    ubicacion,direccion,solicitud_vence,precio_centavos,estado_pago,pago_vence)
+                VALUES (83,31,%s,%s,'presencial',%s,'Consultorio','Calle 1',%s,
+                    CASE WHEN %s::text IS NULL THEN 0 ELSE 15050 END,
+                    COALESCE(%s,'no_requerido'),%s) RETURNING id_cita
+            """, (start, start + timedelta(hours=1), state, request_deadline,
+                    payment_state, payment_state, payment_deadline)).fetchone()
+            ids[index] = values[0]
+
+    specialist = client.get("/api/agenda/citas", params={"zona_horaria": "UTC", "limite": 100},
+                            headers=headers(7, "Nutrióloga"))
+    patient = client.get("/api/agenda/citas", params={"zona_horaria": "UTC", "limite": 100},
+                         headers=headers(8, "Paciente"))
+    test.assertEqual(specialist.status_code, 200, specialist.text)
+    test.assertEqual(patient.status_code, 200, patient.text)
+    specialist_ids = {item["id_cita"] for item in specialist.json()["citas"]}
+    patient_ids = {item["id_cita"] for item in patient.json()["citas"]}
+    test.assertTrue({ids[2], ids[4], ids[5], ids[6]}.issubset(specialist_ids))
+    test.assertFalse({ids[0], ids[1], ids[3]} & specialist_ids)
+    test.assertTrue(set(ids.values()).issubset(patient_ids))

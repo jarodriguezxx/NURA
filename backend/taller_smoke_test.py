@@ -35,6 +35,11 @@ class DriveFalso:
         self.renombrados = []
         self.ids_archivos = []
         self.hijos = {}  # parent id -> children: real Drive deletes folders with their contents
+        self.publicos = []      # files with an "anyone with the link" reader permission
+        self.correos = []       # (file id, email) reader permissions granted by email
+        self.revocados = []     # revoked permissions (public files or emails)
+        self.dossieres = []     # ("subida"/"reescritura", file id, bytes) of the audit PDF
+        self.dossier_bytes = []
 
     def root_folder(self):
         return "carpeta-nura"
@@ -49,9 +54,23 @@ class DriveFalso:
 
     def upload_file(self, folder_id, nombre, mime, data):
         file_id = "archivo-" + uuid.uuid4().hex[:8]
-        self.subidas.append((folder_id, nombre, mime, len(data)))
-        self.ids_archivos.append(file_id)
         self.hijos.setdefault(folder_id, []).append(file_id)
+        if nombre == talleres_service.NOMBRE_DOSSIER:
+            # The dossier travels in its own channel: every mutation regenerates it,
+            # and the tests below count only the participant/specialist uploads.
+            self.dossieres.append(("subida", file_id, len(data)))
+            self.dossier_bytes.append((file_id, data))
+            return file_id, f"https://drive.google.com/file/d/{file_id}/view"
+        self.ids_archivos.append(file_id)
+        self.subidas.append((folder_id, nombre, mime, len(data)))
+        return file_id, f"https://drive.google.com/file/d/{file_id}/view"
+
+    def update_file(self, file_id, nombre, mime, data):
+        if nombre == talleres_service.NOMBRE_DOSSIER:
+            self.dossieres.append(("reescritura", file_id, len(data)))
+            self.dossier_bytes.append((file_id, data))
+            return file_id, f"https://drive.google.com/file/d/{file_id}/view"
+        self.renombrados.append((file_id, nombre))
         return file_id, f"https://drive.google.com/file/d/{file_id}/view"
 
     def delete_file(self, file_id, silencioso=True):
@@ -73,6 +92,19 @@ class DriveFalso:
     def rename_file(self, file_id, nombre):
         self.renombrados.append((file_id, nombre))
 
+    # Sharing helpers (the real module grants reader permissions by email/public link).
+    def asegurar_lectura_publica(self, file_id):
+        self.publicos.append(file_id)
+
+    def asegurar_lectura_correo(self, file_id, correo):
+        self.correos.append((file_id, correo))
+
+    def quitar_lectura_publica(self, file_id):
+        self.publicos.remove(file_id) if file_id in self.publicos else self.revocados.append(file_id)
+
+    def quitar_lectura_correo(self, file_id, correo):
+        self.revocados.append((file_id, correo))
+
 
 class TallerTests(unittest.TestCase):
     @classmethod
@@ -84,9 +116,14 @@ class TallerTests(unittest.TestCase):
             root_folder=cls.drive.root_folder,
             child_folder=cls.drive.child_folder,
             upload_file=cls.drive.upload_file,
+            update_file=cls.drive.update_file,
             delete_file=cls.drive.delete_file,
             download_file=cls.drive.download_file,
             rename_file=cls.drive.rename_file,
+            asegurar_lectura_publica=cls.drive.asegurar_lectura_publica,
+            asegurar_lectura_correo=cls.drive.asegurar_lectura_correo,
+            quitar_lectura_publica=cls.drive.quitar_lectura_publica,
+            quitar_lectura_correo=cls.drive.quitar_lectura_correo,
         )
         cls.drive_patch.start()
         cls.client = TestClient(app)
@@ -102,6 +139,11 @@ class TallerTests(unittest.TestCase):
         self.drive.carpetas.clear()
         self.drive.renombrados.clear()
         self.drive.ids_archivos.clear()
+        self.drive.dossieres.clear()
+        self.drive.dossier_bytes.clear()
+        self.drive.publicos = []
+        self.drive.correos = []
+        self.drive.revocados = []
         self.correo = None  # last created patient, used to enroll her
 
     # ------------------------------------------------------------- helpers
@@ -128,6 +170,13 @@ class TallerTests(unittest.TestCase):
         registro = self.client.post("/registro", json={"nombre": nombre, "correo": self.correo,
                                                        "password": PASSWORD})
         self.assertEqual(registro.status_code, 201, registro.text)
+        # Activities and resources are shared by Google email, so test patients are linked.
+        with connection() as conn:
+            conn.execute(
+                "INSERT INTO public.cuenta_social(id_usuario, proveedor, sujeto_proveedor) "
+                "SELECT id_usuario, 'google', %s FROM public.usuario WHERE correo = %s",
+                ("google-" + self.correo, self.correo),
+            )
         return self.sesion(self.correo)
 
     def crear_taller(self, token, **campos):
@@ -1109,18 +1158,105 @@ class TallerTests(unittest.TestCase):
         self.assertEqual(cerrado.status_code, 409, cerrado.text)
         self.assertEqual(self.client.get(f"/api/v1/activities/{id_chat}/comments",
                                          headers=self.auth(pendiente)).status_code, 200)
+        # The course is frozen: neither the author nor the specialist edits or removes messages.
+        id_mensaje = self.client.get(f"/api/v1/activities/{id_chat}/comments",
+                                     headers=self.auth(pendiente)).json()[0]["id_comentario"]
+        self.assertEqual(self.client.patch(f"/api/v1/activities/{id_chat}/comments/{id_mensaje}",
+                                           json={"texto": "Edito al historial"},
+                                           headers=self.auth(pendiente)).status_code, 409)
+        self.assertEqual(self.client.delete(f"/api/v1/activities/{id_chat}/comments/{id_mensaje}",
+                                            headers=self.auth(pendiente)).status_code, 409)
 
-        # Deleting the ficha takes its whole conversation with it.
-        with connection() as conn:
-            previos = conn.execute("SELECT count(*) AS n FROM public.taller_comentario "
-                                   "WHERE id_actividad = %s", (id_chat,)).fetchone()["n"]
-        self.assertEqual(previos, 1)
-        self.assertEqual(self.client.delete(f"/api/v1/activities/{id_chat}",
-                                            headers=self.auth(especialista)).status_code, 200)
+        # The closed course is frozen: the ficha (and its conversation) can no longer be deleted.
+        respuesta = self.client.delete(f"/api/v1/activities/{id_chat}", headers=self.auth(especialista))
+        self.assertEqual(respuesta.status_code, 409, respuesta.text)
         with connection() as conn:
             restantes = conn.execute("SELECT count(*) AS n FROM public.taller_comentario "
                                      "WHERE id_actividad = %s", (id_chat,)).fetchone()["n"]
-        self.assertEqual(restantes, 0)
+        self.assertEqual(restantes, 1)
+
+    def test_patient_account_must_be_linked_to_google(self):
+        """Activities and resources are shared by Google email, so an enrolled patient
+        needs her NURA account linked to Google; the API explains how to fix it."""
+        especialista = self.especialista()
+        taller = self.crear_taller(especialista, estado="Publicado")
+        ficha = self.crear_actividad(especialista, taller["id"], estado="Activa")
+        paciente = self.paciente()
+        self.assertEqual(self.inscribir(especialista, taller["id"]).status_code, 200)
+        with connection() as conn:
+            conn.execute("DELETE FROM public.cuenta_social WHERE id_usuario = %s",
+                         (self.id_paciente(),))
+        detalle = self.client.get(f"/api/v1/workshops/{taller['id']}", headers=self.auth(paciente))
+        self.assertEqual(detalle.status_code, 403, detalle.text)
+        self.assertIn("Google", detalle.json()["detail"])
+        envio = self.enviar(paciente, ficha["id_actividad"])
+        self.assertEqual(envio.status_code, 403, envio.text)
+        # Salvaguarda: sin GOOGLE_CLIENT_ID no habría forma de vincular y el requisito no aplica.
+        with patch.dict(os.environ, {"GOOGLE_CLIENT_ID": ""}):
+            detalle = self.client.get(f"/api/v1/workshops/{taller['id']}", headers=self.auth(paciente))
+            self.assertEqual(detalle.status_code, 200, detalle.text)
+
+    def test_dossier_export_documents_and_rewrites_one_file(self):
+        """The audit PDF lives in the course folder, is rewritten in place (same file id)
+        by mutations and by the manual button, works on closed courses and never leaks
+        sharing permissions. A duplicated edition starts without a dossier."""
+        especialista = self.especialista()
+        taller = self.crear_taller(especialista, estado="Publicado", nombre="Dossier Demo")
+        self.crear_actividad(especialista, taller["id"], estado="Activa")
+        paciente = self.paciente()
+        self.assertEqual(self.inscribir(especialista, taller["id"]).status_code, 200)
+
+        # Mutations regenerate the dossier automatically: the ficha created one upload.
+        subidas = [d for d in self.drive.dossieres if d[0] == "subida"]
+        self.assertEqual(len(subidas), 1, self.drive.dossieres)
+        id_archivo = subidas[0][1]
+        documento = dict(self.drive.dossier_bytes)[id_archivo]
+        self.assertTrue(documento.startswith(b"%PDF"), "El dossier debe ser un PDF")
+        with connection() as conn:
+            fila = conn.execute("SELECT export_drive_file_id, export_generada_en "
+                                "FROM public.taller WHERE id_taller = %s", (taller["id"],)).fetchone()
+        self.assertEqual(fila["export_drive_file_id"], id_archivo)
+        self.assertIsNotNone(fila["export_generada_en"])
+
+        # Manual export: no new file, the same one is rewritten in place.
+        antes = len(self.drive.dossieres)
+        exportado = self.client.post(f"/api/v1/workshops/{taller['id']}/dossier", headers=self.auth(especialista))
+        self.assertEqual(exportado.status_code, 200, exportado.text)
+        resultado = exportado.json()
+        self.assertEqual(resultado["dossier"], f"https://drive.google.com/file/d/{id_archivo}/view")
+        self.assertEqual(self.drive.dossieres[antes][0], "reescritura")
+        self.assertEqual(self.drive.dossieres[antes][1], id_archivo)
+        # The audit document contains personal data: it never gets sharing permissions.
+        self.assertNotIn(id_archivo, self.drive.publicos)
+        self.assertNotIn(id_archivo, [c[0] for c in self.drive.correos])
+        # The specialist's detail shows the dossier state; the patient never sees it.
+        detalle = self.client.get(f"/api/v1/workshops/{taller['id']}", headers=self.auth(especialista)).json()
+        self.assertEqual(detalle["dossier"], resultado["dossier"])
+        self.assertIsNotNone(detalle["dossier_generada_en"])
+        prohibido = self.client.get(f"/api/v1/workshops/{taller['id']}", headers=self.auth(paciente))
+        self.assertNotIn("dossier", prohibido.json())
+        self.assertEqual(self.client.post(f"/api/v1/workshops/{taller['id']}/dossier",
+                                          headers=self.auth(paciente)).status_code, 403)
+
+        # A closed course stays exportable: the freeze blocks edits, not audits.
+        cierre = self.client.patch(f"/api/v1/workshops/{taller['id']}",
+                                   json={"estado": "Cerrado"}, headers=self.auth(especialista))
+        self.assertEqual(cierre.status_code, 200, cierre.text)
+        exportado_cerrado = self.client.post(f"/api/v1/workshops/{taller['id']}/dossier",
+                                             headers=self.auth(especialista))
+        self.assertEqual(exportado_cerrado.status_code, 200, exportado_cerrado.text)
+        self.assertEqual(self.drive.dossieres[-1][1], id_archivo)  # still the same file
+
+        # A duplicated edition starts clean: no dossier, no folder, no file id.
+        duplicada = self.client.post(f"/api/v1/workshops/{taller['id']}/edicion", headers=self.auth(especialista))
+        self.assertEqual(duplicada.status_code, 201, duplicada.text)
+        with connection() as conn:
+            fila = conn.execute("SELECT export_drive_file_id, export_generada_en, carpeta_drive_id "
+                                "FROM public.taller WHERE id_taller = %s",
+                                (duplicada.json()["id_taller"],)).fetchone()
+        self.assertIsNone(fila["export_drive_file_id"])
+        self.assertIsNone(fila["export_generada_en"])
+        self.assertIsNone(fila["carpeta_drive_id"])
 
 
 if __name__ == "__main__":

@@ -8,8 +8,8 @@ from fastapi.testclient import TestClient
 from app.database import get_auth_db, get_db, get_patients_db
 from app.horarios import instante_actual, rango_consulta
 from app.main import app
-from test_patient_identity import PatientsDatabase
-from test_security import Database, KEY, Result, token
+from test.test_patient_identity import PatientsDatabase
+from test.test_security import Database, KEY, Result, token
 
 PARAMS = {"id_especialista": 31, "fecha_inicio": "2030-01-07", "fecha_fin": "2030-01-07",
           "zona_horaria": "America/Cancun"}
@@ -76,6 +76,11 @@ class HorariosTests(unittest.TestCase):
         self.assertEqual(r.json()["horarios"][0]["modalidades"], ["virtual", "presencial"])
         self.get({**PARAMS, "id_paciente": 93})
         self.assertEqual(self.schedule.calls[-1]["paciente"], 83)
+
+    def test_consulta_aplica_corte_de_dos_horas(self):
+        app.dependency_overrides[instante_actual] = lambda: datetime(2030, 1, 7, 13, tzinfo=timezone.utc)
+        self.assertEqual(self.get().status_code, 200)
+        self.assertEqual(self.schedule.calls[-1]["ahora"], datetime(2030, 1, 7, 15, tzinfo=timezone.utc))
 
     def test_falta_sesion_vinculo_o_rol_correcto(self):
         self.assertEqual(self.client.get("/api/agenda/horarios", params=PARAMS).status_code, 401)

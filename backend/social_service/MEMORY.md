@@ -1,6 +1,7 @@
 # Memoria: servicio social
 
 ## Estado actual
+- 16 nov: convivencia con develop `9c29332` verificada: 38 integración con tres scripts Edge, cursos/PDF, Actividades/pagos y diario/reseñas PASS; módulos del equipo conservados, sin migraciones locales durante publicación.
 - `app/main.py` está vacío; esta carpeta es una estructura inicial, no una API social operativa.
 - Foro, Facebook, fijadas y moderación tienen backend en la API principal; Testimonios retirado. Reseñas públicas independientes conservadas.
 - 11 nov 2026: `GET /api/facebook/posts` en la API principal sirve seis por lote con cursor firmado y fijadas antiguas por ID. Este esqueleto no se activa.

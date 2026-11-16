@@ -1,4 +1,4 @@
-"""Procesa la cola de preparación de Meet; no crea citas ni cancela reuniones."""
+"""Procesa la preparación de Meet y la cola de retiro de eventos."""
 import argparse
 import asyncio
 import os
@@ -11,6 +11,7 @@ from app.database import AsyncSessionLocal
 from app.google_calendar_auth import GoogleSetupError
 from app.google_meet import GoogleMeetClient, GoogleMeetError
 from app.meet_queue import ejecutar_pasada
+from app.retiros_meet import ejecutar_pasada as ejecutar_retiros
 
 
 async def bucle(cliente, intervalo, una_vez):
@@ -18,6 +19,9 @@ async def bucle(cliente, intervalo, una_vez):
         resumen = await ejecutar_pasada(AsyncSessionLocal, cliente)
         print("Meet: revisadas={revisadas} confirmadas={confirmadas} "
               "canceladas={canceladas} reintentos={reintentos}".format(**resumen), flush=True)
+        retiros = await ejecutar_retiros(AsyncSessionLocal, cliente)
+        print("Retiros: revisados={revisados} retirados={retirados} "
+              "pendientes={pendientes} lease_perdido={lease_perdido}".format(**retiros), flush=True)
         if una_vez:
             return
         await asyncio.sleep(intervalo)

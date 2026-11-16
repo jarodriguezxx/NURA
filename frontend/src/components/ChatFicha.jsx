@@ -140,7 +140,7 @@ export default function ChatFicha({ token, idActividad, moderar = false, cerrado
                   <span className="ml-1.5 text-[11px] font-normal text-[#766C72]">· editado</span>
                 )}
               </p>
-              {(comentario.propio || moderar) && (
+              {(comentario.propio || moderar) && !cerrado && (
                 <span className="flex flex-wrap gap-3">
                   {comentario.propio && (
                     <button type="button" className={editarLink} disabled={ocupado}

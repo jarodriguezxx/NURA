@@ -3,16 +3,16 @@ import os
 import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch
-from uuid import UUID
 
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.database import get_auth_db, get_db, get_patients_db
+from app.citas import reloj_solicitud
 from app.horarios import instante_actual
 from app.main import app
-from test_patient_identity import PatientsDatabase
-from test_security import KEY, Result, token
+from test.test_patient_identity import PatientsDatabase
+from test.test_security import KEY, Result, token
 
 FRANJA = {"id_franja": 51, "duracion_minutos": 60, "modalidades": ["presencial", "virtual"],
           "ubicacion": "Consultorio Norte", "direccion": "Calle Salud 12"}
@@ -70,6 +70,7 @@ class ScheduleDatabase:
                             "fecha_fin": datetime(2030, 6, 3, 16, tzinfo=timezone.utc),
                             "enlace_virtual": "https://meet.google.com/abc-defg-hij"}
         self.acceso = []
+        self.tarifa = 0
         self.fail = False
         self.calls = []
         self.committed = False
@@ -84,15 +85,20 @@ class ScheduleDatabase:
             return MappingResult(None)
         if "FROM public.franja_disponibilidad" in q:
             return MappingResult(self.franja)
+        if "FROM public.tarifa_especialista" in q and "ANY(CAST(:ids" in q:
+            return MappingResult([])
+        if "FROM public.tarifa_especialista" in q:
+            return Result(self.tarifa)
         if "INSERT INTO public.cita" in q:
             if self.insertada is None:
                 return MappingResult(None)
             row = dict(self.insertada)
             row.update({
                 "id_franja": params["franja"], "modalidad": params["modalidad"],
-                "estado": params["estado"], "ubicacion": params["ubicacion"],
+                "estado": "pendiente", "ubicacion": params["ubicacion"],
                 "direccion": params["direccion"], "fecha_inicio": params["inicio"],
-                "fecha_fin": params["fin"],
+                "fecha_fin": params["fin"], "solicitud_vence": params["vence"],
+                "precio_centavos": params["precio"], "estado_pago": "no_requerido",
             })
             return MappingResult(row)
         if "SELECT modalidad, estado, fecha_fin, enlace_virtual" in q:
@@ -132,6 +138,7 @@ class CitasTests(unittest.TestCase):
         app.dependency_overrides[get_patients_db] = lambda: self.patients
         app.dependency_overrides[get_db] = lambda: self.schedule
         app.dependency_overrides[instante_actual] = lambda: datetime(2029, 1, 1, tzinfo=timezone.utc)
+        app.dependency_overrides[reloj_solicitud] = lambda: lambda: datetime(2029, 1, 1, tzinfo=timezone.utc)
         self.client = TestClient(app)
         self.patient = {"Authorization": "Bearer " + token(sub="8", role="Paciente")}
         self.specialist = {"Authorization": "Bearer " + token()}
@@ -144,11 +151,11 @@ class CitasTests(unittest.TestCase):
     def post(self, body=BODY, headers=None):
         return self.client.post("/api/agenda/citas", json=body, headers=headers or self.patient)
 
-    def test_reserva_presencial_toma_los_datos_de_la_franja(self):
+    def test_solicitud_presencial_toma_datos_del_consultorio(self):
         r = self.post()
         self.assertEqual(r.status_code, 201, r.text)
         data = r.json()
-        self.assertEqual((data["estado"], data["modalidad"]), ("confirmada", "presencial"))
+        self.assertEqual((data["estado"], data["modalidad"]), ("pendiente", "presencial"))
         self.assertEqual(data["ubicacion"], "Consultorio Norte")
         self.assertEqual(data["direccion"], "Calle Salud 12")
         self.assertEqual(data["inicio_local"], "2030-06-03T09:00:00-06:00")
@@ -157,19 +164,20 @@ class CitasTests(unittest.TestCase):
         insert = next(p for q, p in self.schedule.calls if "INSERT INTO public.cita" in q)
         self.assertEqual(insert["paciente"], 83)
         self.assertEqual(insert["especialista"], 31)
-        self.assertIsNone(insert["operacion"])
+        self.assertEqual(insert["precio"], 0)
+        self.assertEqual(insert["vence"], datetime(2029, 1, 1, 2, tzinfo=timezone.utc))
         self.assertTrue(self.schedule.committed)
 
     def test_reserva_virtual_retiene_horario_sin_enlace(self):
         r = self.post({**BODY, "modalidad": "virtual"})
         self.assertEqual(r.status_code, 201, r.text)
         data = r.json()
-        self.assertEqual(data["estado"], "preparando")
+        self.assertEqual(data["estado"], "pendiente")
         self.assertIsNone(data["ubicacion"])
         self.assertFalse(data["conferencia_lista"])
         insert = next(p for q, p in self.schedule.calls if "INSERT INTO public.cita" in q)
-        self.assertIsInstance(insert["operacion"], UUID)
-        self.assertEqual(insert["preparando"].hour, 0)
+        self.assertNotIn("operacion", insert)
+        self.assertEqual(insert["vence"].hour, 2)
 
     def test_rechaza_horario_modalidad_o_pasado_invalido(self):
         response = self.post({**BODY, "inicio_utc": "2028-06-03T15:00:00Z"})
@@ -178,10 +186,18 @@ class CitasTests(unittest.TestCase):
         self.schedule.franja = None
         self.assertEqual(self.post().status_code, 409)
         self.schedule.franja = dict(FRANJA, modalidades=["presencial"])
-        self.assertEqual(self.post({**BODY, "modalidad": "virtual"}).status_code, 409)
+        self.assertEqual(self.post({**BODY, "modalidad": "virtual"}).status_code, 201)
         self.schedule.franja = dict(FRANJA, ubicacion=None, direccion=None,
                                     modalidades=["presencial"])
         self.assertEqual(self.post().status_code, 409)
+
+    def test_anticipacion_de_dos_horas_inclusiva(self):
+        app.dependency_overrides[reloj_solicitud] = lambda: lambda: datetime(2030, 6, 3, 13, tzinfo=timezone.utc)
+        self.assertEqual(self.post().status_code, 201)
+        app.dependency_overrides[reloj_solicitud] = lambda: lambda: datetime(2030, 6, 3, 13, 0, 0, 1, tzinfo=timezone.utc)
+        self.schedule.calls.clear()
+        self.assertEqual(self.post().status_code, 409)
+        self.assertEqual(self.schedule.calls, [])
 
     def test_conflicto_de_carrera_no_confirma(self):
         self.schedule.insertada = None
@@ -226,6 +242,7 @@ class CitasTests(unittest.TestCase):
         self.assertNotIn("nombre_paciente", r.json()["citas"][0])
         query = next(q for q, _ in self.schedule.calls if "ORDER BY fecha_inicio DESC" in q)
         self.assertIn("id_paciente = :id", query)
+        self.assertNotIn("estado <> 'cancelada'", query, "el paciente conserva su historial")
         r = self.client.get("/api/agenda/citas/101", params={"zona_horaria": "America/Mexico_City"},
                             headers=self.patient)
         self.assertEqual(r.status_code, 200, r.text)
@@ -240,6 +257,9 @@ class CitasTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         query = next(q for q, _ in self.schedule.calls if "ORDER BY fecha_inicio DESC" in q)
         self.assertIn("id_especialista = :id", query)
+        self.assertIn("estado <> 'cancelada'", query)
+        self.assertIn("solicitud_vence <= statement_timestamp()", query)
+        self.assertIn("pago_vence <= statement_timestamp()", query)
         self.assertEqual(r.json()["citas"][0]["nombre_paciente"], "Paciente sintética")
         self.assertEqual(self.client.get(
             "/api/agenda/citas/101", params={"zona_horaria": "UTC"}, headers=headers

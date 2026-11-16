@@ -1,6 +1,7 @@
 """Cola de Meet con bases y cliente simulados; nunca llama a Google."""
 import asyncio
 import unittest
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from unittest.mock import Mock
 from uuid import UUID
@@ -23,10 +24,19 @@ class Result:
     def mappings(self):
         return self
 
+    def scalars(self):
+        return self
+
     def all(self):
         return self.rows
 
     def scalar_one_or_none(self):
+        return self.scalar
+
+    def scalar_one(self):
+        return self.scalar
+
+    def one_or_none(self):
         return self.scalar
 
 
@@ -43,6 +53,7 @@ class QueueDB:
         self.afectadas = afectadas
         self.calls = []
         self.commits = 0
+        self.vigente = True
 
     async def execute(self, query, params=None):
         q = str(query)
@@ -50,6 +61,10 @@ class QueueDB:
         if "SET meet_lease_hasta" in q and "RETURNING id_cita" in q:
             return Result(rows=self.vencidas if "preparando_desde <= :corte" in q
                           else self.pendientes)
+        if "SELECT EXISTS" in q:
+            return Result(scalar=self.vigente)
+        if "SELECT id_reagenda,id_cita_original,estado" in q:
+            return Result()
         valor = 1 if self.afectadas else None
         if "SET estado = 'confirmada'" in q:
             return Result(scalar=valor)
@@ -57,6 +72,10 @@ class QueueDB:
             return Result(scalar=valor)
         if "SET intentos_meet" in q:
             return Result(scalar=valor)
+        if "INSERT INTO public.retiro_evento_meet" in q:
+            return Result()
+        if "UPDATE public.reagenda_cita" in q:
+            return Result()
         raise AssertionError(f"Consulta inesperada: {q}")
 
     async def commit(self):
@@ -77,8 +96,13 @@ class Contexto:
         return False
 
 
+@asynccontextmanager
+async def guardia_simulada(_sesiones, _id):
+    yield
+
+
 def pasada(db, cliente):
-    return asyncio.run(ejecutar_pasada(lambda: Contexto(db), cliente, ahora=AHORA))
+    return asyncio.run(ejecutar_pasada(lambda: Contexto(db), cliente, ahora=AHORA, guardia=guardia_simulada))
 
 
 def cliente(crear=None, consultar=None):
@@ -105,6 +129,7 @@ class MeetQueueTests(unittest.TestCase):
         resumen = pasada(db, cliente(crear=lambda *a: ResultadoMeet("evento", "fallida")))
         self.assertEqual(resumen["canceladas"], 1)
         self.assertIn("SET estado = 'cancelada'", db.acciones()[0])
+        self.assertTrue(any("INSERT INTO public.retiro_evento_meet" in q for q, _ in db.calls))
 
     def test_pendiente_o_error_reintenta_sin_liberar(self):
         for efecto in (lambda *a: ResultadoMeet("evento", "pendiente"),
@@ -141,6 +166,7 @@ class MeetQueueTests(unittest.TestCase):
         for query in reclamos:
             self.assertIn("estado = 'preparando'", query)
             self.assertIn("FOR UPDATE SKIP LOCKED", query)
+            self.assertIn("preparando_desde <= :ahora", query)
 
     def test_reclamar_usa_corte_lote_y_lease(self):
         db = QueueDB(pendientes=[preparacion()])
@@ -157,6 +183,14 @@ class MeetQueueTests(unittest.TestCase):
         resumen = pasada(db, cliente(crear=lambda *a: ResultadoMeet("evento", "lista", ENLACE)))
         self.assertEqual(resumen["confirmadas"], 0)
         self.assertEqual(resumen["reintentos"], 0)
+
+    def test_no_llama_google_si_la_cita_dejo_de_prepararse(self):
+        db = QueueDB(pendientes=[preparacion()])
+        db.vigente = False
+        fake = cliente()
+        pasada(db, fake)
+        fake.crear.assert_not_called()
+        self.assertEqual(db.acciones(), [])
 
     def test_confirmar_y_liberar_respetan_el_estado(self):
         db = QueueDB(pendientes=[preparacion()], afectadas=False)
