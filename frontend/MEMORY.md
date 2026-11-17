@@ -1,6 +1,9 @@
 # Memoria: frontend
 
 ## Estado actual
+- Integrados el Foro y la moderación de Comunidad, el historial de cursos cerrados, la creación de nuevas ediciones y la exportación del dossier a PDF.
+- 14 nov 2026: decisión con la clienta: el reorden es **solo flechas ↑↓**; se quitó el asa de arrastre por redundancia. No reintroducir el drag HTML5 (`arrastrando`, `sobre`, `soltarActividad` ni `IconGripVertical` quedaron eliminados a propósito).
+- 15 nov 2026: `TallerDetalle.jsx` suma el botón «Exportar a PDF» (dossier de auditoría): visible siempre (también en Cerrado), muestra «Abrir en Drive» y la fecha de la última generación cuando `taller.dossier_generada_en` existe. La regeneración automática del dossier es del backend; el frontend solo tiene el botón manual (`exportDossier` → `POST /api/v1/workshops/{id}/dossier`).
 - Los calendarios muestran citas y sesiones de actividades, y actualizan citas al volver a la ventana y cada 30 segundos mientras está visible. La vista paciente marca días reservables para la especialista seleccionada.
 - Citas y notas abre el detalle desde Agenda o Pacientes. El formulario de la nota es visible en el detalle, incluso con pago pendiente. Conserva las notas generales y de agendas anteriores.
 - Citas profesional compacta los pendientes, separa los contadores y abre detalles con pago, reagenda y acceso protegido a Meet.
@@ -24,3 +27,4 @@
 - Los vencimientos, permisos y conflictos son autoridad de la API; tras error de red no reintentar escrituras automáticamente.
 - No presentar una cita pendiente como confirmada ni un retiro de Meet como finalizado si requiere verificación.
 - No editar cambios paralelos del backend al trabajar en la agenda.
+- En `TallerDetalle.jsx` la bandera `cerrado` (taller Cerrado) oculta controles de escritura; el backend también lo rechaza con 409. No volver a mostrar el borrado de fichas en cerrado.

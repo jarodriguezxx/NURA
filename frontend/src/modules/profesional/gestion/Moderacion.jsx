@@ -1,145 +1,92 @@
-import { useState } from 'react'
-import {
-  IconAlertTriangle,
-  IconCheck,
-  IconEye,
-  IconMessageOff,
-  IconQuote,
-  IconTrash,
-  IconX,
-} from '@tabler/icons-react'
-import { TESTIMONIOS_PUBLICADOS_ADMIN } from '../gestion/gestionModel.js'
+import { useEffect, useRef, useState } from 'react'
+import { listReports, listModerated } from '../../../services/moderacion.js'
+import { DecisionForm } from '../../../components/comunidad/ModerationActions.jsx'
+import { banner, card, eyebrow, ghost, pill } from '../../../components/ui.js'
 
-const banner = 'rounded-[30px] bg-[#F1ECEF] p-6 sm:p-8'
-const card = 'rounded-[26px] border border-[#ECE4E7] bg-white p-5 sm:p-6'
-const eyebrow = 'text-xs font-semibold uppercase tracking-[0.12em] text-[#617223]'
-const pill = 'inline-flex items-center gap-1.5 rounded-full bg-[#EAF0D8] px-3 py-1.5 text-[11px] font-semibold text-[#617223]'
-const pillLavanda = 'inline-flex items-center gap-1.5 rounded-full bg-[#F5EDF3] px-3 py-1.5 text-[11px] font-semibold text-[#7A426E]'
-const pillOculta = 'inline-flex items-center gap-1.5 rounded-full bg-[#EEE9E8] px-3 py-1.5 text-[11px] font-semibold text-[#766C72]'
-const pillElimina = 'inline-flex items-center gap-1.5 rounded-full bg-[#F9EDF1] px-3 py-1.5 text-[11px] font-semibold text-[#A02C41]'
-const primary = 'inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[16px] bg-[#581E4B] px-5 text-sm font-semibold text-white transition hover:bg-[#71305F]'
-const buttonTab = 'inline-flex min-h-[44px] items-center rounded-[12px] px-4 text-[13px] font-semibold'
-const ghost = 'inline-flex min-h-[40px] items-center rounded-[14px] border border-[#D6CDD3] px-4 text-[13px] font-semibold text-[#581E4B] hover:bg-[#FCFAF2]'
+export default function Moderacion({ token }) {
+  const [tab, setTab] = useState('Pendientes')
+  const [items, setItems] = useState([])
+  const [cursor, setCursor] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [more, setMore] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const paging = useRef(false)
+  const state = tab === 'Ocultos' ? 'Oculto' : 'Retirado'
 
-export default function Moderacion({ reportes, onReportes, testimonios, onTestimonios }) {
-  const [tab, setTab] = useState('Publicaciones reportadas')
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    setError('')
+    setItems([])
+    setCursor(null)
+    const request = tab === 'Pendientes' ? listReports(token) : listModerated(token, state)
+    request.then(data => { if (active) { setItems(data.reportes || data.contenidos); setCursor(data.siguiente) } })
+      .catch(failure => { if (active) setError(failure.message) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [token, tab, state, attempt])
 
-  function decidir(id, estado) {
-    onReportes(reportes.map(reporte => reporte.id === id ? { ...reporte, estado } : reporte))
+  async function loadMore() {
+    if (paging.current) return
+    paging.current = true
+    setMore(true)
+    setError('')
+    try {
+      const data = tab === 'Pendientes' ? await listReports(token, cursor) : await listModerated(token, state, cursor)
+      const next = data.reportes || data.contenidos
+      setItems(previous => [...previous, ...next.filter(item => !previous.some(old =>
+        tab === 'Pendientes' ? old.id === item.id : old.clave === item.clave))])
+      setCursor(data.siguiente)
+    } catch (failure) { setError(failure.message) }
+    finally { paging.current = false; setMore(false) }
   }
 
-  function aprobarTestimonio(id) {
-    onTestimonios(testimonios.map(testimonio => testimonio.id === id ? { ...testimonio, estado: 'Publicado' } : testimonio))
-  }
-
-  function rechazarTestimonio(id) {
-    onTestimonios(testimonios.map(testimonio => testimonio.id === id ? { ...testimonio, estado: 'Rechazado' } : testimonio))
-  }
-
-  const enEspera = testimonios.filter(testimonio => testimonio.estado === 'En revisión')
-  const publicados = [...TESTIMONIOS_PUBLICADOS_ADMIN,
-    ...testimonios.filter(testimonio => testimonio.estado === 'Publicado')
-      .map(testimonio => ({ id: testimonio.id, autor: testimonio.autor, texto: testimonio.texto })),
-  ]
-
-  return (
-    <div className="space-y-5">
-      <section className={banner}>
-        <p className={eyebrow}>Comunidad y revisión</p>
-        <h2 className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">Muro de la comunidad y testimonios</h2>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6F636B]">
-          Decide con calma: mantener, ocultar o eliminar publicaciones reportadas (RF-16) y aprobar testimonios (RF-17).
-        </p>
-      </section>
-
-      <nav aria-label="Revisión de comunidad" className={'flex flex-wrap gap-2 rounded-[16px] border border-[#ECE4E7] bg-white p-1.5'}>
-        {['Publicaciones reportadas', 'Testimonios'].map(nombre => (
-          <button key={nombre} type="button" aria-pressed={tab === nombre}
-            onClick={() => setTab(nombre)}
-            className={buttonTab + ' ' + (tab === nombre ? 'bg-[#F5EDF3] text-[#581E4B]' : 'text-[#617223] hover:bg-[#FCFAF2]')}>
-            {nombre}{nombre === 'Testimonios' && ` · ${enEspera.length}`}
-          </button>
-        ))}
-      </nav>
-
-      {tab === 'Publicaciones reportadas' && (
-        <>
-          <div className="grid gap-5 lg:grid-cols-3">
-            {reportes.map(reporte => (
-              <article key={reporte.id} className={card}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className={reporte.estado === 'En revisión' ? pillLavanda : reporte.estado === 'Publicada' ? pill : reporte.estado === 'Ocultada' ? pillOculta : pillElimina}>
-                    <IconEye size={14} aria-hidden /> {reporte.estado}
-                  </span>
-                  <small className="text-[11px] text-[#766C72]">{reporte.autor}</small>
-                </div>
-                <p className="mt-4 text-sm leading-relaxed text-[#40373C]">{reporte.texto}</p>
-                <p className="mt-2 flex items-start gap-2 text-[11px] leading-relaxed text-[#766C72]">
-                  <IconAlertTriangle size={14} className="mt-0.5 shrink-0 text-[#A02C41]" aria-hidden /> Motivo del reporte: {reporte.motivo}
-                </p>
-                {reporte.estado === 'En revisión' ? (
-                  <div className="mt-4 flex flex-wrap gap-2 border-t border-[#ECE4E7] pt-4">
-                    <button type="button" className={ghost} onClick={() => decidir(reporte.id, 'Publicada')}><IconCheck size={15} aria-hidden /> Mantener</button>
-                    <button type="button" className={ghost} onClick={() => decidir(reporte.id, 'Ocultada')}><IconMessageOff size={15} aria-hidden /> Ocultar</button>
-                    <button type="button" className="inline-flex min-h-[40px] items-center rounded-[14px] px-3 text-[13px] font-semibold text-[#A02C41] hover:underline"
-                      onClick={() => decidir(reporte.id, 'Eliminada')}>
-                      <IconTrash size={15} aria-hidden /> Eliminar
-                    </button>
-                  </div>
-                ) : (
-                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#ECE4E7] pt-4">
-                    <small className="text-[11px] text-[#766C72]">Decisión registrada en tu sesión de diseño.</small>
-                    <button type="button" className="text-[12px] font-semibold text-[#581E4B] hover:underline" onClick={() => decidir(reporte.id, 'En revisión')}>Revisar de nuevo</button>
-                  </div>
-                )}
-              </article>
-            ))}
-            {!reportes.length && <p className="text-sm text-[#766C72]">No hay publicaciones reportadas. El muro está tranquilo hoy.</p>}
-          </div>
-
-        </>
-      )}
-
-      {tab === 'Testimonios' && (
-        <>
-          <section aria-labelledby="testimonies-review-title">
-            <h2 id="testimonies-review-title" className="font-serif text-2xl font-semibold text-[#581E4B]">En revisión</h2>
-            <div className="mt-4 grid gap-5 lg:grid-cols-2">
-              {enEspera.length ? enEspera.map(testimonio => (
-                <article key={testimonio.id} className={card}>
-                  <span className={pillLavanda}><IconQuote size={14} aria-hidden /> Enviado para revisión</span>
-                  <p className="mt-4 text-sm leading-relaxed text-[#40373C]">“{testimonio.texto}”</p>
-                  <small className="mt-2 block text-[11px] text-[#766C72]">{testimonio.autor}</small>
-                  <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-[#ECE4E7] pt-4">
-                    <button type="button" className={primary} onClick={() => aprobarTestimonio(testimonio.id)}>
-                      <IconCheck size={18} aria-hidden /> Aprobar y publicar
-                    </button>
-                    <button type="button" className={ghost} onClick={() => rechazarTestimonio(testimonio.id)}>
-                      <IconX size={15} aria-hidden /> Rechazar
-                    </button>
-                  </div>
-                </article>
-              )) : (
-                <p className="text-sm text-[#766C72]">No hay testimonios esperando. El flujo de envío de pacientes llega por ahí (RF-17).</p>
-              )}
-            </div>
-          </section>
-
-          <section aria-labelledby="testimonies-live-title">
-            <h2 id="testimonies-live-title" className="font-serif text-2xl font-semibold text-[#581E4B]">Publicadas en la comunidad</h2>
-            <div className="mt-4 grid gap-5 lg:grid-cols-2">
-              {publicados.map(item => (
-                <article key={item.id} className={card}>
-                  <span className={pill}><IconCheck size={14} aria-hidden /> Publicada</span>
-                  <p className="mt-4 text-sm leading-relaxed text-[#40373C]">“{item.texto}”</p>
-                  <small className="mt-2 block text-[11px] text-[#766C72]">{item.autor}</small>
-                </article>
-              ))}
-            </div>
-          </section>
-
-        </>
-      )}
-    </div>
-  )
+  return <section aria-label="Moderación del Foro" className="space-y-5">
+    <header className={banner}>
+      <p className={eyebrow}>Revisión de la comunidad</p>
+      <h2 className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">Moderación del Foro</h2>
+      <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6F636B]">Revisa publicaciones y comentarios reportados. Las decisiones se guardan y no modifican Facebook. Puedes actuar directamente desde el Foro, aunque no haya reportes.</p>
+    </header>
+    <nav aria-label="Estados de moderación" className="flex flex-wrap gap-2">
+      {['Pendientes', 'Ocultos', 'Retirados'].map(name => <button key={name} type="button" disabled={more} aria-pressed={tab === name}
+        onClick={() => { setTab(name); setNotice('') }} className={ghost + (tab === name ? ' !bg-[#F5EDF3]' : '')}>{name}</button>)}
+      <button type="button" disabled={loading || more} className={ghost} onClick={() => setAttempt(value => value + 1)}>Actualizar moderación</button>
+    </nav>
+    {notice && <p role="status" className="rounded-xl bg-[#EEF3E9] p-4 text-sm text-[#3E623A]">{notice}</p>}
+    {loading && <p role="status" className={card}>Cargando moderación…</p>}
+    {error && <div className={card}><p role="alert" className="text-sm text-[#A02C41]">{error}</p>
+      <button type="button" disabled={more || loading} className={ghost + ' mt-3'} onClick={() => setAttempt(value => value + 1)}>Reintentar moderación</button></div>}
+    {!loading && !error && items.length === 0 && <p role="status" className={card}>{tab === 'Pendientes' ? 'No hay reportes pendientes.' : `No hay contenidos ${tab.toLowerCase()}.`}</p>}
+    {!loading && items.map(item => {
+      const content = item.contenido || item
+      return <article key={item.contenido ? item.id : item.clave} className={card}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="font-semibold text-[#581E4B]">{content.tipo === 'publicacion' ? 'Publicación' : 'Comentario'} #{content.id} · {content.autor}</h3>
+          <span className={pill}>{content.estado}</span>
+        </div>
+        <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-[#40373C]">{content.texto}</p>
+        {content.contexto && <aside className="mt-3 rounded-xl bg-[#F5F0F5] p-3">
+          <p className="text-xs font-semibold text-[#581E4B]">Publicación de contexto · {content.estado_publicacion}</p>
+          <p className="mt-2 whitespace-pre-wrap break-words text-sm text-[#766C72]">{content.contexto}</p>
+        </aside>}
+        <p className="mt-3 text-xs text-[#766C72]">{content.total_reportes} reportes pendientes sobre este contenido.</p>
+        {item.contenido && <aside className="mt-3 rounded-xl border border-[#ECE4E7] p-3">
+          <p className="text-sm font-semibold text-[#581E4B]">Motivo: {item.motivo}</p>
+          <time dateTime={item.creada_en} className="mt-1 block text-xs text-[#766C72]">{new Date(item.creada_en).toLocaleString('es-MX')}</time>
+          {item.detalle && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-[#766C72]">{item.detalle}</p>}
+          {item.texto_reportado !== content.texto && <div className="mt-3">
+            <p className="text-xs font-semibold text-[#581E4B]">El contenido cambió desde el reporte. Texto reportado:</p>
+            <p className="mt-2 whitespace-pre-wrap break-words text-sm text-[#766C72]">{item.texto_reportado}</p>
+          </div>}
+        </aside>}
+        <DecisionForm key={`${content.tipo}:${content.id}:${content.version}`} token={token} content={content} onChanged={() => {
+          setNotice('Decisión guardada. Los reportes pendientes de ese contenido quedaron resueltos.')
+          setAttempt(value => value + 1)
+        }} />
+      </article>
+    })}
+    {!loading && cursor && <button type="button" className={ghost} disabled={more} onClick={loadMore}>{more ? 'Cargando…' : 'Ver más resultados'}</button>}
+  </section>
 }

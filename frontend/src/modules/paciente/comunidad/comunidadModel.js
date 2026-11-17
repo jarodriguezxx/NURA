@@ -60,17 +60,3 @@ export function crearPublicacionesEjemplo() {
     },
   ]
 }
-
-// Testimonios ya publicados con aprobación previa de las especialistas (RF-17).
-export const TESTIMONIOS_PUBLICADOS = [
-  {
-    id: 'testimonio-1',
-    autor: 'Participante · 2025',
-    texto: 'Llegué buscando una dieta y me encontré con un espacio donde nadie me pidió una báscula. Aprendí que mis comidas podían ser descanso, no un examen.',
-  },
-  {
-    id: 'testimonio-2',
-    autor: 'Participante · 2025',
-    texto: 'La psicóloga me ayudó a separar mi cuerpo de mi historia, y la nutrióloga a entender mi hambre sin miedo. Juntas hacen algo que ninguna sola podría.',
-  },
-]

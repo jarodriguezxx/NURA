@@ -1,5 +1,63 @@
 # Requisitos: Comunidad y publicaciones fijadas
 
+## Publicación autorizada · 12 nov 2026
+- Publicar Foro/moderación y fijación por nutrióloga en `origin/develop`, sin force ni
+  modificar main. Incorporar antes el avance remoto `f631555` (Actividades/pagos).
+- Al reanudar el 16 nov, incorporar además `9c29332` (agenda, chatbot y PDF de cursos)
+  sin reescribir esos módulos; adaptar únicamente la convivencia y las pruebas propias.
+- Conservar íntegro el trabajo del equipo, secretos fuera de Git y respaldar el estado
+  previo. Resolver únicamente convivencia en routers, dashboards, memorias y pruebas.
+- Repetir build/lint/smoke y regresión PostgreSQL/Edge en base desechable con los
+  esquemas de ambas implementaciones. No migrar bases reales de Actividades por publicar.
+
+## Moderación aprobada · 12 nov 2026 (prevalece sobre ampliaciones anteriores)
+- RM-01: Comunidad conserva Facebook y Foro; retirar Testimonios y su prototipo profesional.
+  Las reseñas públicas de la portada/Admin son otro módulo y no se modifican.
+- RM-02: pacientes y especialistas activas pueden reportar publicaciones/comentarios visibles,
+  indicando motivo (acoso, spam, datos personales, inapropiado u otro) y detalle opcional;
+  Otro exige explicación. No revelar quién reporta ni ocultar automáticamente contenido.
+- RM-03: un reporte pendiente por persona/contenido, deduplicado también bajo concurrencia.
+  Guardar texto reportado y versión para poder revisar ediciones posteriores.
+- RM-04: únicamente nutrióloga activa modera; ni paciente, psicóloga, Admin ni demo reciben
+  ese permiso. Bandeja paginada de reportes pendientes, contenido/contexto y motivos/fechas.
+- RM-05: mantener cierra reportes; ocultar/retirar excluyen contenido del Foro; restaurar
+  permite corregir decisiones. Retirar es lógico, no borrado físico. Motivo obligatorio
+  para decisiones, auditoría con actor/fecha/estado y control de versión para evitar pisadas.
+- RM-06: consultar también ocultos/retirados para restaurarlos y actuar directamente sobre
+  publicaciones/comentarios sin reporte. La nutrióloga no puede editar textos ajenos.
+- RM-07: ocultar una publicación bloquea lectura de comentarios y toda interacción por API;
+  ocultar comentario lo excluye de listados/conteos. Nadie puede editar contenido oculto
+  para saltarse la decisión. Restaurar padre no restaura comentarios ocultados individualmente.
+- RM-08: reportes, estados y auditoría persisten; no borrar registros físicos automáticamente
+  hasta acordar retención. No añadir sanciones/cierre de cuentas, IA, emails ni cambios Meta.
+- VM-01: baseline y regresión build/lint/smoke/Facebook/PostgreSQL/Edge; probar permisos,
+  concurrencia, datos privados, rutas alternativas, versiones, restauración y fallos de red.
+- VM-02: migración aditiva explícita tras respaldo local; conservar agenda y reseñas, dejar
+  proyecto ejecutándose sin datos de prueba ni publicar en Git.
+
+## Ampliación aprobada · 12 nov 2026 (prevalece sobre el alcance inicial)
+- RF-09: llamar **Foro** al muro; conservar Facebook y Testimonios. Retirar ejemplos,
+  cifras ficticias de integrantes y promesas de privacidad/seguridad no implementadas.
+- RF-10: persistir publicaciones (crear/editar propias), comentarios y apoyos por cuenta
+  en `auth_db`, usando identidad de servidor y el pseudónimo elegido en el perfil.
+- RF-11: foro común para pacientes y especialistas activas con sesión NURA, sin publicación
+  en Facebook ni acceso anónimo. No crear cohortes o permisos clínicos implícitos.
+  Indicar expresamente su audiencia y evitar información clínica o identificable de terceros.
+- RF-12: paginar publicaciones y comentarios; carga, vacío, errores, reintento y bloqueo
+  de envíos repetidos. No confirmar guardado hasta que PostgreSQL lo confirme.
+- RS-07: autoría por ID autenticado (nunca por nombre), solo autor edita; validar tamaños,
+  etiquetas y campos extra; no devolver correos, IDs privados ni datos de perfil ajenos.
+- RF-13: Admin y nutrióloga activa pueden fijar/desfijar Facebook (máximo tres globales);
+  paciente y psicóloga no. Conservar moderación/testimonios profesionales existentes.
+- RS-08: auditoría de fijadas distingue Admin de Nutrióloga, sin confundir sus IDs;
+  migración aditiva, repetible y compatible con eventos históricos.
+- VA-01: pruebas base antes de cambios y después: build/lint/smoke/Facebook, integración
+  PostgreSQL desechable, permisos/autoría/paginación/persistencia y navegador.
+- VA-02: respaldar base local antes de aplicar la migración explícita; arrancar proyecto
+  al terminar. No publicar cambios Git ni modificar configuración Meta.
+- Fuera de alcance: moderación real/reportes, persistencia de testimonios, adjuntos,
+  notificaciones, nuevos grupos, edición/borrado de comentarios y borrado de publicaciones.
+
 ## Producto final y alcance aprobado
 La paciente abre Comunidad y encuentra Facebook primero; puede cambiar a Testimonios
 y Muro privado. La administradora gestiona las publicaciones fijadas desde su panel.

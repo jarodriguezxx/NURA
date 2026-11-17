@@ -99,8 +99,9 @@ function TarjetaActividad({ tallerItem, onAbrir }) {
 }
 
 // One evidence row of the patient's own: inline preview, comment editing and
-// removal (Drive first). Only the owner ever sees these actions.
-function FilaEnvio({ token, envio, onCambio }) {
+// removal (Drive first). Only the owner ever sees these actions; a closed course
+// freezes everything, so `cerrado` hides the write actions entirely.
+function FilaEnvio({ token, envio, onCambio, cerrado = false }) {
   const [editando, setEditando] = useState(false)
   const [texto, setTexto] = useState(envio.comentario || '')
   const [error, setError] = useState('')
@@ -184,7 +185,7 @@ function FilaEnvio({ token, envio, onCambio }) {
         </form>
       )}
 
-      {!editando && (
+      {!editando && !cerrado && (
         <div className="mt-2 flex flex-wrap gap-4">
           <button type="button" className={editarLink}
             onClick={() => { setError(''); setEditando(true) }}>
@@ -300,7 +301,10 @@ export default function MisTalleres({ token, onExplore }) {
         {error && <p role="alert" className={errorClass}>{error}</p>}
         {exito && <p role="status" className={okClass}>{exito}</p>}
         <CalendarioActividad sesiones={taller.calendario} hora={taller.hora_inicio} sede={taller.sede} enlace={taller.enlace} />
-        {cerrado && <p className={okClass}>Puedes consultar los materiales y evidencias de esta actividad terminada.</p>}
+        {cerrado && <p className={okClass}>
+          Esta actividad terminó: el historial queda congelado tal como lo viviste. Puedes consultar los materiales
+          y tus evidencias, pero ya no editarlos ni borrarlos.
+        </p>}
 
         <ul className="space-y-5">
           {(taller.actividades || []).map(actividad => {
@@ -316,7 +320,8 @@ export default function MisTalleres({ token, onExplore }) {
                   {misEnvios.length > 0 && (
                     <ul className="mt-4 space-y-2">
                       {misEnvios.map(envio => (
-                        <FilaEnvio key={envio.id_evidencia} token={token} envio={envio} onCambio={recargar} />
+                        <FilaEnvio key={envio.id_evidencia} token={token} envio={envio}
+                          onCambio={recargar} cerrado={cerrado} />
                       ))}
                     </ul>
                   )}

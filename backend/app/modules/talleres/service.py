@@ -4,6 +4,7 @@ Roles: only specialists (Nutrióloga / Psicóloga) administer workshops; enrolle
 read them and upload evidence. Files travel straight to Google Drive, and only the secure
 webViewLink is stored in PostgreSQL.
 """
+import logging
 from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
@@ -11,7 +12,8 @@ from urllib.parse import urlparse
 from fastapi import HTTPException, UploadFile
 from psycopg.types.json import Jsonb
 
-from ..autenticacion.service import SPECIALIST_TIPOS, authenticated_user_id
+from ..autenticacion.service import SPECIALIST_TIPOS, authenticated_user_id, _demo_mode
+from ..autenticacion import google_service as google
 from . import drive_service
 from .database import connection
 from .schemas import (ActividadCreate, ActividadUpdate, ComentarioCreate, ComentarioUpdate, EvidenciaUpdate,
@@ -22,6 +24,7 @@ MAX_BYTES = 10 * 1024 * 1024
 CHUNK_BYTES = 1024 * 1024
 COMENTARIO_MAX = 2000
 EXTENSIONES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".pdf": "application/pdf"}
+logger = logging.getLogger("nura.talleres")
 CAMPOS_PROGRAMA = ("tipo_programa", "numero_sesiones", "hora_inicio", "ponente", "calendario",
                    "precio_centavos", "sede")
 CAMPOS_PROGRAMA_PRIVADOS = ("enlace",)
@@ -30,7 +33,8 @@ CAMPOS_TALLER = ("nombre", "descripcion", "palabras_clave", "fecha_inicio", "fec
 CAMPOS_ACTIVIDAD = ("titulo", "instrucciones", "tipo", "permite_archivo", "vista_previa", "estado")
 
 _TALLER_COLUMNS = ("id_taller", "nombre", "descripcion", "palabras_clave", "fecha_inicio", "fecha_fin",
-                   "modalidad", "cupo_maximo", "estado", "carpeta_drive_id", "creada_por", "creada_en") + CAMPOS_PROGRAMA + CAMPOS_PROGRAMA_PRIVADOS
+                   "modalidad", "cupo_maximo", "estado", "carpeta_drive_id", "creada_por", "creada_en",
+                   "export_drive_file_id", "export_generada_en") + CAMPOS_PROGRAMA + CAMPOS_PROGRAMA_PRIVADOS
 _MIXTA = "En línea y presencial"
 HORAS_RESERVA_PAGO = 48
 RESERVA_PAGO_VIGENTE = """(i.estado = 'Pendiente' AND
@@ -69,6 +73,40 @@ def _paciente(credentials):
     if str(row["tipo"]).strip().lower() != "paciente":
         raise HTTPException(403, "Esta acción es solo para las participantes del taller.")
     return row
+
+
+MENSAJE_GOOGLE = ("Vincula tu cuenta con Google desde tu perfil (Cuentas conectadas) "
+                  "para acceder a las actividades y recursos.")
+
+
+def _google_disponible():
+    """El requisito solo se exige cuando vincular con Google es realmente posible:
+    en modo demo o sin GOOGLE_CLIENT_ID no existe forma de vincular y bloquearían a todos."""
+    try:
+        return not _demo_mode() and bool(google.client_id())
+    except Exception:
+        return False
+
+
+def _exige_cuenta_google(conn, id_usuario):
+    """Paciente con cuenta NURA vinculada a Google. Garantiza que su correo sea una cuenta
+    Google real, así el permiso de lector en Drive siempre funciona."""
+    if not _google_disponible():
+        return
+    vinculada = conn.execute(
+        "SELECT 1 FROM public.cuenta_social WHERE id_usuario = %s AND proveedor = 'google'",
+        (id_usuario,),
+    ).fetchone()
+    if vinculada is None:
+        raise HTTPException(403, MENSAJE_GOOGLE)
+
+
+def _curso_congelado(estado):
+    """Un curso Cerrado queda congelado: el historial de la paciente muestra exactamente
+    lo que vivió. Toda edición se rechaza; para retomar el material se crea una nueva edición."""
+    if estado == "Cerrado":
+        raise HTTPException(409, "Este curso está cerrado y su historial queda congelado: no se puede editar. "
+                                 "Crea una nueva edición para retomarlo.")
 
 
 def _palabras_clave(valores):
@@ -298,6 +336,7 @@ def get_workshop(credentials, id_taller):
             # Only accepted enrollments open the detail; pending/rejected stay in the catalog.
             if taller["estado"] == "Borrador" or inscrito is None or inscrito["estado"] != "Aceptada":
                 raise HTTPException(404, "El taller ya no existe.")
+            _exige_cuenta_google(conn, cuenta["id_usuario"])
         # Only Activa activities reach patients; specialists see every state.
         actividades = conn.execute(
             "SELECT a.id_actividad, a.titulo, a.instrucciones, a.tipo, a.permite_archivo, a.vista_previa, "
@@ -319,7 +358,7 @@ def get_workshop(credentials, id_taller):
             # The patient sees her own evidence per activity, never other participants'.
             enviadas = conn.execute(
                 "SELECT e.id_actividad, e.id_evidencia, e.comentario, e.archivo_nombre, e.archivo_mime, "
-                "e.drive_enlace, e.enviada_en "
+                "e.drive_file_id, e.drive_enlace, e.enviada_en "
                 "FROM public.taller_evidencia e JOIN public.taller_actividad a "
                 "ON a.id_actividad = e.id_actividad "
                 "WHERE e.id_paciente = %s AND a.id_taller = %s ORDER BY e.enviada_en DESC",
@@ -327,6 +366,17 @@ def get_workshop(credentials, id_taller):
             ).fetchall()
             for enviada in enviadas:
                 propios.setdefault(enviada["id_actividad"], []).append(dict(enviada))
+            # Lazy sharing: resources of private fichas and her own evidence open in Drive
+            # because the backend grants her Google email reader access (idempotent).
+            for fila in conn.execute(
+                "SELECT r.drive_file_id FROM public.taller_recurso r "
+                "JOIN public.taller_actividad a ON a.id_actividad = r.id_actividad "
+                "WHERE a.id_taller = %s AND a.vista_previa = false AND r.drive_file_id IS NOT NULL",
+                (id_taller,),
+            ).fetchall():
+                drive_service.asegurar_lectura_correo(fila["drive_file_id"], cuenta["correo"])
+            for enviada in enviadas:
+                drive_service.asegurar_lectura_correo(enviada["drive_file_id"], cuenta["correo"])
         participantes = []
         solicitudes = []
         reservas_pago = []
@@ -375,6 +425,10 @@ def get_workshop(credentials, id_taller):
                                "reservas_pago": [dict(row) for row in reservas_pago],
                                "inscritas": len(participantes) if especialista else inscrito["inscritas"]}, incluye_enlace=True)
     detalle["puede_enviar"] = not especialista
+    if especialista:
+        # Audit dossier state so the screen shows the button with its last generation.
+        detalle["dossier"] = drive_service.enlace_archivo(taller["export_drive_file_id"])
+        detalle["dossier_generada_en"] = taller["export_generada_en"]
     return detalle
 
 
@@ -438,6 +492,7 @@ def update_workshop(credentials, id_taller, datos: TallerUpdate):
         actual = _buscar_taller(id_taller, conn, lock=True)
         if actual is None:
             raise HTTPException(404, "El taller ya no existe.")
+        _curso_congelado(actual["estado"])
         for obligatorio in ("nombre", "estado", "modalidad", "cupo_maximo"):
             if obligatorio in campos and campos[obligatorio] is None:
                 raise HTTPException(422, f"Completa el campo {obligatorio}.")
@@ -456,7 +511,321 @@ def update_workshop(credentials, id_taller, datos: TallerUpdate):
             f"RETURNING {', '.join(_TALLER_COLUMNS)}",
             (*campos.values(), datetime.now(timezone.utc), id_taller),
         ).fetchone()
+    _regenerar_dossier(id_taller)
     return _publico(row, incluye_enlace=True)
+
+
+def duplicate_workshop(credentials, id_taller):
+    """New edition: same material, fresh course. The frozen history of the original stays
+    untouched; fichas and recursos are copied, Drive files are reused by id (no bytes copied),
+    and enrollments, evidence and chat start empty. The copy is born in Borrador."""
+    especialista = _especialista(credentials)
+    with connection() as conn:
+        origen = _buscar_taller(id_taller, conn, lock=True)
+        if origen is None:
+            raise HTTPException(404, "El taller ya no existe.")
+        nuevo_nombre = f"{origen['nombre']} (nueva edición)"
+        nuevo = conn.execute(
+            "INSERT INTO public.taller (nombre, descripcion, palabras_clave, fecha_inicio, fecha_fin, "
+            "modalidad, cupo_maximo, estado, carpeta_drive_id, creada_por, creada_en, "
+            "tipo_programa, numero_sesiones, hora_inicio, ponente, calendario, precio_centavos, sede, enlace) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, 'Borrador', NULL, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+            "RETURNING id_taller, nombre",
+            (nuevo_nombre, origen["descripcion"], list(origen["palabras_clave"] or []),
+             origen["fecha_inicio"], origen["fecha_fin"], origen["modalidad"], origen["cupo_maximo"],
+             especialista["id_usuario"], datetime.now(timezone.utc), origen["tipo_programa"],
+             origen["numero_sesiones"], origen["hora_inicio"], origen["ponente"],
+             Jsonb(origen["calendario"] or []), origen["precio_centavos"], origen["sede"], origen["enlace"]),
+        ).fetchone()
+        fichas = conn.execute(
+            "SELECT id_actividad, titulo, instrucciones, tipo, permite_archivo, vista_previa, estado, orden "
+            "FROM public.taller_actividad WHERE id_taller = %s ORDER BY orden, id_actividad",
+            (id_taller,),
+        ).fetchall()
+        mapa = {}
+        for ficha in fichas:
+            copia = conn.execute(
+                "INSERT INTO public.taller_actividad (id_taller, titulo, instrucciones, tipo, permite_archivo, "
+                "vista_previa, estado, orden, creada_en) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, now()) RETURNING id_actividad",
+                (nuevo["id_taller"], ficha["titulo"], ficha["instrucciones"], ficha["tipo"],
+                 ficha["permite_archivo"], ficha["vista_previa"], ficha["estado"], ficha["orden"]),
+            ).fetchone()
+            mapa[ficha["id_actividad"]] = copia["id_actividad"]
+        recursos = 0
+        for vieja, nueva in mapa.items():
+            recursos += conn.execute(
+                "INSERT INTO public.taller_recurso (id_actividad, tipo, nombre, url, drive_file_id, creada_en) "
+                "SELECT %s, tipo, nombre, url, drive_file_id, now() FROM public.taller_recurso "
+                "WHERE id_actividad = %s",
+                (nueva, vieja),
+            ).rowcount
+    return {"id_taller": nuevo["id_taller"], "nombre": nuevo["nombre"],
+            "fichas": len(mapa), "recursos": recursos}
+
+
+# ------------------------------------------------------------------ dossier
+#
+# Audit PDF for the person managing the course. It lives inside the course's own
+# Drive folder and is always rewritten in place (same drive_file_id), so its link
+# never changes and Drive keeps the previous contents as versions. It contains
+# personal data of participants, so it never gets sharing permissions.
+
+NOMBRE_DOSSIER = "Dossier del curso.pdf"
+MIME_DOSSIER = "application/pdf"
+
+
+def _regenerar_dossier(id_taller):
+    """Best effort: rebuild the dossier after a content/participants change. A Drive
+    failure never breaks the mutation; the manual export button is the retry path."""
+    try:
+        _subir_dossier(id_taller)
+    except Exception:
+        logger.warning("No se pudo regenerar el dossier del taller %s", id_taller, exc_info=True)
+
+
+def _datos_dossier(id_taller):
+    """Everything the dossier documents, read fresh in one connection."""
+    with connection() as conn:
+        taller = conn.execute(
+            "SELECT * FROM public.taller WHERE id_taller = %s",
+            (id_taller,),
+        ).fetchone()
+        if taller is None:
+            raise HTTPException(404, "El taller ya no existe.")
+        fichas = conn.execute(
+            "SELECT id_actividad, titulo, instrucciones, tipo, permite_archivo, vista_previa, estado, orden, creada_en "
+            "FROM public.taller_actividad WHERE id_taller = %s ORDER BY orden, creada_en, id_actividad",
+            (id_taller,),
+        ).fetchall()
+        recursos = conn.execute(
+            "SELECT r.id_actividad, r.tipo, r.nombre, r.url, r.creada_en "
+            "FROM public.taller_recurso r JOIN public.taller_actividad a ON a.id_actividad = r.id_actividad "
+            "WHERE a.id_taller = %s ORDER BY r.creada_en, r.id_recurso",
+            (id_taller,),
+        ).fetchall()
+        inscritas = conn.execute(
+            "SELECT u.nombre, u.correo, i.inscrita_en FROM public.taller_inscripcion i "
+            "JOIN public.usuario u ON u.id_usuario = i.id_paciente "
+            "WHERE i.id_taller = %s AND i.estado = 'Aceptada' ORDER BY i.inscrita_en, u.nombre",
+            (id_taller,),
+        ).fetchall()
+        solicitudes = conn.execute(
+            "SELECT u.nombre, u.correo, i.inscrita_en AS solicitada_en FROM public.taller_inscripcion i "
+            "JOIN public.usuario u ON u.id_usuario = i.id_paciente "
+            "WHERE i.id_taller = %s AND i.estado = 'Pendiente' ORDER BY i.inscrita_en, u.nombre",
+            (id_taller,),
+        ).fetchall()
+        evidencias = conn.execute(
+            "SELECT a.id_actividad, u.nombre AS paciente, e.archivo_nombre, e.comentario, e.enviada_en "
+            "FROM public.taller_evidencia e "
+            "JOIN public.taller_actividad a ON a.id_actividad = e.id_actividad "
+            "JOIN public.usuario u ON u.id_usuario = e.id_paciente "
+            "WHERE a.id_taller = %s ORDER BY e.enviada_en DESC",
+            (id_taller,),
+        ).fetchall()
+    return taller, fichas, recursos, inscritas, solicitudes, evidencias
+
+
+def _latin(texto):
+    """fpdf2 core fonts are latin-1: replace anything outside (em dashes, emojis...)."""
+    return str(texto).encode("latin-1", "replace").decode("latin-1")
+
+
+def _o(valor, sustituto="—"):
+    if valor in (None, ""):
+        return sustituto
+    return valor
+
+
+def _fecha(valor):
+    if valor in (None, ""):
+        return "—"
+    if isinstance(valor, datetime):
+        return valor.strftime("%d/%m/%Y %H:%M")
+    if hasattr(valor, "strftime"):
+        return valor.strftime("%d/%m/%Y")
+    return str(valor)
+
+
+def _moneda(centavos):
+    """The form's costo field: Por confirmar (unset), Gratuita (0) or the price."""
+    if centavos is None:
+        return "Por confirmar"
+    return "Gratuita" if centavos == 0 else f"${centavos / 100:,.2f} MXN"
+
+
+def _generar_dossier_pdf(taller, fichas, recursos, inscritas, solicitudes, evidencias):
+    """Bytes of the audit PDF. Section per topic, fichas in their current order."""
+    from fpdf import FPDF
+    from fpdf.enums import XPos, YPos
+
+    def siguiente():
+        return {"new_x": XPos.LMARGIN, "new_y": YPos.NEXT}
+
+    por_ficha = {}
+    for recurso in recursos:
+        por_ficha.setdefault(recurso["id_actividad"], []).append(dict(recurso))
+    envios_por_ficha = {}
+    for envio in evidencias:
+        envios_por_ficha.setdefault(envio["id_actividad"], []).append(dict(envio))
+
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=16)
+    pdf.add_page()
+
+    # Encabezado y datos generales del curso.
+    pdf.set_font("helvetica", "B", 10)
+    pdf.set_text_color(122, 66, 110)
+    pdf.cell(0, 6, _latin("NURA · Dossier del curso"), **siguiente())
+    pdf.set_text_color(0)
+    pdf.set_font("helvetica", "B", 18)
+    pdf.multi_cell(0, 9, _latin(taller["nombre"]), **siguiente())
+    pdf.set_font("helvetica", "", 11)
+    pdf.multi_cell(0, 6, _latin(f"Documento generado el "
+                                f"{datetime.now(timezone.utc).strftime('%d/%m/%Y %H:%M')} (UTC)"), **siguiente())
+    pdf.ln(2)
+
+    def titulo_seccion(texto):
+        pdf.ln(3)
+        pdf.set_font("helvetica", "B", 13)
+        pdf.set_fill_color(241, 236, 239)
+        pdf.cell(0, 8, _latin(texto), fill=True, **siguiente())
+        pdf.ln(1)
+        pdf.set_font("helvetica", "", 10)
+
+    def linea(etiqueta, valor):
+        pdf.multi_cell(0, 6, _latin(f"{etiqueta}: {_o(valor)}"), **siguiente())
+
+    titulo_seccion("Datos del curso")
+
+    def linea_si(etiqueta, valor, formato=None):
+        """Print only the form fields the specialist actually filled: an empty optional
+        field simply does not exist in the PDF instead of printing a wall of '—'."""
+        if valor in (None, ""):
+            return
+        pdf.multi_cell(0, 6, _latin(f"{etiqueta}: {formato(valor) if formato else valor}"), **siguiente())
+
+    # Same fields, order and labels as TallerForm.jsx. Conditionals mirror the form:
+    # ponente only for Conferencia, date/session fields only outside the mixed modality,
+    # sede vs link depending on the modality, and the calendar replaces them when mixed.
+    varias_sesiones = taller["tipo_programa"] in ("Curso", "Taller")
+    mixta = taller["modalidad"] == _MIXTA
+    linea_si("Tipo de actividad", taller["tipo_programa"])
+    linea_si("Descripción", taller["descripcion"])
+    if taller["palabras_clave"]:
+        linea_si("Palabras clave", ", ".join(taller["palabras_clave"]))
+    if taller["tipo_programa"] == "Conferencia":
+        linea_si("Ponente", taller["ponente"])
+    linea_si("Modalidad", taller["modalidad"])
+    linea_si("Cupo total", taller["cupo_maximo"])
+    if not mixta:
+        linea_si("Fecha de inicio" if varias_sesiones else "Fecha", taller["fecha_inicio"], _fecha)
+        if varias_sesiones:
+            linea_si("Fecha de cierre", taller["fecha_fin"], _fecha)
+            linea_si("Número de sesiones", taller["numero_sesiones"])
+        linea_si("Hora de inicio", taller["hora_inicio"], lambda hora: hora.strftime("%H:%M"))
+        if taller["modalidad"] == "Presencial":
+            linea_si("Sede o dirección", taller["sede"])
+        else:
+            linea_si("Enlace para inscritas", taller["enlace"])
+    linea("Costo por persona", _moneda(taller["precio_centavos"]))
+    linea_si("Estado", taller["estado"])
+
+    if mixta:
+        titulo_seccion("Calendario")
+        if not (taller["calendario"] or []):
+            pdf.multi_cell(0, 6, _latin("Sin fechas por modalidad."), **siguiente())
+        for sesion in taller["calendario"] or []:
+            partes = [f"Fecha: {_fecha(sesion.get('fecha'))}"]
+            if sesion.get("hora"):
+                partes.append(f"Hora: {str(sesion['hora'])[:5]}")
+            partes.append(f"Modalidad: {sesion.get('modalidad') or '—'}")
+            if sesion.get("sede"):
+                partes.append(f"Sede: {sesion['sede']}")
+            if sesion.get("enlace"):
+                partes.append(f"Enlace: {sesion['enlace']}")
+            pdf.multi_cell(0, 6, _latin(" · ".join(partes)), **siguiente())
+
+    titulo_seccion(f"Fichas ({len(fichas)})")
+    if not fichas:
+        pdf.multi_cell(0, 6, _latin("Este curso todavía no tiene fichas."), **siguiente())
+    for indice, ficha in enumerate(fichas, start=1):
+        detalles = [ficha["tipo"], ficha["estado"],
+                    "Vista previa" if ficha["vista_previa"] else "Sin vista previa",
+                    "Admite archivo" if ficha["permite_archivo"] else "Sin archivo"]
+        pdf.set_font("helvetica", "B", 10)
+        pdf.multi_cell(0, 7, _latin(f"{indice}. {ficha['titulo']}"),
+                       **siguiente())
+        pdf.set_font("helvetica", "", 9)
+        pdf.multi_cell(0, 5, _latin(" · ".join(str(d) for d in detalles if d)), **siguiente())
+        if ficha["instrucciones"]:
+            pdf.multi_cell(0, 5, _latin(ficha["instrucciones"]), **siguiente())
+        lista = por_ficha.get(ficha["id_actividad"], [])
+        if lista:
+            pdf.set_font("helvetica", "", 9)
+            for recurso in lista:
+                enlace = f" — {recurso['url']}" if recurso["url"] else ""
+                pdf.multi_cell(0, 5, _latin(f"   Recurso ({recurso['tipo']}): {recurso['nombre']}{enlace}"),
+                               **siguiente())
+        envios = envios_por_ficha.get(ficha["id_actividad"], [])
+        pdf.multi_cell(0, 5, _latin(f"   Evidencias recibidas: {len(envios)}"), **siguiente())
+        pdf.ln(1)
+
+    titulo_seccion(f"Participantes inscritas ({len(inscritas)})")
+    if not inscritas:
+        pdf.multi_cell(0, 6, _latin("Nadie está inscrita todavía."), **siguiente())
+    for inscrita in inscritas:
+        pdf.multi_cell(0, 6, _latin(f"{inscrita['nombre']} <{inscrita['correo']}> · "
+                                    f"inscrita el {_fecha(inscrita['inscrita_en'])}"), **siguiente())
+
+    titulo_seccion(f"Solicitudes pendientes ({len(solicitudes)})")
+    if not solicitudes:
+        pdf.multi_cell(0, 6, _latin("No hay solicitudes pendientes."), **siguiente())
+    for solicitud in solicitudes:
+        pdf.multi_cell(0, 6, _latin(f"{solicitud['nombre']} <{solicitud['correo']}> · "
+                                    f"solicitó el {_fecha(solicitud['solicitada_en'])}"), **siguiente())
+
+    titulo_seccion(f"Evidencias ({len(evidencias)})")
+    if not evidencias:
+        pdf.multi_cell(0, 6, _latin("Todavía no hay evidencias enviadas."), **siguiente())
+    titulos = {ficha["id_actividad"]: ficha["titulo"] for ficha in fichas}
+    for envio in evidencias:
+        comentario = f" — «{envio['comentario']}»" if envio["comentario"] else ""
+        pdf.multi_cell(0, 6, _latin(f"{envio['paciente']} · {titulos.get(envio['id_actividad'], 'Ficha')} · "
+                                    f"archivo: {_o(envio['archivo_nombre'], 'solo reflexión')} · "
+                                    f"{_fecha(envio['enviada_en'])}{comentario}"), **siguiente())
+
+    return bytes(pdf.output())
+
+
+def _subir_dossier(id_taller):
+    """Generate the PDF and rewrite it in the course folder, reusing the stored id."""
+    taller, fichas, recursos, inscritas, solicitudes, evidencias = _datos_dossier(id_taller)
+    documento = _generar_dossier_pdf(taller, fichas, recursos, inscritas, solicitudes, evidencias)
+    carpeta = drive_service.child_folder(drive_service.root_folder(), taller["nombre"],
+                                         taller["carpeta_drive_id"])
+    if carpeta != taller["carpeta_drive_id"]:
+        with connection() as conn:
+            conn.execute("UPDATE public.taller SET carpeta_drive_id = %s WHERE id_taller = %s",
+                         (carpeta, id_taller))
+    if taller["export_drive_file_id"]:
+        archivo_id, enlace = drive_service.update_file(taller["export_drive_file_id"], NOMBRE_DOSSIER,
+                                                       MIME_DOSSIER, documento)
+    else:
+        archivo_id, enlace = drive_service.upload_file(carpeta, NOMBRE_DOSSIER, MIME_DOSSIER, documento)
+    generada = datetime.now(timezone.utc)
+    with connection() as conn:
+        conn.execute("UPDATE public.taller SET export_drive_file_id = %s, export_generada_en = %s "
+                     "WHERE id_taller = %s", (archivo_id, generada, id_taller))
+    return {"dossier": enlace, "generada_en": generada}
+
+
+def exportar_dossier(credentials, id_taller):
+    """Manual export from the course screen: allowed in any state, even a closed course
+    (generating the audit PDF is a read; the freeze only blocks content edits)."""
+    _especialista(credentials)
+    return _subir_dossier(id_taller)
 
 
 # ---------------------------------------------------------------- activities
@@ -474,8 +843,10 @@ def create_activity(credentials, id_taller, datos: ActividadCreate):
     vista_previa = (datos.vista_previa if datos.vista_previa is not None
                     else _vista_previa_por_defecto(datos.tipo))
     with connection() as conn:
-        if _buscar_taller(id_taller, conn) is None:
+        taller = _buscar_taller(id_taller, conn)
+        if taller is None:
             raise HTTPException(404, "El taller ya no existe.")
+        _curso_congelado(taller["estado"])
         # New fichas land at the end of the flow; the specialist reorders them afterwards.
         siguiente = conn.execute(
             "SELECT coalesce(max(orden), 0) + 1 AS n FROM public.taller_actividad WHERE id_taller = %s",
@@ -492,6 +863,7 @@ def create_activity(credentials, id_taller, datos: ActividadCreate):
     actividad = dict(row)
     actividad["envios"] = 0
     actividad["recursos"] = []
+    _regenerar_dossier(id_taller)
     return actividad
 
 
@@ -502,8 +874,10 @@ def reorder_activities(credentials, id_taller, datos: OrdenActividades):
     if len(set(ids)) != len(ids):
         raise HTTPException(422, "La lista de orden no puede repetir fichas.")
     with connection() as conn:
-        if _buscar_taller(id_taller, conn) is None:
+        taller = _buscar_taller(id_taller, conn)
+        if taller is None:
             raise HTTPException(404, "El taller ya no existe.")
+        _curso_congelado(taller["estado"])
         actuales = [fila["id_actividad"] for fila in conn.execute(
             "SELECT id_actividad FROM public.taller_actividad WHERE id_taller = %s ORDER BY orden, id_actividad",
             (id_taller,),
@@ -516,6 +890,7 @@ def reorder_activities(credentials, id_taller, datos: OrdenActividades):
                 "UPDATE public.taller_actividad SET orden = %s WHERE id_actividad = %s",
                 (posicion, id_actividad),
             )
+    _regenerar_dossier(id_taller)
     return {"orden": ids}
 
 
@@ -528,6 +903,7 @@ def update_activity(credentials, id_actividad, datos: ActividadUpdate):
     if "titulo" in campos:
         campos["titulo"] = campos["titulo"].strip()
     actual = _buscar_actividad(id_actividad)
+    _curso_congelado(actual["taller_estado"])
     # The stored type wins unless this very patch changes it; uploads follow the final type.
     tipo_final = campos.get("tipo", actual["tipo"])
     if tipo_final not in TIPOS_EVIDENCIA and ("tipo" in campos or "permite_archivo" in campos):
@@ -542,9 +918,21 @@ def update_activity(credentials, id_actividad, datos: ActividadUpdate):
             % ", ".join(f"{nombre} = %s" for nombre in campos),
             (*campos.values(), id_actividad),
         ).fetchone()
+        if "vista_previa" in campos:
+            # The preview flag decides who may open the ficha's resource links in Drive.
+            publicar = bool(campos["vista_previa"])
+            for fila in conn.execute(
+                "SELECT drive_file_id FROM public.taller_recurso "
+                "WHERE id_actividad = %s AND drive_file_id IS NOT NULL", (id_actividad,)
+            ).fetchall():
+                if publicar:
+                    drive_service.asegurar_lectura_publica(fila["drive_file_id"])
+                else:
+                    drive_service.quitar_lectura_publica(fila["drive_file_id"])
     actividad = dict(row)
     actividad["envios"] = _envios(id_actividad)
     actividad["recursos"] = _recursos(id_actividad)
+    _regenerar_dossier(actividad["id_taller"])
     return actividad
 
 
@@ -552,6 +940,7 @@ def delete_activity(credentials, id_actividad):
     """Remove an activity that never received evidence; drafts and disabled ones disappear for good."""
     _especialista(credentials)
     actividad = _buscar_actividad(id_actividad)
+    _curso_congelado(actividad["taller_estado"])
     if _envios(id_actividad) > 0:
         raise HTTPException(409, "Esta actividad ya tiene evidencias: deshabílitala para ocultarla sin perder los envíos.")
     # Drive first: deleting the activity folder also removes every file inside it
@@ -567,6 +956,7 @@ def delete_activity(credentials, id_actividad):
         ).fetchone()
     if eliminada is None:
         raise HTTPException(404, "La actividad ya no existe.")
+    _regenerar_dossier(actividad["id_taller"])
     return {"actividad": False, "id": id_actividad}
 
 
@@ -594,10 +984,14 @@ def add_resource_file(credentials, id_actividad, archivo: UploadFile):
     """Upload a PDF/image as a support resource inside the activity's Drive folder."""
     _especialista(credentials)
     actividad = _buscar_actividad(id_actividad)
+    _curso_congelado(actividad["taller_estado"])
     nombre, mime = _archivo_permitido(archivo)
     datos = _leer(archivo)
     carpeta_taller, carpeta_actividad = _carpetas(actividad)
     archivo_id, enlace = drive_service.upload_file(carpeta_actividad, nombre, mime, datos)
+    if actividad["vista_previa"]:
+        # Preview visitors are not enrolled: the direct link stays public (reader).
+        drive_service.asegurar_lectura_publica(archivo_id)
     try:
         with connection() as conn:
             _guardar_carpetas(conn, actividad, carpeta_taller, carpeta_actividad)
@@ -614,13 +1008,15 @@ def add_resource_file(credentials, id_actividad, archivo: UploadFile):
         # Never keep a file in Drive without its database row.
         drive_service.delete_file(archivo_id)
         raise HTTPException(503, "No se pudo registrar el recurso. Intenta de nuevo en unos momentos.") from None
+    _regenerar_dossier(actividad["id_taller"])
     return dict(recurso)
 
 
 def add_resource_link(credentials, id_actividad, datos: RecursoCreate):
     """Store an external video/link (YouTube, TikTok, corto, sitio...)."""
     _especialista(credentials)
-    _buscar_actividad(id_actividad)
+    actividad = _buscar_actividad(id_actividad)
+    _curso_congelado(actividad["taller_estado"])
     url = (datos.url or "").strip()
     try:
         parsed = urlparse(url)
@@ -634,12 +1030,14 @@ def add_resource_link(credentials, id_actividad, datos: RecursoCreate):
             "RETURNING id_recurso, id_actividad, tipo, nombre, url, creada_en",
             (id_actividad, datos.nombre.strip(), url),
         ).fetchone()
+    _regenerar_dossier(actividad["id_taller"])
     return dict(recurso)
 
 
 def delete_resource(credentials, id_actividad, id_recurso):
     _especialista(credentials)
-    _buscar_actividad(id_actividad)
+    actividad = _buscar_actividad(id_actividad)
+    _curso_congelado(actividad["taller_estado"])
     with connection() as conn:
         recurso = conn.execute(
             "SELECT id_recurso, drive_file_id FROM public.taller_recurso "
@@ -653,13 +1051,15 @@ def delete_resource(credentials, id_actividad, id_recurso):
         drive_service.delete_file(recurso["drive_file_id"], silencioso=False)
     with connection() as conn:
         conn.execute("DELETE FROM public.taller_recurso WHERE id_recurso = %s", (id_recurso,))
+    _regenerar_dossier(actividad["id_taller"])
     return {"recurso": False, "id": id_recurso}
 
 
 def update_resource(credentials, id_actividad, id_recurso, datos: RecursoUpdate):
     """Specialists may rename a resource or fix its external link after a mistake."""
     _especialista(credentials)
-    _buscar_actividad(id_actividad)
+    actividad = _buscar_actividad(id_actividad)
+    _curso_congelado(actividad["taller_estado"])
     campos = datos.model_dump(exclude_unset=True)
     if not campos:
         raise HTTPException(422, "No se recibieron cambios para guardar.")
@@ -695,6 +1095,7 @@ def update_resource(credentials, id_actividad, id_recurso, datos: RecursoUpdate)
         ).fetchone()
     if "nombre" in campos and recurso["tipo"] == "Archivo":
         drive_service.rename_file(recurso["drive_file_id"], campos["nombre"])  # best effort
+    _regenerar_dossier(actividad["id_taller"])
     return dict(fila)
 
 
@@ -719,9 +1120,11 @@ def resource_file(credentials, id_actividad, id_recurso):
                        ).fetchone() is not None)
             if not visible:
                 raise HTTPException(404, "Este recurso ya no existe.")
+            _exige_cuenta_google(conn, cuenta["id_usuario"])
     if recurso is None or recurso["tipo"] != "Archivo" or not recurso["drive_file_id"]:
         raise HTTPException(404, "Este recurso no tiene archivo para mostrar.")
     mime = EXTENSIONES.get(Path(recurso["nombre"]).suffix.lower(), "application/octet-stream")
+    drive_service.asegurar_lectura_correo(recurso["drive_file_id"], cuenta["correo"])
     return {"nombre": recurso["nombre"], "mime": mime,
             "contenido": drive_service.download_file(recurso["drive_file_id"], mime)}
 
@@ -781,6 +1184,7 @@ def request_join(credentials, id_taller, *, upcoming_only=False):
                RETURNING inscrita_en""",
             (id_taller, paciente["id_usuario"]),
         ).fetchone()
+    _regenerar_dossier(id_taller)
     return {"solicitud": "Pendiente", "id": id_taller, "solicitada_en": row["inscrita_en"]}
 
 
@@ -825,12 +1229,17 @@ def decide_request(credentials, id_taller, id_paciente, datos: SolicitudDecision
                 "WHERE id_inscripcion = %s",
                 (especialista["id_usuario"], solicitud["id_inscripcion"]),
             )
-            return {"solicitud": "Aceptada", "id": id_paciente, "inscritas": inscritas + 1}
-        conn.execute(
-            "UPDATE public.taller_inscripcion SET estado = 'Rechazada' WHERE id_inscripcion = %s",
-            (solicitud["id_inscripcion"],),
-        )
-        return {"solicitud": "Rechazada", "id": id_paciente}
+            respuesta = {"solicitud": "Aceptada", "id": id_paciente, "inscritas": inscritas + 1}
+        else:
+            conn.execute(
+                "UPDATE public.taller_inscripcion SET estado = 'Rechazada' WHERE id_inscripcion = %s",
+                (solicitud["id_inscripcion"],),
+            )
+            respuesta = {"solicitud": "Rechazada", "id": id_paciente}
+    # Outside the locked transaction: the dossier update touches this same taller row
+    # and would deadlock against the FOR UPDATE still held inside the block.
+    _regenerar_dossier(id_taller)
+    return respuesta
 
 
 def unroll(credentials, id_taller, id_paciente):
@@ -843,8 +1252,24 @@ def unroll(credentials, id_taller, id_paciente):
             "RETURNING id_inscripcion",
             (id_taller, id_paciente),
         ).fetchone()
+        if eliminada is not None:
+            # She no longer belongs to the course: revoke the reader granted to her email
+            # on the private ficha resources (Drive best effort).
+            fila = conn.execute(
+                "SELECT correo FROM public.usuario WHERE id_usuario = %s", (id_paciente,)
+            ).fetchone()
+            recursos = conn.execute(
+                "SELECT r.drive_file_id FROM public.taller_recurso r "
+                "JOIN public.taller_actividad a ON a.id_actividad = r.id_actividad "
+                "WHERE a.id_taller = %s AND a.vista_previa = false AND r.drive_file_id IS NOT NULL",
+                (id_taller,),
+            ).fetchall()
     if eliminada is None:
         raise HTTPException(404, "Esa paciente no está inscrita en este taller.")
+    if fila is not None:
+        for recurso in recursos:
+            drive_service.quitar_lectura_correo(recurso["drive_file_id"], fila["correo"])
+    _regenerar_dossier(id_taller)
     return {"inscrita": False, "id": id_paciente}
 
 
@@ -926,6 +1351,7 @@ def submit_evidence(credentials, id_actividad, archivo: UploadFile | None, comen
     if archivo is None or not (archivo.filename or "").strip():
         raise HTTPException(422, "Adjunta tu archivo (imagen o PDF) para enviar la actividad.")
     with connection() as conn:
+        _exige_cuenta_google(conn, paciente["id_usuario"])
         inscrito = conn.execute(
             "SELECT 1 FROM public.taller_inscripcion "
             "WHERE id_taller = %s AND id_paciente = %s AND estado = 'Aceptada'",
@@ -940,6 +1366,8 @@ def submit_evidence(credentials, id_actividad, archivo: UploadFile | None, comen
     # Drive hierarchy: NURA / <taller> / <actividad>; ids are reused once stored.
     carpeta_taller, carpeta_actividad = _carpetas(actividad)
     archivo_id, enlace = drive_service.upload_file(carpeta_actividad, nombre, mime, datos)
+    # Her own upload opens from "Mis actividades": reader for her Google email.
+    drive_service.asegurar_lectura_correo(archivo_id, paciente["correo"])
 
     try:
         with connection() as conn:
@@ -958,6 +1386,7 @@ def submit_evidence(credentials, id_actividad, archivo: UploadFile | None, comen
         # Never keep a file in Drive without its database row.
         drive_service.delete_file(archivo_id)
         raise HTTPException(503, "No se pudo registrar tu evidencia. Intenta de nuevo en unos momentos.") from None
+    _regenerar_dossier(actividad["id_taller"])
     return {"enviada": True, "id": evidencia["id_evidencia"], "archivo": nombre,
             "enlace": evidencia["drive_enlace"], "enviada_en": evidencia["enviada_en"]}
 
@@ -981,17 +1410,21 @@ def delete_evidence(credentials, id_actividad, id_evidencia):
     paciente = _paciente(credentials)
     with connection() as conn:
         fila = conn.execute(
-            "SELECT id_evidencia, drive_file_id FROM public.taller_evidencia "
-            "WHERE id_evidencia = %s AND id_actividad = %s AND id_paciente = %s",
+            "SELECT e.id_evidencia, e.drive_file_id, t.estado AS taller_estado, a.id_taller "
+            "FROM public.taller_evidencia e JOIN public.taller_actividad a ON a.id_actividad = e.id_actividad "
+            "JOIN public.taller t ON t.id_taller = a.id_taller "
+            "WHERE e.id_evidencia = %s AND e.id_actividad = %s AND e.id_paciente = %s",
             (id_evidencia, id_actividad, paciente["id_usuario"]),
         ).fetchone()
     if fila is None:
         raise HTTPException(404, "Esta evidencia ya no existe.")
+    _curso_congelado(fila["taller_estado"])
     if fila["drive_file_id"]:
         # Drive first: a failure keeps the file and the row, never a dead link.
         drive_service.delete_file(fila["drive_file_id"], silencioso=False)
     with connection() as conn:
         conn.execute("DELETE FROM public.taller_evidencia WHERE id_evidencia = %s", (id_evidencia,))
+    _regenerar_dossier(fila["id_taller"])
     return {"evidencia": False, "id": id_evidencia}
 
 
@@ -1003,6 +1436,15 @@ def update_evidence(credentials, id_actividad, id_evidencia, datos: EvidenciaUpd
         raise HTTPException(422, "No se recibieron cambios para guardar.")
     comentario = _opcion(campos["comentario"]) if "comentario" in campos else None
     with connection() as conn:
+        estado_taller = conn.execute(
+            "SELECT t.estado, a.id_taller FROM public.taller_evidencia e JOIN public.taller_actividad a "
+            "ON a.id_actividad = e.id_actividad JOIN public.taller t ON t.id_taller = a.id_taller "
+            "WHERE e.id_evidencia = %s AND e.id_actividad = %s AND e.id_paciente = %s",
+            (id_evidencia, id_actividad, paciente["id_usuario"]),
+        ).fetchone()
+        if estado_taller is None:
+            raise HTTPException(404, "Esta evidencia ya no existe.")
+        _curso_congelado(estado_taller["estado"])
         fila = conn.execute(
             "UPDATE public.taller_evidencia SET comentario = %s "
             "WHERE id_evidencia = %s AND id_actividad = %s AND id_paciente = %s "
@@ -1011,6 +1453,7 @@ def update_evidence(credentials, id_actividad, id_evidencia, datos: EvidenciaUpd
         ).fetchone()
     if fila is None:
         raise HTTPException(404, "Esta evidencia ya no existe.")
+    _regenerar_dossier(estado_taller["id_taller"])
     return dict(fila)
 
 
@@ -1029,6 +1472,8 @@ def evidence_file(credentials, id_actividad, id_evidencia):
     if not fila["drive_file_id"]:
         raise HTTPException(404, "Esta evidencia no tiene archivo para mostrar.")
     mime = fila["archivo_mime"] or "application/pdf"
+    if not especialista:  # her own file: the stored link opens in Drive for her
+        drive_service.asegurar_lectura_correo(fila["drive_file_id"], cuenta["correo"])
     return {"nombre": fila["archivo_nombre"], "mime": mime,
             "contenido": drive_service.download_file(fila["drive_file_id"], mime)}
 
@@ -1109,13 +1554,18 @@ def update_comment(credentials, id_actividad, id_comentario, datos: ComentarioUp
         raise HTTPException(422, "El comentario no puede quedar vacío.")
     with connection() as conn:
         fila = conn.execute(
-            "SELECT id_autor FROM public.taller_comentario WHERE id_comentario = %s AND id_actividad = %s",
+            "SELECT c.id_autor, t.estado AS taller_estado "
+            "FROM public.taller_comentario c JOIN public.taller_actividad a ON a.id_actividad = c.id_actividad "
+            "JOIN public.taller t ON t.id_taller = a.id_taller "
+            "WHERE c.id_comentario = %s AND c.id_actividad = %s",
             (id_comentario, id_actividad),
         ).fetchone()
     if fila is None:
         raise HTTPException(404, "Este comentario ya no existe.")
     if fila["id_autor"] != paciente["id_usuario"]:
         raise HTTPException(403, "Solo quien escribió el comentario puede editarlo.")
+    if fila["taller_estado"] == "Cerrado":
+        raise HTTPException(409, "Este curso ya cerró: tus mensajes quedan congelados en el historial.")
     with connection() as conn:
         row = conn.execute(
             "UPDATE public.taller_comentario SET texto = %s, actualizada_en = now() "
@@ -1133,12 +1583,18 @@ def delete_comment(credentials, id_actividad, id_comentario):
         cuenta = _paciente(credentials)  # any other role is turned away with 403
     with connection() as conn:
         fila = conn.execute(
-            "SELECT id_autor FROM public.taller_comentario WHERE id_comentario = %s AND id_actividad = %s",
+            "SELECT c.id_autor, t.estado AS taller_estado "
+            "FROM public.taller_comentario c JOIN public.taller_actividad a ON a.id_actividad = c.id_actividad "
+            "JOIN public.taller t ON t.id_taller = a.id_taller "
+            "WHERE c.id_comentario = %s AND c.id_actividad = %s",
             (id_comentario, id_actividad),
         ).fetchone()
         if fila is None:
             raise HTTPException(404, "Este comentario ya no existe.")
         if not especialista and fila["id_autor"] != cuenta["id_usuario"]:
             raise HTTPException(403, "Solo quien escribió el comentario puede borrarlo.")
+        if fila["taller_estado"] == "Cerrado":
+            # Frozen history: nobody rewrites or removes messages of a closed course.
+            raise HTTPException(409, "Este curso ya cerró: la conversación queda solo de lectura.")
         conn.execute("DELETE FROM public.taller_comentario WHERE id_comentario = %s", (id_comentario,))
     return {"comentario": False, "id": id_comentario}

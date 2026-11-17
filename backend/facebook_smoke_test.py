@@ -317,12 +317,12 @@ class FacebookTests(unittest.TestCase):
             for _ in range(10):
                 self.assertEqual(self.client.post(f"/api/facebook/pins/{PAGE}_1", headers=headers).status_code, 200)
             self.assertEqual(self.client.post(f"/api/facebook/pins/{PAGE}_1", headers=headers).status_code, 429)
-            change.assert_called_with(f"{PAGE}_1", 77, True)
+            change.assert_called_with(f"{PAGE}_1", 77, True, "Admin")
 
     def test_unpin_works_without_meta_token(self):
         with patch.dict(os.environ, FACEBOOK_PAGE_ACCESS_TOKEN=""), patch.object(service.storage, "set_pin", return_value=[]) as write:
             self.assertEqual(service.change_pin(f"{PAGE}_1", 77, False), [])
-            write.assert_called_once_with(PAGE, f"{PAGE}_1", 77, False)
+            write.assert_called_once_with(PAGE, f"{PAGE}_1", 77, False, "Admin")
         self.build_opener.assert_not_called()
 
     def test_pin_id_validation_happens_before_provider_or_storage_write(self):

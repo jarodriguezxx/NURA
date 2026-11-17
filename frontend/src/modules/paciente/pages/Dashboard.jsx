@@ -16,7 +16,6 @@ import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import { pill as pillClass } from '../../../components/ui.js'
 import PatientAgenda from '../agenda/PatientAgenda.jsx'
 import CommunityFeed from '../comunidad/CommunityFeed.jsx'
-import { crearPublicacionesEjemplo } from '../comunidad/comunidadModel.js'
 import DiarySection from '../diario/DiarySection.jsx'
 import PatientProfile from '../perfil/PatientProfile.jsx'
 import { updateProfile } from '../../../services/perfil.js'
@@ -94,7 +93,6 @@ export default function Dashboard({ profile, onLogout, token }) {
   const [agendaError, setAgendaError] = useState('')
   const zone = agendaZone()
   const [agendaDialog, setAgendaDialog] = useState(null)
-  const [publicaciones, setPublicaciones] = useState(crearPublicacionesEjemplo)
   const [patientDetails, setPatientDetails] = useState(() => ({
     nombre: profile.nombre, pseudonym: profile.pseudonimo || '', usePseudonym: profile.usar_pseudonimo ?? true,
     goals: profile.metas ?? [], ocupacion: profile.ocupacion || '', descripcion: profile.descripcion || '',
@@ -206,15 +204,7 @@ export default function Dashboard({ profile, onLogout, token }) {
         <MisTalleres token={token} onExplore={() => setSection('Actividades próximas')} />
       )}
       {section === 'Comunidad' && (
-        <CommunityFeed
-          token={token}
-          publications={publicaciones}
-          onChange={setPublicaciones}
-          author={{
-            nombre: displayedProfile.nombre,
-            aliasReferido: patientDetails.usePseudonym ? patientDetails.pseudonym || displayedProfile.nombre : displayedProfile.nombre,
-          }}
-        />
+        <CommunityFeed token={token} />
       )}
       {section === 'Mi perfil' && (
         <PatientProfile token={token} account={profile} details={patientDetails} onSave={guardarPerfil} onAccountDeleted={onLogout} />

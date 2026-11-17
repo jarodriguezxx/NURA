@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
+  IconArrowDown,
   IconArrowLeft,
+  IconArrowUp,
   IconCheck,
   IconEye,
   IconEyeOff,
   IconFileText,
-  IconGripVertical,
   IconMessageCircle,
   IconPaperclip,
   IconPencil,
@@ -19,6 +20,8 @@ import {
   createResource,
   deleteActivity,
   decideRequest,
+  duplicateWorkshop,
+  exportDossier,
   fetchWorkshop,
   reorderActivities,
   unrollPatient,
@@ -32,6 +35,7 @@ import PagosActividad from './PagosActividad.jsx'
 import CalendarioActividad from '../../../components/CalendarioActividad.jsx'
 import { precioActividad } from '../../../components/precioActividad.js'
 import VistaPreviaCurso from '../../../components/VistaPreviaCurso.jsx'
+import VistaParticipanteCurso from '../../../components/VistaParticipanteCurso.jsx'
 import { chipConteo, chipDuracion, chipModalidad, chipPalabra } from '../../../components/chips.js'
 import ChatFicha from '../../../components/ChatFicha.jsx'
 import { PREVIA_POR_DEFECTO, TIPOS_EVIDENCIA, TIPOS_FICHA } from '../../../components/Ficha.jsx'
@@ -52,9 +56,9 @@ const label = 'mb-1.5 block text-[12px] font-semibold text-[#40373C]'
 const actionLink = 'inline-flex items-center gap-2 text-[13px] font-semibold text-[#581E4B] hover:underline'
 const errorClass = 'rounded-[12px] border border-[#E4C3C9] bg-[#FCF1F3] px-4 py-3 text-[13px] text-[#8B2C41]'
 const avisoClass = 'rounded-[12px] border border-[#DCE7C4] bg-[#F3F7E8] px-4 py-3 text-[13px] text-[#4C5C1B]'
-// Reorder rail: drag handle plus the position badge (one control per action: dragging only).
-const asa = 'cursor-grab text-[#A9A0A6] hover:text-[#581E4B] active:cursor-grabbing'
+// Reorder rail: the position badge plus the ↑↓ arrows (one simple, predictable control).
 const posicion = 'grid size-6 shrink-0 place-items-center rounded-full border border-[#D6CDD3] bg-[#FFFEFD] text-[11px] font-semibold text-[#766C72]'
+const flechaReorden = 'grid size-6 shrink-0 place-items-center rounded-[8px] border border-[#D6CDD3] bg-[#FFFEFD] text-[#581E4B] transition hover:bg-[#F5EDF3] disabled:cursor-not-allowed disabled:opacity-40'
 
 const VACIA_ACTIVIDAD = { titulo: '', instrucciones: '', tipo: 'Actividad', permite_archivo: true,
                           vista_previa: false, estado: 'Borrador', archivo: null }
@@ -84,8 +88,8 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
   const [recursosDe, setRecursosDe] = useState(null) // id_actividad con el panel de recursos abierto
   const [chatDe, setChatDe] = useState(null) // id_actividad con el chat abierto (moderación)
   const [previa, setPrevia] = useState(false) // pantalla "así lo verán las pacientes"
-  const [arrastrando, setArrastrando] = useState(null) // id_actividad que se arrastra
-  const [sobre, setSobre] = useState(null) // id_actividad destino del arrastre
+  const [vistaParticipante, setVistaParticipante] = useState(false) // pantalla "así lo ve una inscrita"
+  const [exportando, setExportando] = useState(false) // dossier de auditoría en curso
 
   const cargar = useCallback(async () => {
     try {
@@ -186,7 +190,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
     }
   }
 
-  // The specialist reorders the flow: drag & drop or the ↑↓ arrows, both send the full list.
+  // The specialist reorders the flow with the ↑↓ arrows; the full list goes in one shot.
   async function guardarOrden(ids) {
     setError('')
     setAviso('')
@@ -209,14 +213,39 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
     guardarOrden(nuevos)
   }
 
-  // Drop point of a drag: the ficha lands where the cursor was released.
-  function soltarActividad(idDestino) {
-    const origen = arrastrando
-    setArrastrando(null)
-    setSobre(null)
-    if (!origen || origen === idDestino) return
-    const ids = (taller.actividades || []).map(item => item.id_actividad)
-    moverActividad(origen, ids.indexOf(idDestino))
+  // Closed courses are frozen; the specialist continues them through a duplicated edition.
+  async function nuevaEdicion() {
+    if (!window.confirm('¿Crear una nueva edición de este curso? Se copiarán sus fichas y recursos en un borrador nuevo.')) return
+    setError('')
+    setAviso('')
+    try {
+      const resultado = await duplicateWorkshop(token, tallerId)
+      setAviso(`Se creó la nueva edición «${resultado.nombre}» con ${resultado.fichas} ficha${resultado.fichas === 1 ? '' : 's'} `
+        + `y ${resultado.recursos} recurso${resultado.recursos === 1 ? '' : 's'} en borrador. La encontrarás en la lista de actividades.`)
+      await cargar()
+    } catch (failure) {
+      setError(failure.message)
+    }
+  }
+
+  // Audit dossier: regenerate the course PDF inside its own Drive folder. Allowed in
+  // every state (even a closed course) because it documents the content without editing it.
+  async function exportarPDF() {
+    setError('')
+    setAviso('')
+    setExportando(true)
+    try {
+      const resultado = await exportDossier(token, tallerId)
+      const cuando = resultado.generada_en
+        ? ` Última generación: ${new Date(resultado.generada_en).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}.`
+        : ''
+      setAviso(`Se generó el dossier del curso en su carpeta de Drive. ${cuando}`)
+      await cargar()
+    } catch (failure) {
+      setError(failure.message)
+    } finally {
+      setExportando(false)
+    }
   }
 
   async function eliminarActividad(actividad) {
@@ -260,6 +289,12 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
     )
   }
 
+  if (vistaParticipante && taller) {
+    return (
+      <VistaParticipanteCurso token={token} taller={taller} onVolver={() => setVistaParticipante(false)} />
+    )
+  }
+
   if (!taller) {
     return <p className="text-sm text-[#766C72]">{error || 'Cargando la actividad…'}</p>
   }
@@ -269,6 +304,8 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
   const lleno = (taller.participantes || []).length + reservasPago.length >= taller.cupo_maximo
   const requierePago = taller.precio_centavos > 0
   const solicitudes = taller.solicitudes || []
+  const cerrado = taller.estado === 'Cerrado' // frozen history: content becomes read-only
+  const fichas = taller.actividades || []
   // La ficha que se está editando, con sus recursos actuales (para embeberlos en el editor).
   const fichaEditada = formActividad?.id_actividad
     ? (taller.actividades || []).find(item => item.id_actividad === formActividad.id_actividad)
@@ -307,13 +344,43 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
           </li>
         </ul>
         <div className="mt-5 flex flex-wrap gap-3">
-          <button type="button" className={ghost} onClick={() => setEditando(true)}>
-            <IconPencil size={16} aria-hidden /> Editar datos de la actividad
-          </button>
+          {!cerrado && (
+            <button type="button" className={ghost} onClick={() => setEditando(true)}>
+              <IconPencil size={16} aria-hidden /> Editar datos de la actividad
+            </button>
+          )}
+          {cerrado && (
+            <button type="button" className={ghost} onClick={nuevaEdicion}>
+              <IconPlus size={16} aria-hidden /> Crear nueva edición
+            </button>
+          )}
           <button type="button" className={ghost} onClick={() => setPrevia(true)}>
             <IconEye size={16} aria-hidden /> Ver vista previa
           </button>
+          <button type="button" className={ghost} onClick={() => setVistaParticipante(true)}>
+            <IconUsersGroup size={16} aria-hidden /> Ver como participante
+          </button>
+          <button type="button" className={ghost} onClick={exportarPDF} disabled={exportando}>
+            <IconFileText size={16} aria-hidden /> {exportando ? 'Generando PDF…' : 'Exportar a PDF'}
+          </button>
         </div>
+        {taller.dossier_generada_en && (
+          <p className="mt-3 text-[12px] text-[#766C72]">
+            Dossier de auditoría generado el{' '}
+            {new Date(taller.dossier_generada_en).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}
+            {taller.dossier && (
+              <> · <a href={taller.dossier} target="_blank" rel="noreferrer" className="font-semibold text-[#581E4B] hover:underline">
+                Abrir en Drive
+              </a></>
+            )}. Se actualiza solo cuando cambias fichas, recursos o participantes.
+          </p>
+        )}
+        {cerrado && (
+          <p className="mt-4 rounded-[12px] border border-[#DCE7C4] bg-[#F3F7E8] px-4 py-3 text-[13px] text-[#4C5C1B]">
+            Curso cerrado: el historial de las participantes muestra este contenido tal como lo vivieron y no se puede
+            editar. Crea una nueva edición para retomarlo con los pacientes nuevos.
+          </p>
+        )}
       </section>
 
       <CalendarioActividad sesiones={taller.calendario} hora={taller.hora_inicio} sede={taller.sede} enlace={taller.enlace} />
@@ -435,15 +502,17 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
               Contenido de la actividad
             </h3>
           </div>
-          <button type="button" className={primary} onClick={() => setFormActividad(formActividad ? null : { ...VACIA_ACTIVIDAD })}>
-            <IconPlus size={18} aria-hidden /> Crear ficha
-          </button>
+          {!cerrado && (
+            <button type="button" className={primary} onClick={() => setFormActividad(formActividad ? null : { ...VACIA_ACTIVIDAD })}>
+              <IconPlus size={18} aria-hidden /> Crear ficha
+            </button>
+          )}
         </div>
         <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">
           Organiza el contenido con fichas: bienvenida, temas, recursos, prácticas y cierre. Nacen en borrador (solo tú
-          las ves) y las habilitas conforme avanza el curso. Reordena el flujo arrastrando cada ficha por el asa de
-          la izquierda. Solo Actividad y Autoevaluación reciben evidencias; las fichas marcadas para vista
-          previa las ve cualquiera antes de solicitar ingresar.
+          las ves) y las habilitas conforme avanza el curso. Reordena el flujo con las flechas ↑↓ de cada ficha. Solo
+          Actividad y Autoevaluación reciben evidencias; las fichas marcadas para vista previa las ve cualquiera antes
+          de solicitar ingresar.
         </p>
 
         {formActividad && (
@@ -547,33 +616,27 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
         )}
 
         <ul className="mt-5 divide-y divide-[#ECE4E7]">
-          {(taller.actividades || []).map((actividad, indice) => {
-            const enSobre = sobre === actividad.id_actividad && arrastrando !== actividad.id_actividad
-            return (
-            <li key={actividad.id_actividad}
-              className={`py-4 transition ${arrastrando === actividad.id_actividad ? 'opacity-50' : ''} ${enSobre ? 'bg-[#FCFAF2] shadow-[inset_3px_0_0_0_#581E4B]' : ''}`}
-              onDragOver={event => {
-                event.preventDefault() // allow the drop inside this ficha
-                if (arrastrando && arrastrando !== actividad.id_actividad) setSobre(actividad.id_actividad)
-              }}
-              onDrop={event => { event.preventDefault(); soltarActividad(actividad.id_actividad) }}
-              onDragEnd={() => { setArrastrando(null); setSobre(null) }}>
+          {(taller.actividades || []).map((actividad, indice) => (
+            <li key={actividad.id_actividad} className="py-4">
               <div className="flex items-start gap-3">
                 <div className="flex shrink-0 flex-col items-center gap-1.5 pt-0.5">
-                  <span data-asa draggable
-                    className={asa}
-                    title="Arrastra para reordenar la ficha"
-                    aria-label={`Reordenar la ficha «${actividad.titulo}»: arrástrala por el asa`}
-                    onDragStart={event => {
-                      setArrastrando(actividad.id_actividad)
-                      setSobre(null)
-                      event.dataTransfer.effectAllowed = 'move'
-                      const fila = event.currentTarget.closest('li')
-                      if (fila) event.dataTransfer.setDragImage(fila, 24, 24) // arrastrar la ficha completa, no el asa
-                    }}>
-                    <IconGripVertical size={18} aria-hidden />
-                  </span>
                   <span className={posicion} aria-hidden>{indice + 1}</span>
+                  {!cerrado && (
+                    <>
+                      <button type="button" className={flechaReorden} title="Mover la ficha una posición arriba"
+                        aria-label={`Mover la ficha «${actividad.titulo}» una posición arriba`}
+                        disabled={indice === 0 || guardandoActividad}
+                        onClick={() => moverActividad(actividad.id_actividad, indice - 1)}>
+                        <IconArrowUp size={14} aria-hidden />
+                      </button>
+                      <button type="button" className={flechaReorden} title="Mover la ficha una posición abajo"
+                        aria-label={`Mover la ficha «${actividad.titulo}» una posición abajo`}
+                        disabled={indice === fichas.length - 1 || guardandoActividad}
+                        onClick={() => moverActividad(actividad.id_actividad, indice + 1)}>
+                        <IconArrowDown size={14} aria-hidden />
+                      </button>
+                    </>
+                  )}
                 </div>
                 <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
@@ -614,31 +677,35 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
                       {chatDe === actividad.id_actividad ? 'Cerrar chat' : 'Ver chat'}
                     </button>
                   )}
-                  <button type="button" className={actionLink}
-                    onClick={() => {
-                      setError('')
-                      setRecursosDe(null) // avoid two resource panels for the same ficha
-                      setFormActividad({ ...actividad, archivo: null })
-                    }}>
-                    <IconPencil size={15} aria-hidden /> Editar
-                  </button>
-                  <button type="button" className={actionLink} onClick={() => alternarEstado(actividad)}>
-                    {actividad.estado === 'Activa'
-                      ? <><IconEyeOff size={15} aria-hidden /> Deshabilitar</>
-                      : <><IconEye size={15} aria-hidden /> Habilitar</>}
-                  </button>
-                  <button type="button" className={actionLink}
-                    onClick={() => setRecursosDe(recursosDe === actividad.id_actividad ? null : actividad.id_actividad)}>
-                    <IconPaperclip size={15} aria-hidden />
-                    {recursosDe === actividad.id_actividad ? 'Cerrar recursos' : 'Recursos'}
-                  </button>
-                  <button type="button" className={actionLink} onClick={() => eliminarActividad(actividad)}>
-                    <IconTrash size={15} aria-hidden /> Eliminar
-                  </button>
+                  {!cerrado && (
+                    <>
+                      <button type="button" className={actionLink}
+                        onClick={() => {
+                          setError('')
+                          setRecursosDe(null) // avoid two resource panels for the same ficha
+                          setFormActividad({ ...actividad, archivo: null })
+                        }}>
+                        <IconPencil size={15} aria-hidden /> Editar
+                      </button>
+                      <button type="button" className={actionLink} onClick={() => alternarEstado(actividad)}>
+                        {actividad.estado === 'Activa'
+                          ? <><IconEyeOff size={15} aria-hidden /> Deshabilitar</>
+                          : <><IconEye size={15} aria-hidden /> Habilitar</>}
+                      </button>
+                      <button type="button" className={actionLink}
+                        onClick={() => setRecursosDe(recursosDe === actividad.id_actividad ? null : actividad.id_actividad)}>
+                        <IconPaperclip size={15} aria-hidden />
+                        {recursosDe === actividad.id_actividad ? 'Cerrar recursos' : 'Recursos'}
+                      </button>
+                      <button type="button" className={actionLink} onClick={() => eliminarActividad(actividad)}>
+                        <IconTrash size={15} aria-hidden /> Eliminar
+                      </button>
+                    </>
+                  )}
                 </div>
                 </div>
               </div>
-              {recursosDe === actividad.id_actividad && (
+              {!cerrado && recursosDe === actividad.id_actividad && (
                 <RecursosActividad token={token} actividad={actividad}
                   onCambio={cargar} onCerrar={() => setRecursosDe(null)} />
               )}
@@ -651,8 +718,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
                 </div>
               )}
             </li>
-            )
-          })}
+          ))}
           {!(taller.actividades || []).length && (
             <li className="py-4 text-sm text-[#766C72]">
               Sin fichas todavía. Crea la primera para que las participantes tengan dónde practicar.

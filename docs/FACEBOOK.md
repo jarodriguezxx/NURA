@@ -1,7 +1,9 @@
 # Facebook en Comunidad: operación e integración
 
-Paciente: **Comunidad → Facebook**, después Testimonios y Muro privado. Admin:
-**Comunidad**, con fijado/desfijado de hasta tres tarjetas. No modifica Facebook.
+Paciente: **Comunidad → Facebook**, después **Foro** (Testimonios retirado). Admin y nutrióloga
+activa: **Comunidad**, con fijado/desfijado de hasta tres tarjetas. No modifica Facebook.
+Desde el 12 nov 2026 aplicar también `migrate_moderacion.py` para actualizar auditoría,
+Foro y moderación persistentes (008/016/017). Audiencia y API en [FORO.md](FORO.md).
 Se conserva el login unificado de develop: Admin usa el mismo formulario de acceso,
 sin botón separado, y mantiene la sección Reseñas junto a Comunidad. El paciente
 conserva Actividades con Cursos, Talleres y Eventos. Integridad y pruebas del merge
@@ -91,19 +93,20 @@ NURA no automatiza ese proceso ni obtiene acceso por crear solamente la página.
   `{posts: [{id, message, created_time, permalink_url, full_picture, pinned}], next_cursor}`.
   Primera página con fijadas disponibles en posición 1–3; demás contenido en orden de
   Meta, excluyendo fijadas. Cada petición devuelve como máximo seis elementos.
-- `GET /api/facebook/pins`: Admin existente en la base; lista `{post_id, posicion}`.
-- `POST /api/facebook/pins/{post_id}` y `DELETE ...`: solo Admin, idempotentes. El
-  servidor comprueba ID/página y consulta `from.id` al fijar. El límite se garantiza
+- `GET /api/facebook/pins`: Admin o nutrióloga activa; lista `{post_id, posicion}`.
+- `POST /api/facebook/pins/{post_id}` y `DELETE ...`: Admin o nutrióloga activa, idempotentes. El
+  servidor comprueba cuenta/actividad, ID/página y consulta `from.id` al fijar. El límite se garantiza
   con transacción, bloqueo por página y posiciones 1–3 únicas en la base.
 - Cursor firmado, separado de los JWT de sesión, válido 15 minutos y vinculado a
   página y selección. No se devuelve ni sigue `paging.next` de Meta; solo se utiliza
   su cursor para construir otra petición al destino fijo. Si cambia la selección,
   responde 409 y el usuario debe pulsar Actualizar publicaciones.
-- No autenticado/no Admin: 401; configuración/base no disponible: 503; error Meta:
+- No autenticado/sin permiso de fijación: 401; especialista inactiva: 403;
+  configuración/base no disponible: 503; error Meta:
   502 sanitizado; cuarta fijada: 409; ID/cursor inválido: 422; exceso de consultas: 429.
 
 Una fijada confirmada como no disponible se omite y se completa con publicaciones
-recientes. Admin aún puede desfijar su ID aunque falle Meta o falte el token. Un error
+recientes. Admin/nutrióloga activa aún pueden desfijar su ID aunque falle Meta o falte el token. Un error
 de red no se interpreta como eliminación. La base no conserva copias del contenido.
 
 ## 5. Controles y límites de seguridad
@@ -117,13 +120,13 @@ de red no se interpreta como eliminación. La base no conserva copias del conten
   configuración para no reutilizarla al rotar credenciales. Una edición/eliminación
   de Meta puede tardar hasta esa ventana en reflejarse. No se sirve caché indefinida.
 - Por proceso: 30 lecturas/minuto por identidad autenticada, 10 escrituras/minuto
-  por Admin y 60 consultas/minuto al proveedor. Respuesta 429 con Retry-After.
+  por actor autorizado y 60 consultas/minuto al proveedor. Respuesta 429 con Retry-After.
   No son límites distribuidos: con varios workers/servidores hace falta un limitador
   común o gateway, dimensionar cuotas y supervisar disponibilidad.
 - Solo enlaces HTTPS de Facebook; imágenes HTTPS de Facebook/fbcdn.net/fbsbx.com.
   El navegador solicita esas imágenes directamente: sus hosts reciben la IP.
   Texto React sin HTML ejecutable y enlaces `noopener noreferrer`.
-- Auditoría de cambios con ID de Admin, página, publicación, acción y fecha;
+- Auditoría de cambios con ID y rol de actor (Admin/Nutrióloga), página, publicación, acción y fecha;
   sin datos clínicos ni secretos. Respuestas al navegador con `Cache-Control: no-store`.
 - `.env` ignorado no es cifrado: limitar permisos locales y usar un gestor de secretos
   al desplegar. No compartir JWT_SECRET con Meta ni guardar tokens en navegador.
@@ -147,7 +150,7 @@ Desde `backend` (Windows; Unix cambia a `.venv/bin/python`):
 La integración necesita Docker y `postgres:18.6`: crea un contenedor propio y bases
 `nura_auth_test_*`, valida permisos/persistencia/concurrencia, reseñas y login
 unificado; ejecuta los 23 tests actuales de talleres y el smoke de diario/expediente.
-Aplica el esquema de cursos 011–015 junto al de Comunidad en esa base desechable.
+Aplica el esquema de cursos 011–015 y Comunidad 008/016 en esa base desechable.
 El contenedor y sus volúmenes se eliminan al terminar. No usa credenciales
 Meta reales ni bases del proyecto. El navegador es opcional y se indica como omitido
 si no se configura. Las pruebas de autenticación de la integración son reales.
@@ -172,9 +175,9 @@ $env:NURA_BROWSER_API_PORT = '18011'
 
 El test arranca `facebook_browser_fixture.py` solo sobre su base desechable: Meta
 simulado, pero sesiones, rutas, cursores, selección y permisos reales. Nunca usar ese
-fixture como entrypoint normal. Detener Vite al terminar. La prueba paciente sola
-también funciona con `AUTH_MODE=demo`, `FACEBOOK_PAGE_ID=sin-configurar`, frontend
-apuntando a esa API y `node frontend/tests/facebook.browser.cjs` con las URLs correctas.
+fixture como entrypoint normal. Detener Vite de prueba al terminar. Los dos scripts
+de navegador requieren PostgreSQL desechable porque ahora verifican el Foro real;
+no ejecutar contra la base local ni con `AUTH_MODE=demo`.
 
 Repetir build, lint y las pruebas de agenda indicadas en README. Ninguna prueba
 simulada acredita la lectura de la nueva página real: queda pendiente tras su creación.
