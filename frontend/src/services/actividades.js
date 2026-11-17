@@ -1,5 +1,10 @@
 import { request } from './api.js'
 
+export function activityCalendar(token, desde, hasta) {
+  const params = new URLSearchParams({ desde, hasta })
+  return request('/api/v1/actividades/calendario?' + params, { token })
+}
+
 export function upcomingActivities(token, { q = '', offset = 0 } = {}) {
   const params = new URLSearchParams({ q, offset: String(offset) })
   return request('/api/v1/actividades/proximas?' + params, { token })

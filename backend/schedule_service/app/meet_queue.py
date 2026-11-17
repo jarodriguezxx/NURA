@@ -139,7 +139,7 @@ async def liberar(db, preparacion, evento_id=None, *, ahora=None):
     """Cancela y encola el retiro en la misma transacción si se libera la cita."""
     resultado = await db.execute(text("""
         UPDATE public.cita
-        SET estado = 'cancelada',
+        SET estado = 'cancelada', meet_preparacion_fallida = true,
             evento_meet = COALESCE(:evento, evento_meet),
             preparando_desde = NULL, meet_lease_hasta = NULL,
             intentos_meet = intentos_meet + 1

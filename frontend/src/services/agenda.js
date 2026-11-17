@@ -71,13 +71,16 @@ const query = values => new URLSearchParams(values).toString()
 export const listSpecialists = token => agendaRequest('/api/agenda/especialistas', token)
 export const listAppointments = (token, zone) => agendaRequest(`/api/agenda/citas?${query({ zona_horaria: zone, limite: 100 })}`, token)
 export const appointmentDetail = (token, id, zone) => agendaRequest(`/api/agenda/citas/${id}?${query({ zona_horaria: zone })}`, token)
-export const listSlots = (token, specialist, date, zone) => agendaRequest(`/api/agenda/horarios?${query({ id_especialista: specialist, fecha_inicio: date, fecha_fin: date, zona_horaria: zone })}`, token)
+export const listSlots = (token, specialist, date, zone, end = date) => agendaRequest(`/api/agenda/horarios?${query({ id_especialista: specialist, fecha_inicio: date, fecha_fin: end, zona_horaria: zone })}`, token)
 export const bookAppointment = (token, values) => agendaRequest('/api/agenda/citas', token, {
   method: 'POST', body: JSON.stringify(values), uncertainHint: 'Consulta tus citas antes de volver a enviar una reserva.',
 })
 export const virtualAccess = (token, zone) => agendaRequest(`/api/agenda/acceso-virtual?${query({ zona_horaria: zone })}`, token)
 export const conference = (token, id) => agendaRequest(`/api/agenda/citas/${id}/conferencia`, token)
 export const listAvailability = (token, start, end) => agendaRequest(`/api/agenda/franjas?${query({ fecha_inicio: start, fecha_fin: end })}`, token)
+export const listOwnSlots = (token, start, end, zone) => agendaRequest(
+  `/api/agenda/horarios/propios?${query({ fecha_inicio: start, fecha_fin: end, zona_horaria: zone })}`, token,
+)
 export const createAvailability = (token, values) => agendaRequest('/api/agenda/franjas', token, { method: 'POST', body: JSON.stringify(values) })
 export const configureAvailability = (token, id, values) => agendaRequest(`/api/agenda/franjas/${id}`, token, { method: 'PUT', body: JSON.stringify(values) })
 export const deleteAvailability = (token, id) => agendaRequest(`/api/agenda/franjas/${id}`, token, { method: 'DELETE' })

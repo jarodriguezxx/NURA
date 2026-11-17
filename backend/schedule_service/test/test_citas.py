@@ -258,6 +258,7 @@ class CitasTests(unittest.TestCase):
         query = next(q for q, _ in self.schedule.calls if "ORDER BY fecha_inicio DESC" in q)
         self.assertIn("id_especialista = :id", query)
         self.assertIn("estado <> 'cancelada'", query)
+        self.assertEqual(r.json()["citas"][0]["id_usuario_paciente"], 8)
         self.assertIn("solicitud_vence <= statement_timestamp()", query)
         self.assertIn("pago_vence <= statement_timestamp()", query)
         self.assertEqual(r.json()["citas"][0]["nombre_paciente"], "Paciente sintética")
@@ -288,6 +289,17 @@ class CitasTests(unittest.TestCase):
                 "Access-Control-Request-Headers": "authorization,content-type",
             })
             self.assertEqual(r.headers.get("access-control-allow-origin"), expected)
+
+    def test_conferencia_profesional_filtra_por_especialista_asignada(self):
+        self.auth.row = {"tipo": "Nutrióloga", "id_especialista": 31, "estado": True}
+        url = "/api/agenda/citas/101/conferencia"
+        response = self.client.get(url, headers=self.specialist)
+        self.assertEqual(response.status_code, 200, response.text)
+        query, params = self.schedule.calls[-1]
+        self.assertIn("id_especialista = :usuario", query)
+        self.assertEqual(params, {"cita": 101, "usuario": 31})
+        self.schedule.conferencia = None
+        self.assertEqual(self.client.get(url, headers=self.specialist).status_code, 404)
 
     def test_acceso_virtual_y_conferencia(self):
         r = self.client.get("/api/agenda/acceso-virtual",

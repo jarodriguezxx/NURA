@@ -42,12 +42,16 @@ def patient_record(user_id):
     return {**row, 'nombre': name, 'correo': user['correo'], 'telefono': phone}
 
 
+def schedule_db_name():
+    return os.getenv('SCHEDULE_DB_NAME', 'schedule_db')
+
+
 def appointments(patient_ids, specialist):
     if not patient_ids:
         return []
     with auth_connection() as conn:
         profile_id = conn.execute('SELECT id_especialista FROM public.especialistas WHERE id_usuario=%s', (specialist,)).fetchone()['id_especialista']
-    with database(os.getenv('SCHEDULE_DB_NAME','schedule_db'), 'No se pudo consultar la agenda. Revisa PostgreSQL y la configuración de agenda.') as conn:
+    with database(schedule_db_name(), 'No se pudo consultar la agenda. Revisa PostgreSQL y la configuración de agenda.') as conn:
         columns = {row['column_name'] for row in conn.execute("SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='cita'").fetchall()}
         if 'fecha_inicio' in columns:
             return conn.execute('SELECT id_cita,id_paciente,fecha_inicio,fecha_fin,estado,modalidad FROM public.cita WHERE id_paciente=ANY(%s) AND id_especialista=%s ORDER BY fecha_inicio DESC,id_cita DESC', (patient_ids,profile_id)).fetchall()
@@ -272,13 +276,17 @@ class NoteInput(BaseModel):
 
 @router.get('/{user_id}/notas')
 def notes(user_id: int, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0),
-          id_cita: int | None = Query(None, gt=0), specialist=Depends(professional)):
+          id_cita: int | None = Query(None, gt=0), independientes: bool = False,
+          specialist=Depends(professional)):
     patient = patient_record(user_id)
     scope = sql.SQL(' FROM public.expediente_nota WHERE id_expediente=%s')
     params = (patient['id_expediente'],)
     if id_cita is not None:
-        scope += sql.SQL(' AND id_cita=%s')
-        params += (id_cita,)
+        scope += sql.SQL(" AND id_cita=%s AND COALESCE(agenda_origen,'schedule_db')=%s")
+        params += (id_cita, schedule_db_name())
+    elif independientes:
+        scope += sql.SQL(" AND (id_cita IS NULL OR COALESCE(agenda_origen,'schedule_db')<>%s)")
+        params += (schedule_db_name(),)
     with patients_db() as conn:
         total = conn.execute(sql.SQL('SELECT count(*) AS n') + scope, params).fetchone()['n']
         rows = conn.execute(
@@ -362,12 +370,16 @@ def add_note(user_id: int, data: NoteInput, specialist=Depends(professional)):
         raise HTTPException(409, 'Crea el expediente antes de agregar notas.')
     if data.id_cita is not None and not any(row['id_cita']==data.id_cita for row in appointments([patient['id_paciente']],specialist)):
         raise HTTPException(422, 'La cita no pertenece a esta paciente y nutrióloga.')
+    agenda_origen = schedule_db_name() if data.id_cita is not None else None
     with auth_connection() as conn:
         author = conn.execute('SELECT nombre FROM public.usuario WHERE id_usuario=%s', (specialist,)).fetchone()['nombre']
     with patients_db() as conn:
-        row = conn.execute('INSERT INTO public.expediente_nota(id_expediente,id_autor,autor_nombre,id_cita,texto,solicitud) VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT(id_expediente,solicitud) DO NOTHING RETURNING id_nota,texto,autor_nombre,id_cita,creada_en', (patient['id_expediente'],specialist,author,data.id_cita,data.texto,data.solicitud)).fetchone()
+        row = conn.execute('INSERT INTO public.expediente_nota(id_expediente,id_autor,autor_nombre,id_cita,agenda_origen,texto,solicitud) VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(id_expediente,solicitud) DO NOTHING RETURNING id_nota,texto,autor_nombre,id_cita,creada_en', (patient['id_expediente'],specialist,author,data.id_cita,agenda_origen,data.texto,data.solicitud)).fetchone()
         if row is None:
-            row = conn.execute('SELECT id_nota,texto,autor_nombre,id_cita,creada_en FROM public.expediente_nota WHERE id_expediente=%s AND solicitud=%s', (patient['id_expediente'],data.solicitud)).fetchone()
-            if row['texto'] != data.texto or row['id_cita'] != data.id_cita:
+            row = conn.execute('SELECT id_nota,texto,autor_nombre,id_cita,creada_en,agenda_origen FROM public.expediente_nota WHERE id_expediente=%s AND solicitud=%s', (patient['id_expediente'],data.solicitud)).fetchone()
+            existing_origin = row.pop('agenda_origen')
+            if row['id_cita'] is not None and existing_origin is None:
+                existing_origin = 'schedule_db'
+            if row['texto'] != data.texto or row['id_cita'] != data.id_cita or existing_origin != agenda_origen:
                 raise HTTPException(409, 'Esta nota ya se guardó con otro contenido. Consulta las notas antes de iniciar una nueva.')
     return row

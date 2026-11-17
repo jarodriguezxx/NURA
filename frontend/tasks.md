@@ -24,3 +24,26 @@ servicio de agenda; preservar los cambios de diseño existentes.
 - [x] Revisar accesibilidad de controles, mensajes y flujos de decisión; mantener
   estilos y navegación existentes.
 - [x] Actualizar `MEMORY.md` y revisar el diff. No commit.
+
+## Detalles y seguimiento de citas profesionales
+
+- [x] Compactar los pendientes y mostrar contadores por tipo.
+- [x] Añadir detalles de próxima cita con acciones según estado.
+- [x] Conectar Meet y mostrar el resultado de la preparación.
+- [x] Verificar compilacion, lint, pruebas de Agenda y el listado profesional en PostgreSQL.
+
+## Agenda profesional unificada
+
+- [x] Compartir el cálculo de horas libres con la agenda de pacientes y restringir la consulta profesional a la especialista autenticada.
+- [x] Unir calendario, detalle y edición de disponibilidad. Verificar la interfaz y el contrato de Agenda.
+
+## Citas y notas del expediente
+
+- [x] Unificar historial, detalle y notas del expediente.
+- [x] Conectar la cita profesional con el expediente y comprobar el guardado vinculado.
+
+## Sesiones de actividades en Agenda
+
+- [x] Consultar sesiones autorizadas y mostrarlas junto a las citas.
+- [x] Mostrar disponibilidad de la especialista seleccionada para la paciente y actualizar estados de Agenda.
+- [x] Comprobar visibilidad, transiciones de cita y pagos en PostgreSQL temporal.

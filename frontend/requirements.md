@@ -53,3 +53,25 @@ operativos ni modifica autenticación, dashboard u otros módulos.
 - `npm --prefix frontend run test:agenda`, `npm --prefix frontend run build` y
   `npm --prefix frontend run lint`.
 - Revisar el diff para no sobrescribir cambios paralelos. No hacer commit.
+
+## Detalles y seguimiento de citas profesionales
+
+- Mostrar los pendientes en una línea cuando la lista esté vacía, y distinguir solicitudes, reagendas y comprobantes cuando haya trabajo.
+- Mostrar la fecha en español y permitir consultar el pago, la modalidad y la reagenda desde el detalle.
+- Abrir Meet solo para citas virtuales confirmadas de la especialista asignada. Distinguir preparación, demora y fallo confirmado, e indicar el siguiente paso.
+
+## Agenda profesional unificada
+
+- Un solo calendario muestra citas y bloques que la API considera reservables. Al seleccionar un día se consultan sus citas y horas libres, con las acciones existentes.
+- La fila de pendientes permite abrir cada tipo de tarea. La edición de disponibilidad conserva la fecha seleccionada y el acceso a tarifa, consultorio y franjas guardadas.
+
+## Citas y notas del expediente
+
+- La cita y sus notas comparten el detalle en el expediente. El formulario aparece dentro de Notas de esta cita y admite notas de seguimiento vinculadas antes de confirmar el pago.
+- Agenda abre el expediente de la paciente en la cita seleccionada. Las notas generales y de agendas anteriores permanecen disponibles.
+- La API principal y Agenda consultan la misma base de citas. Las notas distinguen su base de origen.
+
+## Sesiones de actividades en Agenda
+
+- Agenda muestra las sesiones programadas de la especialista que organiza y de la paciente con una inscripción confirmada. Los enlaces se entregan solo a estas cuentas.
+- La paciente puede identificar días con disponibilidad. Las agendas vuelven a consultar los estados en la pestaña activa sin cerrar los formularios de cita.

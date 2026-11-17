@@ -21,9 +21,10 @@ export function patientAppointments(token, id) {
   return request(`/pacientes/${id}/consultas`, { token })
 }
 
-export function patientNotes(token, id, offset = 0, visitId) {
+export function patientNotes(token, id, offset = 0, visitId, independent = false) {
   const query = new URLSearchParams({ offset: String(offset) })
   if (visitId != null) query.set('id_cita', String(visitId))
+  if (independent) query.set('independientes', 'true')
   return request(`/pacientes/${id}/notas?${query}`, { token })
 }
 

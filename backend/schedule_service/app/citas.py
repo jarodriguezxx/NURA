@@ -11,6 +11,7 @@ from app.cambios_franja_estado import descartar_por_reagendas
 from app.database import get_auth_db, get_db, get_patients_db
 from app.horarios import instante_actual
 from app.plazos_citas import VIGENCIA_PAGO, puede_cancelar, puede_solicitar_cita, vencimiento_solicitud
+from app.meet_queue import PREPARACION_MAXIMA
 from app.retiros_meet import encolar_retiro, operacion_verificada
 from app.schemas.cita import CitaCreate
 from app.security import (
@@ -29,7 +30,7 @@ CAMPOS_CITA = """
 """
 
 
-def presentar(fila, zona, nombre_paciente=None, *, profesional=False):
+def presentar(fila, zona, cuenta_paciente=None, *, profesional=False):
     """Nunca publica el enlace virtual: solo si la conferencia está lista."""
     inicio, fin = fila["fecha_inicio"], fila["fecha_fin"]
     data = {
@@ -59,11 +60,14 @@ def presentar(fila, zona, nombre_paciente=None, *, profesional=False):
                                   and fila["estado"] == "confirmada" and fila["tiene_enlace"]),
     }
     if profesional:
-        data["nombre_paciente"] = nombre_paciente
+        data["nombre_paciente"] = cuenta_paciente["nombre"] if cuenta_paciente else None
+        data["id_usuario_paciente"] = cuenta_paciente["id_usuario"] if cuenta_paciente else None
+        data["meet_preparacion_fallida"] = bool(fila.get("meet_preparacion_fallida"))
+        data["meet_preparacion_demora"] = bool(fila.get("meet_preparacion_demora"))
     return data
 
 
-async def nombres_de_pacientes(filas, patients_db, auth_db):
+async def cuentas_de_pacientes(filas, patients_db, auth_db):
     """Solo después de filtrar por especialista; bases distintas, sin suponer IDs iguales."""
     ids = sorted({fila["id_paciente"] for fila in filas})
     if not ids:
@@ -82,7 +86,7 @@ async def nombres_de_pacientes(filas, patients_db, auth_db):
         """), {"ids": usuarios})).mappings().all()
     except (SQLAlchemyError, OSError):
         raise HTTPException(503, "No se pudo consultar el nombre de los pacientes.") from None
-    por_usuario = {row["id_usuario"]: row["nombre"] for row in nombres}
+    por_usuario = {row["id_usuario"]: row for row in nombres}
     return {row["id_paciente"]: por_usuario.get(row["id_usuario"]) for row in vinculos}
 
 
@@ -426,7 +430,7 @@ async def listar_citas(
     columna = "id_paciente" if identity.role == "paciente" else "id_especialista"
     identificador = identity.patient_id if identity.role == "paciente" else identity.specialist_id
     filtro_vigencia_especialista = "" if identity.role == "paciente" else """
-        AND estado <> 'cancelada'
+        AND (estado <> 'cancelada' OR meet_preparacion_fallida)
         AND NOT (estado = 'pendiente' AND (
             solicitud_vence IS NULL OR fecha_inicio <= statement_timestamp()
             OR solicitud_vence <= statement_timestamp()))
@@ -434,20 +438,28 @@ async def listar_citas(
             pago_vence IS NULL OR fecha_inicio <= statement_timestamp()
             OR pago_vence <= statement_timestamp()))
     """
+    campos_meet = "" if identity.role == "paciente" else """
+        , meet_preparacion_fallida,
+        COALESCE(estado = 'preparando' AND preparando_desde <= statement_timestamp() - CAST(:plazo_meet AS interval), false)
+            AS meet_preparacion_demora
+    """
+    params = {"id": identificador, "limite": limite}
+    if campos_meet:
+        params["plazo_meet"] = PREPARACION_MAXIMA
     try:
         filas = (await db.execute(text(f"""
-            SELECT {CAMPOS_CITA}
+            SELECT {CAMPOS_CITA}{campos_meet}
             FROM public.cita
             WHERE {columna} = :id
               {filtro_vigencia_especialista}
             ORDER BY fecha_inicio DESC, id_cita DESC
             LIMIT :limite
-        """), {"id": identificador, "limite": limite})).mappings().all()
+        """), params)).mappings().all()
     except (SQLAlchemyError, OSError):
         raise HTTPException(503, "No se pudieron consultar las citas.") from None
     profesional = identity.role == "especialista"
-    nombres = await nombres_de_pacientes(filas, patients_db, auth_db) if profesional else {}
-    return {"citas": [presentar(fila, zona, nombres.get(fila["id_paciente"]), profesional=profesional)
+    cuentas = await cuentas_de_pacientes(filas, patients_db, auth_db) if profesional else {}
+    return {"citas": [presentar(fila, zona, cuentas.get(fila["id_paciente"]), profesional=profesional)
                       for fila in filas]}
 
 
@@ -474,8 +486,8 @@ async def consultar_cita(
     if fila is None:
         raise HTTPException(404, "Cita no encontrada.")
     profesional = identity.role == "especialista"
-    nombres = await nombres_de_pacientes([fila], patients_db, auth_db) if profesional else {}
-    return presentar(fila, zona, nombres.get(fila["id_paciente"]), profesional=profesional)
+    cuentas = await cuentas_de_pacientes([fila], patients_db, auth_db) if profesional else {}
+    return presentar(fila, zona, cuentas.get(fila["id_paciente"]), profesional=profesional)
 
 
 @router.get("/acceso-virtual")
@@ -511,17 +523,19 @@ async def acceso_virtual(
 @router.get("/citas/{id_cita}/conferencia")
 async def obtener_conferencia(
     id_cita: int,
-    identity: Patient = Depends(patient_identity),
+    identity: AgendaIdentity = Depends(agenda_identity),
     db: AsyncSession = Depends(get_db),
     ahora=Depends(instante_actual),
 ):
     """Revalida propiedad, estado y vigencia antes de entregar el enlace."""
+    columna = "id_paciente" if identity.role == "paciente" else "id_especialista"
+    identificador = identity.patient_id if identity.role == "paciente" else identity.specialist_id
     try:
-        fila = (await db.execute(text("""
+        fila = (await db.execute(text(f"""
             SELECT modalidad, estado, fecha_fin, enlace_virtual
             FROM public.cita
-            WHERE id_cita = :cita AND id_paciente = :paciente
-        """), {"cita": id_cita, "paciente": identity.patient_id})).mappings().one_or_none()
+            WHERE id_cita = :cita AND {columna} = :usuario
+        """), {"cita": id_cita, "usuario": identificador})).mappings().one_or_none()
     except (SQLAlchemyError, OSError):
         raise HTTPException(503, "No se pudo consultar la conferencia.") from None
     if fila is None:

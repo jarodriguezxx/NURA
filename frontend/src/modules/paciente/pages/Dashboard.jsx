@@ -103,18 +103,21 @@ export default function Dashboard({ profile, onLogout, token }) {
   const displayedProfile = { ...profile, nombre: patientDetails.nombre }
   const name = patientDetails.nombre.split(' ')[0]
 
-  const refreshAgenda = useCallback(async () => {
+  const refreshAgenda = useCallback(async (quiet = false) => {
     if (!zone) { setAgendaError('Tu navegador no informó una zona horaria IANA.'); return }
-    setAgendaLoading(true)
-    setAgendaError('')
+    if (quiet !== true) {
+      setAgendaLoading(true)
+      setAgendaError('')
+    }
     try {
       const [catalog, data] = await Promise.all([listSpecialists(token), listAppointments(token, zone)])
       setSpecialists(catalog.especialistas)
       setAppointments(data.citas)
+      setAgendaError('')
       return data.citas
     } catch (failure) {
-      setAgendaError(failure.message)
-    } finally { setAgendaLoading(false) }
+      if (quiet !== true) setAgendaError(failure.message)
+    } finally { if (quiet !== true) setAgendaLoading(false) }
   }, [token, zone])
 
   useEffect(() => {

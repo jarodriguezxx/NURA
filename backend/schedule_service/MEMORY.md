@@ -1,6 +1,8 @@
 # Memoria: agenda
 
 ## Estado actual
+- La consulta profesional de horas libres usa el mismo cálculo de horarios reservables que la paciente y obtiene la especialista de su sesión.
+- La migración 020 permite distinguir los fallos de preparación de Meet de otras cancelaciones. La especialista asignada puede consultar el enlace protegido.
 - Etapa 1: servicio FastAPI independiente con franjas, horarios libres, reservas propias y cola persistente para Meet. Informe en `REPORT.md`.
 - Migraciones 005–007 ya aplicadas al volumen local con respaldo previo; 08–10 son equivalentes de instalación nueva. Una cita y su evento técnico sintéticos se conservan: no modificarlos sin permiso.
 - Etapa 2A: frontend conectado a catálogo, franjas, horarios, citas y acceso virtual mediante `VITE_AGENDA_URL`; CORS restringido por `FRONTEND_ORIGIN`. JWT permanece en memoria; la agenda exige cuentas y vínculos persistentes.

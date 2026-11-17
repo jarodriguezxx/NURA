@@ -1,15 +1,18 @@
 # Memoria: frontend
 
 ## Estado actual
+- Los calendarios muestran citas y sesiones de actividades, y actualizan citas al volver a la ventana y cada 30 segundos mientras está visible. La vista paciente marca días reservables para la especialista seleccionada.
+- Citas y notas abre el detalle desde Agenda o Pacientes. El formulario de la nota es visible en el detalle, incluso con pago pendiente. Conserva las notas generales y de agendas anteriores.
+- Citas profesional compacta los pendientes, separa los contadores y abre detalles con pago, reagenda y acceso protegido a Meet.
+- Los horarios adicionales empiezan vacíos. El formulario valida horarios repetidos o cruzados del mismo día antes de enviar.
+- El aviso de disponibilidad profesional distingue guardado completo o parcial y explica los horarios rechazados con fechas, horas y acciones en español.
 - La agenda paciente/profesional integra el contrato 2B: solicitudes y contrapropuestas, decisiones, cancelación, reagendas individuales, consultorio fijo, franjas y cambios multi-cita.
 - Verificación E2E 2B en entorno aislado (12 nov 2026): 38 comprobaciones de navegador y worker de consenso; cambio multi-cita quedó `aplicado`. Sin datos reales ni eventos Meet.
 - Las franjas nuevas no cargan modalidades ni ubicación; el paciente elige modalidad y el consultorio profesional es único.
 - La repetición de disponibilidad se materializa en fechas dentro de un período finito; no implica una regla semanal indefinida.
-- En “Mi disponibilidad”, las franjas guardadas se exploran en calendario mensual; el día seleccionado muestra sus franjas y acciones de cambio.
-- El calendario y la configuración están separados por controles tipo pestaña: “Ver calendario” y “Definir disponibilidad”; el calendario abre por defecto.
-- Agenda y Citas profesional se organiza en Citas, Mi Disponibilidad y Definir Disponibilidad; Citas incluye calendario de paciente, citas próximas y flujos pendientes.
+- Un calendario profesional reúne citas y disponibilidad reservable. La edición por fecha conserva los controles de tarifa, consultorio y franjas guardadas.
 - La disponibilidad semanal se configura con cuadros seleccionables para los días y bloques compactos solo para los días activos; el estado y contrato de guardado no cambian.
-- En la pestaña Citas, la lista de próximas citas y solicitudes aparece antes del calendario; se quitó el banner repetido “Agenda profesional / Mis citas”.
+- Los pendientes de la agenda se abren por tipo en una fila compacta.
 - La creación de nuevas disponibilidades fija la duración de cada cita en 60 minutos y ya no muestra un control para modificarla; editar un cambio de franja existente conserva su campo de duración.
 - Al cambiar una franja guardada, el formulario aparece en un diálogo modal nativo; Escape y Cancelar lo cierran y se conserva el retorno de foco.
 - En la configuración del consultorio solo se expone la dirección: tras guardarla el campo queda bloqueado, con opción explícita de cambiarla y cancelar cambios.

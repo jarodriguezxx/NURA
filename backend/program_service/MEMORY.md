@@ -1,6 +1,7 @@
 # Memoria: servicio de programas
 
 ## Estado actual
+- El calendario de Agenda consulta sesiones por rango y cuenta. Solo la persona organizadora y participantes con inscripción confirmada reciben los enlaces de esas sesiones.
 - `app/main.py` está vacío; esta carpeta es una estructura inicial, no una API de programas operativa.
 - El catálogo Actividades próximas y sus solicitudes viven en la API principal, app/modules/actividades; se apoyan en taller y taller_inscripcion. El servicio de programas continúa como estructura inicial.
 
