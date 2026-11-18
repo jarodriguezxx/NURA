@@ -8,6 +8,7 @@ import Dashboard from './modules/paciente/pages/Dashboard.jsx'
 import ProfessionalDashboard from './modules/profesional/pages/ProfessionalDashboard.jsx'
 import AdminDashboard from './modules/admin/pages/AdminDashboard.jsx'
 import { request } from './services/api.js'
+import ThemeProvider from './components/ThemeProvider.jsx'
 
 export default function App() {
   const { requestLeave } = useUnsavedChanges()
@@ -91,11 +92,11 @@ export default function App() {
         : <Dashboard health={session.health} profile={session.profile} token={session.token} onLogout={logout} />
   } else if (path === '/iniciar-sesion' || path === '/mi-espacio') page = <LoginPage onLogin={login} onNavigate={onNavigate} onGoogleSession={completeSession} />
   else page = <main id="main-content" tabIndex={-1} className="home-registration"><h1 tabIndex={-1}>Página no encontrada</h1><a href="/" onClick={onNavigate}>Volver al inicio</a></main>
-  return <>
+  return <ThemeProvider enabled={path === '/mi-espacio' && Boolean(session)}>
     <a className="app-skip-link" href="#main-content" onClick={event => {
       event.preventDefault()
       document.getElementById('main-content')?.focus()
     }}>Saltar al contenido principal</a>
     {page}
-  </>
+  </ThemeProvider>
 }

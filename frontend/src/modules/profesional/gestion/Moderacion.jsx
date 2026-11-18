@@ -4,7 +4,7 @@ import { DecisionForm } from '../../../components/comunidad/ModerationActions.js
 import { banner, card, eyebrow, ghost, pill } from '../../../components/ui.js'
 
 export default function Moderacion({ token }) {
-  const [tab, setTab] = useState('Pendientes')
+  const [tab, setTab] = useState('Por aprobar')
   const [items, setItems] = useState([])
   const [cursor, setCursor] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -13,7 +13,7 @@ export default function Moderacion({ token }) {
   const [notice, setNotice] = useState('')
   const [attempt, setAttempt] = useState(0)
   const paging = useRef(false)
-  const state = tab === 'Ocultos' ? 'Oculto' : 'Retirado'
+  const state = { 'Por aprobar': 'Pendiente', Rechazados: 'Rechazado', Ocultos: 'Oculto', Retirados: 'Retirado' }[tab]
 
   useEffect(() => {
     let active = true
@@ -21,7 +21,7 @@ export default function Moderacion({ token }) {
     setError('')
     setItems([])
     setCursor(null)
-    const request = tab === 'Pendientes' ? listReports(token) : listModerated(token, state)
+    const request = tab === 'Reportes' ? listReports(token) : listModerated(token, state)
     request.then(data => { if (active) { setItems(data.reportes || data.contenidos); setCursor(data.siguiente) } })
       .catch(failure => { if (active) setError(failure.message) })
       .finally(() => { if (active) setLoading(false) })
@@ -34,10 +34,10 @@ export default function Moderacion({ token }) {
     setMore(true)
     setError('')
     try {
-      const data = tab === 'Pendientes' ? await listReports(token, cursor) : await listModerated(token, state, cursor)
+      const data = tab === 'Reportes' ? await listReports(token, cursor) : await listModerated(token, state, cursor)
       const next = data.reportes || data.contenidos
       setItems(previous => [...previous, ...next.filter(item => !previous.some(old =>
-        tab === 'Pendientes' ? old.id === item.id : old.clave === item.clave))])
+        tab === 'Reportes' ? old.id === item.id : old.clave === item.clave))])
       setCursor(data.siguiente)
     } catch (failure) { setError(failure.message) }
     finally { paging.current = false; setMore(false) }
@@ -47,10 +47,10 @@ export default function Moderacion({ token }) {
     <header className={banner}>
       <p className={eyebrow}>Revisión de la comunidad</p>
       <h2 className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">Moderación del Foro</h2>
-      <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6F636B]">Revisa publicaciones y comentarios reportados. Las decisiones se guardan y no modifican Facebook. Puedes actuar directamente desde el Foro, aunque no haya reportes.</p>
+      <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6F636B]">Aprueba o rechaza publicaciones y comentarios nuevos; las ediciones vuelven a revisión. Los motivos de rechazo se notifican solo a su autor. También puedes atender reportes. Nada modifica Facebook.</p>
     </header>
     <nav aria-label="Estados de moderación" className="flex flex-wrap gap-2">
-      {['Pendientes', 'Ocultos', 'Retirados'].map(name => <button key={name} type="button" disabled={more} aria-pressed={tab === name}
+      {['Por aprobar', 'Reportes', 'Rechazados', 'Ocultos', 'Retirados'].map(name => <button key={name} type="button" disabled={more} aria-pressed={tab === name}
         onClick={() => { setTab(name); setNotice('') }} className={ghost + (tab === name ? ' !bg-[#F5EDF3]' : '')}>{name}</button>)}
       <button type="button" disabled={loading || more} className={ghost} onClick={() => setAttempt(value => value + 1)}>Actualizar moderación</button>
     </nav>
@@ -58,7 +58,7 @@ export default function Moderacion({ token }) {
     {loading && <p role="status" className={card}>Cargando moderación…</p>}
     {error && <div className={card}><p role="alert" className="text-sm text-[#A02C41]">{error}</p>
       <button type="button" disabled={more || loading} className={ghost + ' mt-3'} onClick={() => setAttempt(value => value + 1)}>Reintentar moderación</button></div>}
-    {!loading && !error && items.length === 0 && <p role="status" className={card}>{tab === 'Pendientes' ? 'No hay reportes pendientes.' : `No hay contenidos ${tab.toLowerCase()}.`}</p>}
+    {!loading && !error && items.length === 0 && <p role="status" className={card}>{tab === 'Por aprobar' ? 'No hay publicaciones ni comentarios por aprobar.' : tab === 'Reportes' ? 'No hay reportes pendientes.' : `No hay contenidos ${tab.toLowerCase()}.`}</p>}
     {!loading && items.map(item => {
       const content = item.contenido || item
       return <article key={item.contenido ? item.id : item.clave} className={card}>
@@ -82,7 +82,7 @@ export default function Moderacion({ token }) {
           </div>}
         </aside>}
         <DecisionForm key={`${content.tipo}:${content.id}:${content.version}`} token={token} content={content} onChanged={() => {
-          setNotice('Decisión guardada. Los reportes pendientes de ese contenido quedaron resueltos.')
+          setNotice('Decisión guardada. El estado del contenido se actualizó.')
           setAttempt(value => value + 1)
         }} />
       </article>

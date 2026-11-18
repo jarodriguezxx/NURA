@@ -21,7 +21,7 @@ import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
 import TalleresAdmin from '../talleres/TalleresAdmin.jsx'
 import ComunidadProfesional from '../gestion/ComunidadProfesional.jsx'
 import { fetchWorkshops } from '../../../services/talleres.js'
-import { moderationSummary } from '../../../services/moderacion.js'
+import ForumNotifications from '../../../components/comunidad/ForumNotifications.jsx'
 import { agendaZone, listAppointments } from '../../../services/agenda.js'
 
 const sections = [
@@ -65,6 +65,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
   const [talleres, setTalleres] = useState(null)
   const [pendingReports, setPendingReports] = useState(null)
   const [moderationError, setModerationError] = useState('')
+  const [communityTab, setCommunityTab] = useState('Facebook')
   const [avatarTiene, setAvatarTiene] = useState(null)
   const [sobre, setSobre] = useState(null)
   const [sobreMensaje, setSobreMensaje] = useState('')
@@ -90,16 +91,6 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
   useEffect(() => {
     if (section === 'Inicio' || section === 'Agenda y Citas') refreshAgenda()
   }, [section, refreshAgenda])
-
-  useEffect(() => {
-    if (section !== 'Inicio' || profile.rol !== 'Nutrióloga') return
-    let active = true
-    setPendingReports(null)
-    setModerationError('')
-    moderationSummary(token).then(data => { if (active) setPendingReports(data.pendientes) })
-      .catch(failure => { if (active) setModerationError(failure.message) })
-    return () => { active = false }
-  }, [token, section, profile.rol])
 
   const weekEnd = new Date(Date.now() + 7 * 86400000)
   const weekAppointments = citas.filter(cita => cita.estado !== 'cancelada' && new Date(cita.inicio_utc) >= new Date() && new Date(cita.inicio_utc) < weekEnd)
@@ -140,6 +131,9 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
   }
   return (
     <DashboardLayout
+      notifications={<ForumNotifications token={token} canModerate={profile.rol === 'Nutrióloga'}
+        onModerationCount={setPendingReports} onModerationError={setModerationError}
+        onReview={() => requestLeave(() => { setCommunityTab('Moderación'); setSectionDirect('Comunidad') })} />}
       subtitle="Tu panel profesional."
       tag="PANEL PROFESIONAL"
 
@@ -151,7 +145,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
       }
       sections={sections}
       active={section}
-      onSelect={setSection}
+      onSelect={next => { if (next !== section) requestLeave(() => { setCommunityTab('Facebook'); setSectionDirect(next) }) }}
       profile={profile}
       onLogout={onLogout}
     >
@@ -180,10 +174,10 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
             </article>
             <article className={cardClass}>
               <span className={cardIconClass} aria-hidden="true"><IconShieldCheck size={20} stroke={1.5} /></span>
-              <h2 className={cardTitleClass}>{profile.rol === 'Nutrióloga' ? 'Reportes del Foro' : 'Comunidad'}</h2>
-              {profile.rol === 'Nutrióloga' && <strong className="mt-1 block text-[22px] text-[#40373C]">{moderationError ? 'No disponible' : pendingReports === null ? 'Cargando…' : `${pendingReports} reportes pendientes`}</strong>}
+              <h2 className={cardTitleClass}>{profile.rol === 'Nutrióloga' ? 'Revisión del Foro' : 'Comunidad'}</h2>
+              {profile.rol === 'Nutrióloga' && <strong className="mt-1 block text-[22px] text-[#40373C]">{moderationError ? 'No disponible' : pendingReports === null ? 'Cargando…' : `${pendingReports} pendientes de revisión`}</strong>}
               <p className="mt-2 text-sm leading-relaxed text-[#766C72]">
-                {profile.rol === 'Nutrióloga' ? moderationError || 'Consulta los reportes reales y revisa el contenido del Foro.' : 'Lee las publicaciones de Facebook y participa en el Foro.'}
+                {profile.rol === 'Nutrióloga' ? moderationError || 'Revisa publicaciones y comentarios nuevos, ediciones y reportes del Foro.' : 'Lee las publicaciones de Facebook y participa en el Foro.'}
               </p>
               <button className={actionClass} onClick={() => setSection('Comunidad')}>
                 Ver comunidad <IconArrowRight size={16} aria-hidden="true" />
@@ -223,7 +217,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
         <TalleresAdmin token={token} />
       )}
       {section === 'Comunidad' && (
-        <ComunidadProfesional token={token} profile={profile} />
+        <ComunidadProfesional token={token} profile={profile} tab={communityTab} onTabChange={setCommunityTab} />
       )}
       {section === 'Perfil' && (
         <div className="grid gap-5 max-w-[720px]">

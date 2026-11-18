@@ -38,7 +38,7 @@ def reports(antes: int | None = Query(default=None, gt=0, le=9007199254740991),
 
 
 @router.get("/moderacion/contenidos", response_model=ModerationPage)
-def hidden(estado: Literal["Oculto", "Retirado"], antes: int | None = Query(default=None, gt=0, le=9007199254740991),
+def hidden(estado: Literal["Oculto", "Retirado", "Pendiente", "Rechazado"], antes: int | None = Query(default=None, gt=0, le=9007199254740991),
            limite: int = Query(default=20, ge=1, le=50), user_id: int = Depends(moderator)):
     return store.hidden_page(estado, antes, limite)
 

@@ -70,7 +70,7 @@ async function run() {
       return route.fulfill({ status: failed ? 502 : 200, contentType: 'application/json',
         headers: { 'Access-Control-Allow-Origin': WEB },
         body: JSON.stringify(failed ? { detail: 'No se pudieron obtener las publicaciones de Facebook.' } :
-          { posts: mode === 'empty' ? [] : Array.from({ length: 6 }, (_, i) => makePost(i + (more ? 7 : 1))),
+          { posts: mode === 'empty' ? [] : Array.from({ length: 9 }, (_, i) => makePost(i + (more ? 10 : 1))),
             next_cursor: more || mode === 'empty' ? null : 'cursor-sintetico' }) })
     })
     await nav.getByRole('button', { name: 'Comunidad', exact: true }).click()
@@ -81,8 +81,9 @@ async function run() {
     mode = 'success'
     release()
     const feed = page.getByRole('region', { name: 'Publicaciones de Facebook', exact: true })
-    await feed.getByRole('article').nth(5).waitFor()
-    assert.equal(await feed.getByRole('article').count(), 6)
+    await feed.getByRole('article').nth(8).waitFor()
+    assert.equal(await feed.getByRole('article').count(), 9)
+    assert.equal(await feed.getByRole('heading', { name: 'Publicaciones de Facebook', exact: true }).evaluate(node => getComputedStyle(node).position), 'absolute')
     assert.equal(await page.evaluate(() => window.facebookInjected), undefined)
     assert.equal(await feed.getByRole('button', { name: /^Fijar publicación/ }).count(), 0)
     assert.equal(await feed.getByRole('img').getAttribute('referrerpolicy'), 'no-referrer')
@@ -100,19 +101,29 @@ async function run() {
 
     mode = 'more-error'
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    assert.equal(await feed.getByRole('article').count(), 9)
+    await feed.getByRole('button', { name: 'Siguiente', exact: true }).click()
     await feed.getByRole('alert').waitFor()
-    assert.equal(await feed.getByRole('article').count(), 6)
+    assert.equal(await feed.getByRole('article').count(), 9)
     mode = 'success'
-    await feed.getByRole('button', { name: 'Reintentar cargar más', exact: true }).click()
-    await feed.getByRole('article').nth(11).waitFor()
-    assert.equal(await feed.getByRole('article').count(), 12)
+    await feed.getByRole('button', { name: 'Siguiente', exact: true }).click()
+    await feed.getByText('Página 2', { exact: true }).waitFor()
+    assert.equal(await feed.getByRole('article').count(), 9)
+    assert.equal(await feed.getByRole('button', { name: 'Siguiente', exact: true }).isDisabled(), true)
+    const fetched = calls
+    await feed.getByRole('button', { name: 'Anterior', exact: true }).click()
+    await feed.getByText('Página 1', { exact: true }).waitFor()
+    assert.equal(await feed.getByRole('button', { name: 'Anterior', exact: true }).isDisabled(), true)
+    await feed.getByRole('button', { name: 'Siguiente', exact: true }).click()
+    await feed.getByText('Página 2', { exact: true }).waitFor()
+    assert.equal(calls, fetched, 'Volver a una página ya vista no repite la consulta')
 
     await tabs.getByRole('button', { name: 'Foro', exact: true }).click()
     await page.getByRole('button', { name: 'Escribir en el Foro', exact: true }).click()
-    await page.getByLabel('Etiqueta', { exact: true }).selectOption('Reflexión')
+    await page.getByLabel('Etiqueta (opcional)', { exact: true }).selectOption('Reflexión')
     await page.getByLabel('Tu palabra', { exact: true }).fill('Mi publicación privada de prueba sigue en NURA.')
     await page.getByRole('button', { name: 'Compartir en el Foro', exact: true }).click()
-    await page.getByRole('status').filter({ hasText: 'Tu publicación se guardó en el Foro.' }).waitFor()
+    await page.getByRole('status').filter({ hasText: 'Tu publicación se envió a revisión.' }).waitFor()
     assert.equal(await tabs.getByRole('button', { name: 'Testimonios', exact: true }).count(), 0)
     await tabs.getByRole('button', { name: 'Facebook', exact: true }).click()
     await tabs.getByRole('button', { name: 'Foro', exact: true }).click()
@@ -125,7 +136,7 @@ async function run() {
       if (state === 'error') {
         mode = 'success'
         await feed.getByRole('button', { name: 'Reintentar', exact: true }).click()
-        await feed.getByRole('article').nth(5).waitFor()
+        await feed.getByRole('article').nth(8).waitFor()
       }
       await tabs.getByRole('button', { name: 'Foro', exact: true }).click()
     }
@@ -178,18 +189,18 @@ async function run() {
       await logout()
       await login(EMAIL, PASSWORD)
       await nav.getByRole('button', { name: 'Comunidad', exact: true }).click()
-      await feed.getByRole('article').nth(5).waitFor()
+      await feed.getByRole('article').nth(8).waitFor()
       const urls = await feed.getByRole('article').getByRole('link').all()
       assert.equal(await urls[1].getAttribute('href'), 'https://www.facebook.com/123456/posts/99')
       assert.equal(await feed.getByRole('button', { name: /^Fijar publicación/ }).count(), 0)
-      assert.equal(await feed.getByRole('article').count(), 6)
+      assert.equal(await feed.getByRole('article').count(), 9)
       await screenshot('comunidad-fijada-antigua.png')
       await logout()
     }
     const storage = await page.evaluate(() => ({ local: { ...localStorage }, session: { ...sessionStorage } }))
     assert.equal(JSON.stringify(storage).includes('access_token'), false)
     assert.deepEqual(errors, [])
-    console.log('PASS: Comunidad inicial, 6/3 columnas, scroll/reintento, móvil, Foro sin Testimonios, Actividades, permisos, login unificado/perfil/logout' +
+    console.log('PASS: Comunidad sin banner, 9/3 columnas, páginas/flechas/caché/reintento, móvil, Foro sin Testimonios, Actividades, permisos, login unificado/perfil/logout' +
       (process.env.NURA_TEST_ADMIN_EMAIL ? ', fijado real, límite de tres, persistencia y fijada antigua compartida.' : '.'))
   } finally { await browser.close() }
 }

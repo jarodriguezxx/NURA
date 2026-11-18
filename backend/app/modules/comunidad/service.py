@@ -151,7 +151,7 @@ def list_facebook_posts(cursor=None):
     seen_cursors = set()
     # Como máximo tres fijadas pueden ocupar sitios del feed; cuatro lotes bastan.
     for _ in range(4):
-        params = {"fields": _FIELDS, "limit": 6 - len(posts)}
+        params = {"fields": _FIELDS, "limit": 9 - len(posts)}
         if after:
             params["after"] = after
         payload = _graph(f"{page}/posts", params, config, deadline)
@@ -170,7 +170,7 @@ def list_facebook_posts(cursor=None):
             raise HTTPException(502, _ERROR)
         if not data or next_after in seen_cursors or next_after == after:
             next_after = None
-        if len(posts) == 6 or not next_after:
+        if len(posts) == 9 or not next_after:
             break
         seen_cursors.add(next_after)
         after = next_after

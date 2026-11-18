@@ -83,7 +83,10 @@ def hidden_page(state, before=None, limit=20):
 
 def pending_count():
     with connection() as conn:
-        return {"pendientes": conn.execute("SELECT count(*) AS n FROM public.foro_reporte WHERE estado = 'Pendiente'").fetchone()["n"]}
+        reports = conn.execute("SELECT count(*) AS n FROM public.foro_reporte WHERE estado = 'Pendiente'").fetchone()["n"]
+        review = conn.execute("SELECT (SELECT count(*) FROM public.foro_publicacion WHERE estado = 'Pendiente') + "
+                              "(SELECT count(*) FROM public.foro_comentario WHERE estado = 'Pendiente') AS n").fetchone()["n"]
+        return {"pendientes": reports + review, "reportes": reports, "revision": review}
 
 
 def decide(user_id, kind, content_id, data):
@@ -92,7 +95,8 @@ def decide(user_id, kind, content_id, data):
         if row["version"] != data.version:
             raise HTTPException(409, "El contenido cambió. Actualiza antes de decidir.")
         transitions = {"mantener": ("Visible", {"Visible"}), "ocultar": ("Oculto", {"Visible"}),
-                       "restaurar": ("Visible", {"Oculto", "Retirado"}), "retirar": ("Retirado", {"Visible", "Oculto"})}
+                       "restaurar": ("Visible", {"Oculto", "Retirado", "Rechazado"}), "retirar": ("Retirado", {"Visible", "Oculto"}),
+                       "aprobar": ("Visible", {"Pendiente"}), "rechazar": ("Rechazado", {"Pendiente"})}
         next_state, allowed = transitions[data.accion]
         if row["estado"] not in allowed:
             raise HTTPException(409, "La acción no corresponde al estado actual. Actualiza el contenido.")
@@ -102,7 +106,9 @@ def decide(user_id, kind, content_id, data):
         event_id = conn.execute("INSERT INTO public.foro_moderacion_evento "
                                 "(publicacion_id, comentario_id, moderadora_id, accion, estado_anterior, estado_nuevo, version_anterior, motivo) "
                                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-                                (parent_id, comment_id, user_id, data.accion, row["estado"], next_state, row["version"], data.motivo)).fetchone()["id"]
+                                 (parent_id, comment_id, user_id, data.accion, row["estado"], next_state, row["version"], data.motivo)).fetchone()["id"]
+        if next_state in {"Rechazado", "Oculto", "Retirado"}:
+            conn.execute("INSERT INTO public.foro_notificacion (id_usuario, evento_id) VALUES (%s, %s)", (row["id_usuario"], event_id))
         conn.execute("UPDATE public.foro_reporte SET estado = 'Resuelto', resuelta_en = now(), evento_id = %s "
                      "WHERE publicacion_id = %s AND comentario_id IS NOT DISTINCT FROM %s AND estado = 'Pendiente'",
                      (event_id, parent_id, comment_id))

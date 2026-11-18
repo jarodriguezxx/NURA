@@ -65,7 +65,7 @@ class FacebookPostgresTests(unittest.TestCase):
                          "008_comunidad_facebook.sql", "016_comunidad_foro.sql", "017_foro_moderacion.sql",
                          "016_integrar_postulaciones.sql", "017_actividades_tipo_cupos.sql", "018_actividades_costo_acceso.sql",
                          "019_actividades_reserva_pago.sql", "020_actividades_comprobantes.sql",
-                         "021_taller_dossier.sql"):
+                         "021_taller_dossier.sql", "022_foro_revision_previa.sql", "023_foro_motivo_opcional.sql"):
                 conn.execute((ROOT / "migrations" / name).read_text(encoding="utf-8"))
             conn.execute("INSERT INTO public.admins (id_admin, nombre, correo, contrasena) VALUES (77, %s, %s, %s)",
                          ("Administración prueba", "admin@nura-demo.com", HASHER.hash(PASSWORD)))
@@ -197,6 +197,8 @@ class FacebookPostgresTests(unittest.TestCase):
         schema = "\n".join(line for line in base.splitlines() if not line.lstrip().startswith("\\") and "COPY " not in line) + "\n" + schema
         schema += "\n" + (ROOT.parent / "docker-init/19-comunidad-foro.sql").read_text(encoding="utf-8")
         schema += "\n" + (ROOT.parent / "docker-init/20-foro-moderacion.sql").read_text(encoding="utf-8")
+        schema += "\n" + (ROOT.parent / "docker-init/24-foro-revision-previa.sql").read_text(encoding="utf-8")
+        schema += "\n" + (ROOT.parent / "docker-init/25-foro-motivo-opcional.sql").read_text(encoding="utf-8")
         with psycopg.connect(dbname="nura_auth_test_facebook_fresh", **self.config) as conn:
             conn.execute("\n".join(line for line in schema.splitlines() if not line.startswith("\\connect")))
             # pg_dump base deja search_path vacío; comparar ambas definiciones bajo
@@ -205,14 +207,14 @@ class FacebookPostgresTests(unittest.TestCase):
             fresh = conn.execute("SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint "
                                  "WHERE conrelid IN ('public.facebook_fijada'::regclass, 'public.facebook_fijada_evento'::regclass, "
                                  "'public.foro_publicacion'::regclass, 'public.foro_comentario'::regclass, 'public.foro_apoyo'::regclass, "
-                                 "'public.foro_reporte'::regclass, 'public.foro_moderacion_evento'::regclass) "
+                                  "'public.foro_reporte'::regclass, 'public.foro_moderacion_evento'::regclass, 'public.foro_notificacion'::regclass) "
                                  "ORDER BY conname").fetchall()
         with connection() as conn:
             conn.execute("SET search_path = public")
             migrated = conn.execute("SELECT conname, pg_get_constraintdef(oid) AS definition FROM pg_constraint "
                                     "WHERE conrelid IN ('public.facebook_fijada'::regclass, 'public.facebook_fijada_evento'::regclass, "
                                     "'public.foro_publicacion'::regclass, 'public.foro_comentario'::regclass, 'public.foro_apoyo'::regclass, "
-                                    "'public.foro_reporte'::regclass, 'public.foro_moderacion_evento'::regclass) "
+                                     "'public.foro_reporte'::regclass, 'public.foro_moderacion_evento'::regclass, 'public.foro_notificacion'::regclass) "
                                     "ORDER BY conname").fetchall()
         self.assertEqual(fresh, [(r["conname"], r["definition"]) for r in migrated])
 
@@ -267,6 +269,17 @@ class FacebookPostgresTests(unittest.TestCase):
                                          "NURA_TEST_PATIENT_EMAIL": "paciente@nura-demo.com",
                                          "NURA_TEST_PASSWORD": PASSWORD, "NURA_TEST_NUTRI_EMAIL": "nutri@nura-demo.com"}, timeout=180)
             self.assertEqual(result.returncode, 0)
+            result = subprocess.run(["node", str(ROOT.parent / "frontend/tests/revision.browser.cjs")],
+                                    env={**env, "NURA_API_URL": f"http://localhost:{port}",
+                                         "NURA_TEST_PATIENT_EMAIL": "paciente@nura-demo.com",
+                                         "NURA_TEST_PASSWORD": PASSWORD, "NURA_TEST_NUTRI_EMAIL": "nutri@nura-demo.com"}, timeout=180)
+            self.assertEqual(result.returncode, 0)
+            result = subprocess.run(["node", str(ROOT.parent / "frontend/tests/apariencia.browser.cjs")],
+                                    env={**env, "NURA_API_URL": f"http://localhost:{port}",
+                                         "NURA_TEST_PATIENT_EMAIL": "paciente@nura-demo.com",
+                                         "NURA_TEST_PASSWORD": PASSWORD, "NURA_TEST_NUTRI_EMAIL": "nutri@nura-demo.com",
+                                         "NURA_TEST_ADMIN_EMAIL": "admin@nura-demo.com"}, timeout=180)
+            self.assertEqual(result.returncode, 0)
         finally:
             server.terminate()
             try:
@@ -289,10 +302,15 @@ class FacebookPostgresTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def publish_forum(self, headers=None, text="Publicación sintética del Foro."):
+        # Fixture de contenido previamente visible para regresiones del contrato anterior.
+        # Las pruebas review_* crean pendientes por HTTP sin usar este helper.
         response = self.client.post("/api/foro/publicaciones", headers=headers or self.patient,
                                     json={"texto": text, "etiqueta": "Reflexión"})
         self.assertEqual(response.status_code, 201, response.text)
-        return response.json()
+        row = response.json()
+        with connection() as conn:
+            conn.execute("UPDATE public.foro_publicacion SET estado = 'Visible' WHERE id = %s", (row["id"],))
+        return {**row, "estado": "Visible"}
 
     def test_nutritionist_pins_with_distinct_audit_identity(self):
         with patch.object(service, "_detail", return_value=object()):
@@ -330,7 +348,7 @@ class FacebookPostgresTests(unittest.TestCase):
         row = response.json()["publicaciones"][0]
         self.assertEqual(row["id"], post["id"])
         self.assertFalse(row["propia"])
-        self.assertEqual(set(row), {"id", "autor", "texto", "creada_en", "actualizada_en", "etiqueta", "propia", "apoyos", "apoyado", "total_comentarios"})
+        self.assertEqual(set(row), {"id", "autor", "texto", "creada_en", "actualizada_en", "etiqueta", "propia", "apoyos", "apoyado", "total_comentarios", "estado"})
         self.assertNotIn("correo", response.text)
         self.assertNotIn("id_usuario", response.text)
 
@@ -350,6 +368,8 @@ class FacebookPostgresTests(unittest.TestCase):
         for headers in (self.patient, self.nutri, self.psico):
             response = self.client.post(path + "/comentarios", headers=headers, json={"texto": "Comentario sintético."})
             self.assertEqual(response.status_code, 201)
+            self.assertEqual(response.json()["estado"], "Pendiente")
+            self.assertEqual(self.moderation("comentario", response.json()["id"], "aprobar").status_code, 200)
             for _ in range(2):
                 self.assertEqual(self.client.post(path + "/apoyo", headers=headers).status_code, 200)
         login = self.client.post("/login", json={"correo": "paciente@nura-demo.com", "password": PASSWORD})
@@ -384,7 +404,9 @@ class FacebookPostgresTests(unittest.TestCase):
         path = f"/api/foro/publicaciones/{posts[0]['id']}/comentarios"
         for i in range(4):
             self.assertEqual(self.client.post(path, headers=self.patient, json={"texto": f"Comentario {i}."}).status_code, 201)
-        first = self.client.get(path + "?limite=2", headers=self.patient).json()
+        response = self.client.get(path + "?limite=2", headers=self.patient)
+        self.assertEqual(response.status_code, 200, response.text)
+        first = response.json()
         second = self.client.get(path + f"?limite=2&despues={first['siguiente']}", headers=self.patient).json()
         ids = [c["id"] for c in first["comentarios"] + second["comentarios"]]
         self.assertEqual(len(set(ids)), 4)
@@ -443,7 +465,10 @@ class FacebookPostgresTests(unittest.TestCase):
         response = self.client.post(f"/api/foro/publicaciones/{post_id}/comentarios", headers=self.other,
                                     json={"texto": "Comentario sintético para revisión."})
         self.assertEqual(response.status_code, 201, response.text)
-        return response.json()
+        row = response.json()
+        with connection() as conn:
+            conn.execute("UPDATE public.foro_comentario SET estado = 'Visible' WHERE id = %s", (row["id"],))
+        return {**row, "estado": "Visible"}
 
     def test_moderation_denies_anonymous_patient_psychologist_and_admin(self):
         post = self.publish_forum()
@@ -531,8 +556,8 @@ class FacebookPostgresTests(unittest.TestCase):
         queue = self.client.get("/api/foro/moderacion/reportes", headers=self.nutri).json()["reportes"][0]
         self.assertEqual(queue["texto_reportado"], post["texto"])
         self.assertNotEqual(queue["contenido"]["texto"], post["texto"])
-        self.assertEqual(self.moderation("publicacion", post["id"], "ocultar", version=0).status_code, 409)
-        self.assertEqual(self.moderation("publicacion", post["id"], "ocultar").status_code, 200)
+        self.assertEqual(self.moderation("publicacion", post["id"], "rechazar", version=0).status_code, 409)
+        self.assertEqual(self.moderation("publicacion", post["id"], "rechazar").status_code, 200)
 
     def test_report_validation_and_moderation_reason_required(self):
         post = self.publish_forum()
@@ -637,6 +662,177 @@ class FacebookPostgresTests(unittest.TestCase):
         result = subprocess.run([sys.executable, "diary_smoke_test.py"], cwd=ROOT, env=os.environ.copy(), timeout=120,
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def new_pending_post(self, headers=None, **extra):
+        response = self.client.post('/api/foro/publicaciones', headers=headers or self.patient,
+                                    json={'texto': 'Texto privado pendiente de revisión.', **extra})
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertEqual(response.json()['estado'], 'Pendiente')
+        return response.json()
+
+    def test_moderation_approval_restore_without_reason_preserve_audit(self):
+        post = self.new_pending_post()
+        path = f'/api/foro/moderacion/publicacion/{post["id"]}'
+        response = self.client.post(path, headers=self.nutri, json={'accion': 'aprobar', 'version': 0})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(self.moderation('publicacion', post['id'], 'ocultar').status_code, 200)
+        response = self.client.post(path, headers=self.nutri, json={'accion': 'restaurar', 'version': 2, 'motivo': None})
+        self.assertEqual(response.status_code, 200, response.text)
+        with connection() as conn:
+            rows = conn.execute('SELECT accion,motivo,moderadora_id,creada_en FROM public.foro_moderacion_evento ORDER BY id').fetchall()
+            self.assertEqual([(r['accion'], r['motivo']) for r in rows],
+                             [('aprobar', None), ('ocultar', 'Decisión sintética de prueba.'), ('restaurar', None)])
+            self.assertTrue(all(row['moderadora_id'] and row['creada_en'] for row in rows))
+            self.assertEqual(conn.execute('SELECT count(*) AS n FROM public.foro_notificacion').fetchone()['n'], 1)
+            before = conn.execute('SELECT to_jsonb(t) AS row FROM public.foro_moderacion_evento t ORDER BY id').fetchall()
+            for _ in range(2):
+                conn.execute((ROOT / 'migrations/023_foro_motivo_opcional.sql').read_text(encoding='utf-8'))
+            self.assertEqual(before, conn.execute('SELECT to_jsonb(t) AS row FROM public.foro_moderacion_evento t ORDER BY id').fetchall())
+
+    def test_moderation_reason_remains_required_for_other_actions_and_db(self):
+        post = self.new_pending_post()
+        path = f'/api/foro/moderacion/publicacion/{post["id"]}'
+        for action in ('rechazar', 'ocultar', 'retirar', 'mantener'):
+            for fields in ({}, {'motivo': None}, {'motivo': '  '}, {'motivo': 'ab'}):
+                response = self.client.post(path, headers=self.nutri, json={'accion': action, 'version': 0, **fields})
+                self.assertEqual(response.status_code, 422, response.text)
+        with connection() as conn:
+            for action in ('rechazar', 'ocultar', 'retirar', 'mantener'):
+                with self.assertRaises(psycopg.errors.CheckViolation):
+                    with conn.transaction():
+                        conn.execute("INSERT INTO public.foro_moderacion_evento (publicacion_id,accion,estado_anterior,estado_nuevo,version_anterior,motivo) "
+                                     "VALUES (%s,%s,'Pendiente','Rechazado',0,NULL)", (post['id'], action))
+
+    def test_review_pending_is_private_optional_tag_and_moderator_queue(self):
+        post = self.new_pending_post()
+        self.assertIsNone(post['etiqueta'])
+        self.new_pending_post(etiqueta=None)
+        self.assertEqual(self.client.get('/api/foro/publicaciones', headers=self.other).json()['publicaciones'], [])
+        self.assertEqual(self.client.get('/api/foro/publicaciones', headers=self.psico).json()['publicaciones'], [])
+        self.assertEqual(len(self.client.get('/api/foro/publicaciones', headers=self.patient).json()['publicaciones']), 2)
+        queue = self.client.get('/api/foro/moderacion/contenidos?estado=Pendiente', headers=self.nutri)
+        self.assertEqual(queue.status_code, 200)
+        self.assertEqual(len(queue.json()['contenidos']), 2)
+        self.assertEqual(self.client.get('/api/foro/moderacion/resumen', headers=self.nutri).json(),
+                         {'pendientes': 2, 'revision': 2, 'reportes': 0})
+        for headers in (self.patient, self.other, self.psico, self.admin):
+            self.assertEqual(self.client.get('/api/foro/moderacion/contenidos?estado=Pendiente', headers=headers).status_code, 403)
+
+    def test_review_pending_blocks_indirect_interactions_even_for_owner(self):
+        post = self.new_pending_post()
+        path = f'/api/foro/publicaciones/{post["id"]}'
+        for headers in (self.patient, self.other, self.nutri):
+            for method, suffix, body in [('GET', '/comentarios', None), ('POST', '/comentarios', {'texto': 'No permitido'}),
+                                         ('POST', '/apoyo', None), ('DELETE', '/apoyo', None)]:
+                self.assertEqual(self.client.request(method, path + suffix, headers=headers, json=body).status_code, 404)
+            self.assertEqual(self.report_forum('publicacion', post['id'], headers=headers).status_code, 404)
+
+    def test_review_approval_then_edit_removes_public_content_and_invalidates_version(self):
+        post = self.new_pending_post()
+        self.assertEqual(self.moderation('publicacion', post['id'], 'aprobar').status_code, 200)
+        self.assertEqual(self.client.get('/api/foro/publicaciones', headers=self.other).json()['publicaciones'][0]['texto'], post['texto'])
+        version = self.client.get(f'/api/foro/moderacion/publicacion/{post["id"]}', headers=self.nutri).json()['version']
+        edited = self.client.patch(f'/api/foro/publicaciones/{post["id"]}', headers=self.patient, json={'texto': 'Edición todavía privada.'})
+        self.assertEqual(edited.status_code, 200)
+        self.assertEqual(edited.json()['estado'], 'Pendiente')
+        self.assertEqual(self.client.get('/api/foro/publicaciones', headers=self.other).json()['publicaciones'], [])
+        self.assertEqual(self.moderation('publicacion', post['id'], 'aprobar', version=version).status_code, 409)
+        self.assertEqual(self.moderation('publicacion', post['id'], 'aprobar').status_code, 200)
+        self.assertEqual(self.client.get('/api/foro/publicaciones', headers=self.other).json()['publicaciones'][0]['texto'], 'Edición todavía privada.')
+
+    def test_review_rejection_placeholder_and_notifications_are_strictly_private(self):
+        post = self.new_pending_post(etiqueta='Busca apoyo')
+        result = self.moderation('publicacion', post['id'], 'rechazar')
+        self.assertEqual(result.status_code, 200, result.text)
+        for headers in (self.other, self.psico):
+            response = self.client.get('/api/foro/publicaciones', headers=headers)
+            self.assertEqual(response.json()['publicaciones'], [{'id': post['id'], 'estado': 'NoDisponible'}])
+            for private in (post['texto'], post['autor'], 'Busca apoyo', 'Decisión sintética'):
+                self.assertNotIn(private, response.text)
+        self.assertEqual(self.client.get('/api/foro/publicaciones', headers=self.patient).json()['publicaciones'][0]['estado'], 'Rechazado')
+        notice = self.client.get('/api/foro/notificaciones', headers=self.patient)
+        self.assertEqual(notice.headers['cache-control'], 'no-store')
+        item = notice.json()['notificaciones'][0]
+        self.assertEqual(item['motivo'], 'Decisión sintética de prueba.')
+        self.assertEqual(item['contenido_id'], post['id'])
+        for headers in (self.other, self.nutri, self.psico):
+            self.assertEqual(self.client.get('/api/foro/notificaciones', headers=headers).json()['notificaciones'], [])
+            self.assertEqual(self.client.post(f'/api/foro/notificaciones/{item["id"]}/leida', headers=headers).status_code, 404)
+        self.assertEqual(self.client.get('/api/foro/notificaciones/resumen', headers=self.patient).json()['no_leidas'], 1)
+        for _ in range(2):
+            self.assertEqual(self.client.post(f'/api/foro/notificaciones/{item["id"]}/leida', headers=self.patient).status_code, 200)
+        self.assertEqual(self.client.get('/api/foro/notificaciones/resumen', headers=self.patient).json()['no_leidas'], 0)
+        self.assertTrue(self.client.get('/api/foro/notificaciones', headers=self.patient).json()['notificaciones'][0]['leida'])
+        self.assertEqual(self.client.get('/api/foro/notificaciones').status_code, 401)
+        self.assertEqual(self.client.get('/api/foro/notificaciones', headers=self.admin).status_code, 403)
+
+    def test_review_comment_pending_approval_rejection_and_parent_gate(self):
+        post = self.publish_forum()
+        path = f'/api/foro/publicaciones/{post["id"]}/comentarios'
+        response = self.client.post(path, headers=self.other, json={'texto': 'Respuesta privada de prueba.'})
+        self.assertEqual(response.status_code, 201)
+        comment = response.json()
+        self.assertEqual(comment['estado'], 'Pendiente')
+        self.assertEqual(self.client.get(path, headers=self.patient).json()['comentarios'], [])
+        self.assertEqual(self.client.get(path, headers=self.other).json()['comentarios'][0]['texto'], comment['texto'])
+        self.assertEqual(self.client.get(path, headers=self.nutri).json()['comentarios'][0]['texto'], comment['texto'])
+        self.assertEqual(self.client.get('/api/foro/publicaciones', headers=self.patient).json()['publicaciones'][0]['total_comentarios'], 0)
+        self.assertEqual(self.moderation('comentario', comment['id'], 'rechazar').status_code, 200)
+        self.assertEqual(self.client.get(path, headers=self.patient).json()['comentarios'], [{'id': comment['id'], 'estado': 'NoDisponible'}])
+        notice = self.client.get('/api/foro/notificaciones', headers=self.other).json()['notificaciones'][0]
+        self.assertEqual((notice['tipo'], notice['contenido_id']), ('comentario', comment['id']))
+        self.assertEqual(self.moderation('comentario', comment['id'], 'restaurar').status_code, 200)
+        self.assertEqual(self.client.get(path, headers=self.patient).json()['comentarios'][0]['texto'], comment['texto'])
+        self.client.patch(f'/api/foro/publicaciones/{post["id"]}', headers=self.patient, json={'texto': 'Padre en revisión.'})
+        self.assertEqual(self.client.get(path, headers=self.other).status_code, 404)
+
+    def test_review_notifications_paginate_without_duplicates_and_survive_login(self):
+        for _ in range(3):
+            post = self.new_pending_post()
+            self.assertEqual(self.moderation('publicacion', post['id'], 'rechazar').status_code, 200)
+        first = self.client.get('/api/foro/notificaciones?limite=2', headers=self.patient).json()
+        second = self.client.get(f'/api/foro/notificaciones?limite=2&antes={first["siguiente"]}', headers=self.patient).json()
+        ids = [item['id'] for item in first['notificaciones'] + second['notificaciones']]
+        self.assertEqual(len(set(ids)), 3)
+        self.assertIsNone(second['siguiente'])
+        session = self.client.post('/login', json={'correo': 'paciente@nura-demo.com', 'password': PASSWORD}).json()
+        self.assertEqual(self.client.get('/api/foro/notificaciones/resumen', headers={'Authorization': 'Bearer ' + session['access_token']}).json()['no_leidas'], 3)
+
+    def test_review_repeated_migration_preserves_content_states_and_pins(self):
+        old = self.publish_forum()
+        comment = self.comment_forum(old['id'])
+        pending = self.new_pending_post()
+        rejected = self.new_pending_post()
+        self.moderation('publicacion', rejected['id'], 'rechazar')
+        self.pin(1)
+        with connection() as conn:
+            tables = ('foro_publicacion', 'foro_comentario', 'foro_moderacion_evento', 'foro_notificacion', 'facebook_fijada')
+            before = {table: conn.execute(f'SELECT to_jsonb(t) AS row FROM public.{table} t ORDER BY to_jsonb(t)::text').fetchall() for table in tables}
+            for _ in range(2):
+                conn.execute((ROOT / 'migrations/022_foro_revision_previa.sql').read_text(encoding='utf-8'))
+            after = {table: conn.execute(f'SELECT to_jsonb(t) AS row FROM public.{table} t ORDER BY to_jsonb(t)::text').fetchall() for table in tables}
+            self.assertEqual(conn.execute('SELECT estado FROM public.foro_publicacion WHERE id=%s', (old['id'],)).fetchone()['estado'], 'Visible')
+            self.assertEqual(conn.execute('SELECT estado FROM public.foro_comentario WHERE id=%s', (comment['id'],)).fetchone()['estado'], 'Visible')
+            self.assertEqual(conn.execute('SELECT estado FROM public.foro_publicacion WHERE id=%s', (pending['id'],)).fetchone()['estado'], 'Pendiente')
+        self.assertEqual(before, after)
+
+    def test_review_concurrent_decisions_make_one_event_and_notification(self):
+        from app.modules.comunidad import moderation_storage as mod
+        from app.modules.comunidad.moderation_schemas import DecisionInput
+        post = self.new_pending_post()
+        with connection() as conn:
+            uid = conn.execute("SELECT id_usuario FROM public.usuario WHERE correo='nutri@nura-demo.com'").fetchone()['id_usuario']
+        def decide(_):
+            try:
+                mod.decide(uid, 'publicacion', post['id'], DecisionInput(accion='rechazar', motivo='Motivo privado concurrente.', version=0))
+                return 200
+            except HTTPException as error:
+                return error.status_code
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(sorted(pool.map(decide, range(2))), [200, 409])
+        with connection() as conn:
+            self.assertEqual(conn.execute('SELECT count(*) AS n FROM public.foro_moderacion_evento').fetchone()['n'], 1)
+            self.assertEqual(conn.execute('SELECT count(*) AS n FROM public.foro_notificacion').fetchone()['n'], 1)
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@ function BellIcon() {
   )
 }
 
-export default function DashboardLayout({ subtitle, tag, sections, active, onSelect, profile, onProfile, onLogout, status, title, description, headerActions, children }) {
+export default function DashboardLayout({ subtitle, tag, sections, active, onSelect, profile, onProfile, onLogout, status, title, description, headerActions, notifications, children }) {
   const heading = useRef(null)
   const previousSection = useRef(active)
   const menuRef = useRef(null)
@@ -77,13 +77,13 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
           </nav>
 
           <div className="flex items-center gap-2" ref={menuRef}>
-            <button
+            {notifications || <button
               type="button"
               aria-label="Notificaciones"
               className="grid h-10 w-10 place-items-center rounded-full text-muted transition-colors hover:bg-white/70 dark:text-[#a89ca2] dark:hover:bg-white/10"
             >
               <BellIcon />
-            </button>
+            </button>}
 
             <div className="relative">
               <button
@@ -98,7 +98,7 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
               </button>
 
               {menuOpen && (
-                <div role="menu" className="nura-card absolute right-0 top-12 z-40 w-64 !rounded-[22px] p-4">
+                <div role="menu" className="nura-card nura-popover absolute right-0 top-12 z-40 w-64 !rounded-[22px] p-4">
                   <div className="border-b border-black/5 pb-3 dark:border-white/10">
                     <strong className="block text-sm font-semibold text-ink dark:text-[#f1e6ee]">{profile.nombre}</strong>
                     <small className="block text-xs text-muted dark:text-[#a89ca2]">{profile.rol}</small>

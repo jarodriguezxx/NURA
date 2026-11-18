@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { IconArrowLeft, IconHeart, IconMessageCircle, IconPencil } from '@tabler/icons-react'
 import { listForumPosts, saveForumPost, listForumComments, sendForumComment, setForumSupport } from '../../services/foro.js'
-import { banner, card, eyebrow, pill, input, label, primary, ghost } from '../ui.js'
+import { card, pill, input, label, primary, ghost } from '../ui.js'
 import Reportar from './Reportar.jsx'
 import ModerateContent from './ModerationActions.jsx'
 
 const etiquetas = ['Reflexión', 'Logro compartido', 'Busca apoyo', 'Acompañamiento', 'Del taller']
 const fecha = value => new Date(value).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
 const disabled = ' disabled:cursor-not-allowed disabled:opacity-60'
+
+function RevisionState({ state }) {
+  if (state === 'Visible') return null
+  return <p className="mt-3 text-xs font-semibold text-[#581E4B]">{state === 'Pendiente'
+    ? 'Pendiente de revisión · Visible solo para su autor y la nutrióloga.'
+    : 'Contenido rechazado · El motivo se envió en privado a su autor.'}</p>
+}
 
 function Autor({ post }) {
   return <div className="flex flex-wrap items-center justify-between gap-3">
@@ -89,7 +96,7 @@ export default function Foro({ token, canModerate = false }) {
 
   function compose(post) {
     setEditingId(post?.id || null)
-    setForm(post ? { texto: post.texto, etiqueta: post.etiqueta } : { texto: '', etiqueta: '' })
+    setForm(post ? { texto: post.texto, etiqueta: post.etiqueta || '' } : { texto: '', etiqueta: '' })
     setNotice('')
     setError('')
     setView('crear')
@@ -102,7 +109,7 @@ export default function Foro({ token, canModerate = false }) {
       if (editingId) replace(saved)
       else setPosts(previous => [saved, ...previous])
       setView('lista')
-      setNotice(editingId ? 'Tu publicación se actualizó.' : 'Tu publicación se guardó en el Foro.')
+      setNotice(editingId ? 'Tu publicación se actualizó y volvió a revisión.' : 'Tu publicación se envió a revisión. Será visible cuando la nutrióloga la apruebe.')
     })
   }
 
@@ -129,19 +136,18 @@ export default function Foro({ token, canModerate = false }) {
   function sendComment() {
     return action(async () => {
       await sendForumComment(token, selectedId, comment)
-      setPosts(previous => previous.map(post => post.id === selectedId ? { ...post, total_comentarios: post.total_comentarios + 1 } : post))
       setComment('')
       setCommentAttempt(value => value + 1)
-      setNotice('Tu comentario se guardó.')
+      setNotice('Tu comentario se envió a revisión. Será visible cuando la nutrióloga lo apruebe.')
     })
   }
 
   function actions(post, detail = false) {
     return <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-[#ECE4E7] pt-3">
-      <button type="button" aria-pressed={post.apoyado} disabled={busy} onClick={() => support(post)} className={ghost + disabled}>
+      {post.estado === 'Visible' && <button type="button" aria-pressed={post.apoyado} disabled={busy} onClick={() => support(post)} className={ghost + disabled}>
         <IconHeart size={16} aria-hidden /> {post.apoyos} · {post.apoyado ? 'Quitar apoyo' : 'Apoyar'}
-      </button>
-      {!detail && <button type="button" disabled={busy} className={ghost + disabled} onClick={() => open(post)}>
+      </button>}
+      {post.estado === 'Visible' && !detail && <button type="button" disabled={busy} className={ghost + disabled} onClick={() => open(post)}>
         <IconMessageCircle size={16} aria-hidden /> {post.total_comentarios} comentarios
       </button>}
       {post.propia && <button type="button" disabled={busy} onClick={() => compose(post)} className={ghost + disabled}>
@@ -150,29 +156,25 @@ export default function Foro({ token, canModerate = false }) {
     </div>
   }
 
-  function moderation(type, id) {
+  function moderation(type, id, state) {
     return <>
-      <Reportar token={token} type={type} id={id} />
+      {state === 'Visible' && <Reportar token={token} type={type} id={id} />}
       {canModerate && <ModerateContent token={token} type={type} id={id} onChanged={saved => {
-        if (type === 'publicacion' && saved.estado !== 'Visible') {
-          setPosts(previous => previous.filter(post => post.id !== id))
+        if (type === 'publicacion') {
+          setAttempt(value => value + 1)
           setView('lista')
-          setNotice('El contenido quedó fuera del Foro. Puedes revisarlo en Moderación.')
+          setNotice(saved.estado === 'Visible' ? 'Publicación visible en el Foro.' : 'Decisión guardada. Puedes revisarla en Moderación.')
         } else if (type === 'comentario') {
           setCommentAttempt(value => value + 1)
-          if (saved.estado !== 'Visible') setPosts(previous => previous.map(post => post.id === selectedId
-            ? { ...post, total_comentarios: Math.max(0, post.total_comentarios - 1) } : post))
+          setAttempt(value => value + 1)
         }
       }} />}
     </>
   }
 
   return <section aria-label="Foro" className="space-y-5" aria-busy={busy}>
-    <header className={banner}>
-      <p className={eyebrow}>Comunidad NURA</p>
-      <h2 className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">Foro</h2>
-      <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6F636B]">Un espacio para compartir y acompañarnos. Tus publicaciones, comentarios y apoyos se guardan al volver a iniciar sesión.</p>
-      <p className="mt-2 max-w-2xl text-xs leading-5 text-[#766C72]">Lo pueden leer las pacientes y especialistas activas con cuenta en NURA. No se publica en Facebook. Evita información clínica y datos identificables de otras personas.</p>
+    <header className="rounded-2xl border border-line bg-soft px-5 py-3">
+      <h2 className="text-xl font-semibold text-ink">Foro</h2>
     </header>
     {notice && <p role="status" className="rounded-xl bg-[#EEF3E9] p-4 text-sm text-[#3E623A]">{notice}</p>}
     {error && <div className={card}>
@@ -184,14 +186,14 @@ export default function Foro({ token, canModerate = false }) {
     </button>}
     {view === 'crear' && <form onSubmit={publish} className={card + ' max-w-2xl'}>
       <h3 className="font-serif text-xl text-[#581E4B]">{editingId ? 'Editar mi publicación' : 'Nueva publicación'}</h3>
-      <label className={label + ' mt-4'} htmlFor="forum-tag">Etiqueta</label>
-      <select required disabled={busy} id="forum-tag" className={input} value={form.etiqueta} onChange={event => setForm(previous => ({ ...previous, etiqueta: event.target.value }))}>
-        <option value="">Elige una etiqueta</option>{etiquetas.map(value => <option key={value}>{value}</option>)}
+      <label className={label + ' mt-4'} htmlFor="forum-tag">Etiqueta <span className="font-normal">(opcional)</span></label>
+      <select disabled={busy} id="forum-tag" className={input} value={form.etiqueta} onChange={event => setForm(previous => ({ ...previous, etiqueta: event.target.value }))}>
+        <option value="">Sin etiqueta</option>{etiquetas.map(value => <option key={value}>{value}</option>)}
       </select>
       <label className={label + ' mt-4'} htmlFor="forum-text">Tu palabra</label>
       <textarea required disabled={busy} id="forum-text" rows={6} minLength={3} maxLength={1200} className={input} value={form.texto}
         onChange={event => setForm(previous => ({ ...previous, texto: event.target.value }))} />
-      <button type="submit" disabled={busy || form.texto.trim().length < 3 || !form.etiqueta} className={primary + ' mt-5' + disabled}>
+      <button type="submit" disabled={busy || form.texto.trim().length < 3} className={primary + ' mt-5' + disabled}>
         {busy ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Compartir en el Foro'}
       </button>
     </form>}
@@ -202,24 +204,30 @@ export default function Foro({ token, canModerate = false }) {
       </div>
       {loading && <p role="status" className={card}>Cargando Foro…</p>}
       {!loading && !error && posts.length === 0 && <p role="status" className={card}>Todavía no hay publicaciones. Puedes iniciar la conversación.</p>}
-      {!loading && posts.map(post => <article key={post.id} className={card}>
+      {!loading && posts.map(post => post.estado === 'NoDisponible'
+        ? <article key={post.id} className={card}><p className="text-sm text-[#766C72]">Publicación no disponible</p></article>
+        : <article key={post.id} className={card}>
         <Autor post={post} />
+        <RevisionState state={post.estado} />
         <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-6 text-[#40373C]">{post.texto}</p>
         {actions(post)}
-        {moderation('publicacion', post.id)}
+        {moderation('publicacion', post.id, post.estado)}
       </article>)}
       {!loading && cursor && <button type="button" className={ghost + disabled} disabled={busy} onClick={more}>Ver más publicaciones del Foro</button>}
     </>}
     {view === 'detalle' && selected && <>
-      <article className={card}><Autor post={selected} /><p className="mt-4 whitespace-pre-wrap break-words text-sm text-[#40373C]">{selected.texto}</p>{actions(selected, true)}{moderation('publicacion', selected.id)}</article>
+      <article className={card}><Autor post={selected} /><p className="mt-4 whitespace-pre-wrap break-words text-sm text-[#40373C]">{selected.texto}</p>{actions(selected, true)}{moderation('publicacion', selected.id, selected.estado)}</article>
       <section className={card + ' max-w-2xl'} aria-label="Comentarios">
         <h3 className="font-serif text-xl text-[#581E4B]">La conversación</h3>
         {commentsLoading && <p role="status" className="mt-3 text-sm">Cargando comentarios…</p>}
         {commentsError && <div><p role="alert" className="mt-3 text-sm text-[#A02C41]">{commentsError}</p><button type="button" className={ghost} onClick={() => setCommentAttempt(value => value + 1)}>Reintentar comentarios</button></div>}
         {!commentsLoading && !commentsError && comments.length === 0 && <p className="mt-3 text-sm text-[#766C72]">Aún no hay comentarios.</p>}
-        <ul className="mt-4 space-y-4">{comments.map(item => <li key={item.id} className="rounded-xl bg-[#FCFAF2] p-4">
+        <ul className="mt-4 space-y-4">{comments.map(item => item.estado === 'NoDisponible'
+          ? <li key={item.id} className="rounded-xl bg-[#FCFAF2] p-4"><p className="text-sm text-[#766C72]">Comentario no disponible</p></li>
+          : <li key={item.id} className="rounded-xl bg-[#FCFAF2] p-4">
           <Autor post={item} /><p className="mt-2 whitespace-pre-wrap break-words text-sm text-[#40373C]">{item.texto}</p>
-          {moderation('comentario', item.id)}
+          <RevisionState state={item.estado} />
+          {moderation('comentario', item.id, item.estado)}
         </li>)}</ul>
         {commentCursor && <button type="button" disabled={busy || commentsLoading} className={ghost + ' mt-4' + disabled} onClick={moreComments}>Ver más comentarios</button>}
         <label className={label + ' mt-5'} htmlFor="forum-comment">Escribe tu comentario</label>

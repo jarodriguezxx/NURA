@@ -1,5 +1,20 @@
 # Requisitos: Comunidad y publicaciones fijadas
 
+## Ajuste posterior aprobado · 18 nov 2026
+Foro compacto, menús opacos, tema centralizado con rutas públicas claras y aprobar/
+restaurar sin comentario. Requisitos actuales de este ajuste en
+[ajustes-visuales-20261118/requirements.md](ajustes-visuales-20261118/requirements.md).
+No reemplaza la revisión previa ni los permisos: solo cambia su presentación y cuándo
+se exige el motivo. Las secciones siguientes conservan el historial de acuerdos.
+
+## Cambio aprobado · 18 nov 2026 (prevalece sobre los alcances históricos siguientes)
+Facebook sin banner, páginas de nueve con flechas y fijadas primero; Foro con revisión
+previa de publicaciones/comentarios y ediciones, etiqueta opcional, contador interno
+para nutrióloga y rechazos privados al autor. Contenido existente conservado.
+Requisitos y tareas actuales: [revision-20261118/requirements.md](revision-20261118/requirements.md)
+y [revision-20261118/tasks.md](revision-20261118/tasks.md). Migración local aplicada el 18 nov
+con autorización, respaldo restaurado/verificado y conservación de registros existentes.
+
 ## Publicación autorizada · 12 nov 2026
 - Publicar Foro/moderación y fijación por nutrióloga en `origin/develop`, sin force ni
   modificar main. Incorporar antes el avance remoto `f631555` (Actividades/pagos).

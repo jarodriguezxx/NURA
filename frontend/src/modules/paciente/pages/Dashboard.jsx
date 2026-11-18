@@ -13,6 +13,7 @@ import {
 } from '@tabler/icons-react'
 import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
+import ForumNotifications from '../../../components/comunidad/ForumNotifications.jsx'
 import { pill as pillClass } from '../../../components/ui.js'
 import PatientAgenda from '../agenda/PatientAgenda.jsx'
 import CommunityFeed from '../comunidad/CommunityFeed.jsx'
@@ -149,6 +150,7 @@ export default function Dashboard({ profile, onLogout, token }) {
 
   return (
     <DashboardLayout
+      notifications={<ForumNotifications token={token} />}
       onProfile={() => requestLeave(() => { setAgendaDialog(null); setSectionDirect('Mi perfil') })}
 
       headerActions={section === 'Agenda' && (

@@ -1,6 +1,7 @@
 # Memoria: backend principal
 
 ## Estado actual
+- 18 nov, `social_done`: rama creada desde `origin/develop` `62da005`, aplicando solo cambios sociales y conservando Agenda del remoto. Foro con revisión previa/avisos privados, etiqueta opcional y aprobar/restaurar sin motivo; migraciones explícitas 022/023. Publicación no migra bases ni incluye configuración/datos locales. Seguimiento: `docs/comunidad/SOCIAL_DONE.md`.
 - Al instalar con Docker, cada SQL abre una sesión independiente. Los scripts de perfiles y del dossier conectan explícitamente a auth_db.
 - La API principal se ensambla en `app/main.py`; autenticación persistente y demo en `app/modules/autenticacion`.
 - 16 nov: integrados develop `f631555` y `9c29332` con Foro/moderación; publicado/verificado `282b49c` en `origin/develop`, sin force ni main. Agenda/chatbot/cursos/pagos/PDF del equipo conservados.
@@ -10,7 +11,7 @@
 - Meta: configuración inicial temporal sustituida por el usuario el 12 nov; token PAGE válido sin vencimiento nominal, sujeto a autorización/acceso a datos. Lectura real comprobada; nunca imprimir ni versionar credenciales.
 - 12 nov: Foro común autenticado persistente (publicaciones/edición propia, comentarios, apoyos/paginación). Migración aditiva 016 y bootstrap 19, comando `migrate_foro.py`. Admin/nutrióloga activa fijan Facebook; auditoría distingue rol e ID.
 - Respaldo previo a migrar local: carpeta temporal externa `nura-foro-backup-20261112`; `schedule_db` idéntica por huella. Corregidos solo roles dañados de las dos cuentas demo profesionales, sin cambiar contraseñas.
-- Moderación 12 nov: migración 017/Docker 20, `migrate_moderacion.py` (alias de `migrate_foro.py`, ahora aplica 008/016/017). Reportes, snapshots, estados y auditoría persistentes; solo nutrióloga activa decide. Testimonios retirado, reseñas intactas.
+- Moderación: ambos migradores preparan 008/016/017/022/023. Solo nutrióloga activa decide; auditoría persiste y motivo nulo solo al aprobar/restaurar. Respaldar y autorizar cada base antes de migrar; publicar Git no actualiza instalaciones.
 - Migrada demo local el 12 nov tras respaldo externo `nura-moderacion-backup-20261112`; huellas agenda/contenido/fijadas coinciden. Meta real y navegación local comprobados entonces.
 - 16 nov: build/lint/smoke/35 Facebook y 38 integración PostgreSQL (tres scripts Edge, 25 cursos/PDF, Actividades/pagos, diario/reseñas) PASS; agenda 156 Python + 7 Node PASS. Instalar requirements para fpdf2; Google sintético/Drive simulado en pruebas. No migrar datos locales por publicar.
 - La integración de Actividades agrega catálogo, historial, formulario por tipo y calendario mixto con cupo único.

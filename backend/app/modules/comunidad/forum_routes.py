@@ -7,6 +7,8 @@ from ..autenticacion.service import security
 from .auth import forum_user
 from . import forum_storage as store
 from .forum_schemas import ForumComment, ForumCommentInput, ForumCommentsPage, ForumPage, ForumPost, ForumPostInput
+from .forum_schemas import ForumNotificationsPage
+from . import notification_storage
 from .security import check_rate
 
 router = APIRouter(prefix="/api/foro", tags=["Foro"])
@@ -23,6 +25,22 @@ def user(response: Response, credentials: HTTPAuthorizationCredentials | None = 
 def writer(user_id: int = Depends(user)):
     check_rate(f"foro-write:{user_id}", limit=30)
     return user_id
+
+
+@router.get("/notificaciones/resumen")
+def notification_summary(user_id: int = Depends(user)):
+    return notification_storage.unread_count(user_id)
+
+
+@router.get("/notificaciones", response_model=ForumNotificationsPage)
+def notifications(antes: int | None = Query(default=None, gt=0, le=9007199254740991),
+                  limite: int = Query(default=20, ge=1, le=50), user_id: int = Depends(user)):
+    return notification_storage.list_notifications(user_id, antes, limite)
+
+
+@router.post("/notificaciones/{notification_id}/leida")
+def read_notification(notification_id: PostId, user_id: int = Depends(writer)):
+    return notification_storage.mark_read(user_id, notification_id)
 
 
 @router.get("/publicaciones", response_model=ForumPage)

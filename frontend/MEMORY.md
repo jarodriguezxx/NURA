@@ -1,6 +1,7 @@
 # Memoria: frontend
 
 ## Estado actual
+- 18 nov, `social_done` desde develop `62da005`: Facebook nueve/página con flechas y fijadas primero; Foro compacto con revisión previa, etiqueta opcional y avisos privados. Tema centralizado por navegador, público claro y menús opacos; aprobar/restaurar sin motivo. Se conservan los calendarios y las secciones de Agenda del remoto. Ver `docs/comunidad/SOCIAL_DONE.md`.
 - Integrados el Foro y la moderación de Comunidad, el historial de cursos cerrados, la creación de nuevas ediciones y la exportación del dossier a PDF.
 - 14 nov 2026: decisión con la clienta: el reorden es **solo flechas ↑↓**; se quitó el asa de arrastre por redundancia. No reintroducir el drag HTML5 (`arrastrando`, `sobre`, `soltarActividad` ni `IconGripVertical` quedaron eliminados a propósito).
 - 15 nov 2026: `TallerDetalle.jsx` suma el botón «Exportar a PDF» (dossier de auditoría): visible siempre (también en Cerrado), muestra «Abrir en Drive» y la fecha de la última generación cuando `taller.dossier_generada_en` existe. La regeneración automática del dossier es del backend; el frontend solo tiene el botón manual (`exportDossier` → `POST /api/v1/workshops/{id}/dossier`).
@@ -22,6 +23,7 @@
 - Verificados `npm --prefix frontend run test:agenda`, `lint` y `build`; el build conserva el aviso de chunk mayor de 500 kB.
 
 ## Decisiones y errores a evitar
+- Tema solo en `ThemeProvider`, nunca al abrir menús; público claro sin borrar preferencia y tolerar almacenamiento bloqueado. `nura-popover` opaco sin cambiar todas las tarjetas.
 - Mantener el lenguaje visual de NURA y la zona IANA local en las horas.
 - Los vencimientos, permisos y conflictos son autoridad de la API; tras error de red no reintentar escrituras automáticamente.
 - No presentar una cita pendiente como confirmada ni un retiro de Meet como finalizado si requiere verificación.

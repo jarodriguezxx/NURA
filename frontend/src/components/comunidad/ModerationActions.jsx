@@ -5,13 +5,15 @@ import { ghost, input, label, primary } from '../ui.js'
 export function DecisionForm({ token, content, onChanged }) {
   const prefix = useId()
   const [reason, setReason] = useState('')
-  const [action, setAction] = useState(content.estado === 'Visible' ? 'mantener' : 'restaurar')
+  const [action, setAction] = useState(content.estado === 'Pendiente' ? 'aprobar' : content.estado === 'Visible' ? 'mantener' : 'restaurar')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const writing = useRef(false)
-  const actions = content.estado === 'Visible' ? [['mantener', 'Mantener'], ['ocultar', 'Ocultar'], ['retirar', 'Retirar']]
+  const actions = content.estado === 'Pendiente' ? [['aprobar', 'Aprobar'], ['rechazar', 'Rechazar']]
+    : content.estado === 'Visible' ? [['mantener', 'Mantener'], ['ocultar', 'Ocultar'], ['retirar', 'Retirar']]
     : content.estado === 'Oculto' ? [['restaurar', 'Restaurar'], ['retirar', 'Retirar']] : [['restaurar', 'Restaurar']]
+  const needsReason = action !== 'aprobar' && action !== 'restaurar'
 
   async function submit(event) {
     event.preventDefault()
@@ -21,8 +23,9 @@ export function DecisionForm({ token, content, onChanged }) {
     setError('')
     setNotice('')
     try {
-      const saved = await moderationDecision(token, content.tipo, content.id, { accion: action, motivo: reason, version: content.version })
-      setNotice('Decisión guardada. Los reportes pendientes de este contenido quedaron resueltos.')
+      const saved = await moderationDecision(token, content.tipo, content.id, { accion: action, version: content.version,
+        ...(needsReason ? { motivo: reason } : {}) })
+      setNotice('Decisión guardada. El estado del contenido se actualizó.')
       onChanged?.(saved)
     } catch (failure) { setError(failure.message) }
     finally { writing.current = false; setBusy(false) }
@@ -33,12 +36,14 @@ export function DecisionForm({ token, content, onChanged }) {
       <select id={prefix + '-action'} className={input} disabled={busy} value={action} onChange={event => setAction(event.target.value)}>
         {actions.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
       </select>
-    <label className={label} htmlFor={prefix + '-reason'}>Motivo de la decisión</label>
+    {needsReason && <>
+      <label className={label} htmlFor={prefix + '-reason'}>Motivo de la decisión</label>
       <textarea id={prefix + '-reason'} className={input} disabled={busy} rows={3} minLength={3} maxLength={500} required value={reason} onChange={event => setReason(event.target.value)} />
-    <p className="text-xs leading-5 text-[#766C72]">Ocultar o retirar deja el contenido fuera del Foro. Retirar no lo borra físicamente; puede restaurarse para corregir un error.</p>
+    </>}
+    <p className="text-xs leading-5 text-[#766C72]">Aprobar hace visible el contenido. Rechazar muestra una tarjeta genérica a los demás y envía el motivo solo al autor. Ocultar o retirar conserva el historial privado.</p>
     {error && <p role="alert" className="text-sm text-[#A02C41]">{error}</p>}
     {notice && <p role="status" className="text-sm text-[#3E623A]">{notice}</p>}
-    <button type="submit" disabled={busy || reason.trim().length < 3} className={primary + ' disabled:opacity-60'}>{busy ? 'Guardando…' : 'Guardar decisión'}</button>
+    <button type="submit" disabled={busy || (needsReason && reason.trim().length < 3)} className={primary + ' disabled:opacity-60'}>{busy ? 'Guardando…' : 'Guardar decisión'}</button>
   </form>
 }
 

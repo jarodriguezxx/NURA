@@ -2,6 +2,13 @@
 
 Basadas en `requirements.md`. Marcar solo lo comprobado; registrar bloqueos reales.
 
+## Revisión previa y paginación · 18 nov 2026
+Seguimiento actual en [revision-20261118/tasks.md](revision-20261118/tasks.md).
+Los apartados siguientes registran entregas históricas, no el comportamiento vigente.
+
+Ajuste posterior de presentación/tema y motivos opcionales:
+[ajustes-visuales-20261118/tasks.md](ajustes-visuales-20261118/tasks.md).
+
 ## Publicación de Foro/moderación en develop · 12 nov 2026
 - [x] G01. Autorización, fetch y revisión de avance remoto `f631555`.
 - [x] G02. Respaldo externo y commit de cambios propios sin secretos/generados (`192f954`).

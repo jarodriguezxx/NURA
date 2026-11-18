@@ -9,9 +9,11 @@ sin botón separado, y mantiene la sección Reseñas junto a Comunidad. El pacie
 conserva Actividades con Cursos, Talleres y Eventos. Integridad y pruebas del merge
 en [comunidad/INTEGRACION_DEVELOP.md](comunidad/INTEGRACION_DEVELOP.md).
 Las fijadas se guardan globalmente en PostgreSQL; se consultan por ID aunque ya
-no estén entre las publicaciones recientes. Se muestran seis iniciales y lotes de
-hasta seis debajo al desplazarse, con alternativa accesible «Ver más publicaciones».
-No se garantizan seis si Meta no tiene suficientes publicaciones accesibles.
+no estén entre las publicaciones recientes. Se muestran hasta nueve por página (tres
+columnas y tres filas en escritorio), sin el banner superior. Las flechas Anterior y
+Siguiente sustituyen la carga infinita; volver a páginas ya vistas reutiliza su contenido
+en memoria durante esa visita. Al actualizar o cambiar fijadas se vuelve a la primera.
+Si Meta no tiene nueve publicaciones accesibles se muestran solo las disponibles.
 
 Para la reunión sin términos técnicos: [Guía para la clienta](GUIA_FACEBOOK_CLIENTA.md).
 Producto acordado, tareas y memoria: [comunidad/requirements.md](comunidad/requirements.md),
@@ -92,7 +94,7 @@ NURA no automatiza ese proceso ni obtiene acceso por crear solamente la página.
 - `GET /api/facebook/posts?cursor=...`: sesión NURA; devuelve
   `{posts: [{id, message, created_time, permalink_url, full_picture, pinned}], next_cursor}`.
   Primera página con fijadas disponibles en posición 1–3; demás contenido en orden de
-  Meta, excluyendo fijadas. Cada petición devuelve como máximo seis elementos.
+   Meta, excluyendo fijadas. Cada petición devuelve como máximo nueve elementos.
 - `GET /api/facebook/pins`: Admin o nutrióloga activa; lista `{post_id, posicion}`.
 - `POST /api/facebook/pins/{post_id}` y `DELETE ...`: Admin o nutrióloga activa, idempotentes. El
   servidor comprueba cuenta/actividad, ID/página y consulta `from.id` al fijar. El límite se garantiza
@@ -175,7 +177,7 @@ $env:NURA_BROWSER_API_PORT = '18011'
 
 El test arranca `facebook_browser_fixture.py` solo sobre su base desechable: Meta
 simulado, pero sesiones, rutas, cursores, selección y permisos reales. Nunca usar ese
-fixture como entrypoint normal. Detener Vite de prueba al terminar. Los dos scripts
+fixture como entrypoint normal. Detener Vite de prueba al terminar. Los cinco scripts
 de navegador requieren PostgreSQL desechable porque ahora verifican el Foro real;
 no ejecutar contra la base local ni con `AUTH_MODE=demo`.
 
