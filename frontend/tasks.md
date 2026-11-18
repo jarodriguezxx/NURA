@@ -47,3 +47,8 @@ servicio de agenda; preservar los cambios de diseño existentes.
 - [x] Consultar sesiones autorizadas y mostrarlas junto a las citas.
 - [x] Mostrar disponibilidad de la especialista seleccionada para la paciente y actualizar estados de Agenda.
 - [x] Comprobar visibilidad, transiciones de cita y pagos en PostgreSQL temporal.
+
+## Secciones de la agenda profesional
+
+- [x] Recuperar los tres accesos reutilizando el calendario y las acciones existentes.
+- [x] Conservar la fecha en los atajos entre citas, disponibilidad y alta de horarios.

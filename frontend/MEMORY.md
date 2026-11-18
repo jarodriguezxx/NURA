@@ -13,13 +13,12 @@
 - Verificación E2E 2B en entorno aislado (12 nov 2026): 38 comprobaciones de navegador y worker de consenso; cambio multi-cita quedó `aplicado`. Sin datos reales ni eventos Meet.
 - Las franjas nuevas no cargan modalidades ni ubicación; el paciente elige modalidad y el consultorio profesional es único.
 - La repetición de disponibilidad se materializa en fechas dentro de un período finito; no implica una regla semanal indefinida.
-- Un calendario profesional reúne citas y disponibilidad reservable. La edición por fecha conserva los controles de tarifa, consultorio y franjas guardadas.
+- La agenda profesional tiene tres secciones: Citas (con sesiones), Mi disponibilidad (franjas y horas libres) y Definir disponibilidad (alta de franjas, tarifa y consultorio). Los atajos conservan la fecha seleccionada.
 - La disponibilidad semanal se configura con cuadros seleccionables para los días y bloques compactos solo para los días activos; el estado y contrato de guardado no cambian.
 - Los pendientes de la agenda se abren por tipo en una fila compacta.
 - La creación de nuevas disponibilidades fija la duración de cada cita en 60 minutos y ya no muestra un control para modificarla; editar un cambio de franja existente conserva su campo de duración.
 - Al cambiar una franja guardada, el formulario aparece en un diálogo modal nativo; Escape y Cancelar lo cierran y se conserva el retorno de foco.
-- En la configuración del consultorio solo se expone la dirección: tras guardarla el campo queda bloqueado, con opción explícita de cambiarla y cancelar cambios.
-- El precio sigue el mismo patrón de valor guardado bloqueado con “Cambiar precio” y Cancelar; se quitaron las etiquetas visibles sobre los campos, conservando sus nombres accesibles.
+- La edición de tarifa y dirección enfoca el campo y confirma al guardar. Si falla la carga inicial, se ofrece reintentar antes de mostrar los controles de edición.
 - Verificados `npm --prefix frontend run test:agenda`, `lint` y `build`; el build conserva el aviso de chunk mayor de 500 kB.
 
 ## Decisiones y errores a evitar

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { IconClock, IconPlus, IconVideo, IconPencil, IconRefresh, IconChevronLeft, IconChevronRight, IconX } from '@tabler/icons-react'
+import { IconCalendarEvent, IconClock, IconPlus, IconVideo, IconRefresh, IconChevronLeft, IconChevronRight, IconX } from '@tabler/icons-react'
 import {
   acceptAppointment, conference, createAvailability, createChangeReagenda,
   decideAppointmentPayment, deleteAvailability, getAppointmentTariff, listAppointmentPayments, paymentReceiptUrl,
@@ -41,11 +41,6 @@ const paymentLabels = {
   cancelado: 'Pago cancelado', transferido: 'Pago trasladado',
 }
 const money = cents => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format((cents || 0) / 100)
-const tariffFailureMessage = failure => failure.status === 404
-  ? 'La API de agenda que responde no incluye la ruta de tarifas (404). Reinicia el servicio de agenda actualizado y confirma que VITE_AGENDA_URL apunte a esa instancia.'
-  : failure.status === 503
-    ? 'Agenda no pudo acceder a la tarifa. Verifica la conexión a schedule_db y que la migración 019 esté aplicada.'
-    : failure.message
 const weekdays = [
   { value: 1, short: 'Lun', label: 'lunes' },
   { value: 2, short: 'Mar', label: 'martes' },
@@ -217,10 +212,13 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
   const today = zone ? todayKey(zone) : dateKey(new Date())
   const [month, setMonth] = useState(() => { const value = parseDate(today); return new Date(value.getFullYear(), value.getMonth(), 1) })
   const [selectedDate, setSelectedDate] = useState(today)
-  const [editorDate, setEditorDate] = useState(null)
+  const [section, setSection] = useState('citas')
+  const showingAppointments = section === 'citas'
   const [pendingView, setPendingView] = useState('')
-  const editorRef = useRef(null)
-  const editorTriggerRef = useRef(null)
+  const availabilityTabRef = useRef(null)
+  const defineTabRef = useRef(null)
+  const officeInputRef = useRef(null)
+  const tariffInputRef = useRef(null)
   const visibleDays = calendarDays(month.getFullYear(), month.getMonth())
   const range = { start: dateKey(visibleDays[0]), end: dateKey(visibleDays.at(-1)) }
   const activitySessions = useActivitySessions(token, range.start, range.end)
@@ -236,12 +234,14 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [saveResult, setSaveResult] = useState(null)
+  const [availabilityNotice, setAvailabilityNotice] = useState('')
   const [nuevo, setNuevo] = useState({ tipo: 'repeticion', fecha: today, fecha_fin: dateKey(new Date(Date.now() + 30 * 86400000)), dias_semana: [1],
     horarios_por_dia: { 1: [{ hora_inicio: '10:00', hora_fin: '12:00' }] },
     horarios_fecha: [{ hora_inicio: '10:00', hora_fin: '12:00' }],
   })
   const [office, setOffice] = useState({ ubicacion: '', direccion: '' })
-  const [officeSaved, setOfficeSaved] = useState(null)
+  const [officeSaved, setOfficeSaved] = useState()
+  const [officeReload, setOfficeReload] = useState(0)
   const [officeEditing, setOfficeEditing] = useState(true)
   const [officeLoading, setOfficeLoading] = useState(true)
   const [officeBusy, setOfficeBusy] = useState(false)
@@ -254,7 +254,8 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
   const [workflowRefresh, setWorkflowRefresh] = useState(0)
   const [payments, setPayments] = useState([])
   const [tariff, setTariff] = useState('')
-  const [tariffSaved, setTariffSaved] = useState(null)
+  const [tariffSaved, setTariffSaved] = useState()
+  const [tariffReload, setTariffReload] = useState(0)
   const [tariffEditing, setTariffEditing] = useState(true)
   const [tariffLoading, setTariffLoading] = useState(true)
   const [tariffBusy, setTariffBusy] = useState(false)
@@ -275,10 +276,6 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
   const changeTriggerRef = useRef(null)
   const [changeLoading, setChangeLoading] = useState(false)
   const [changeProposalId, setChangeProposalId] = useState(null)
-
-  useEffect(() => {
-    if (editorDate) editorRef.current?.focus()
-  }, [editorDate])
 
   useEffect(() => {
     if (!zone) return
@@ -315,6 +312,8 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
   useEffect(() => {
     let active = true
     setOfficeLoading(true)
+    setOfficeSaved(undefined)
+    setOfficeError('')
     getOffice(token).then(data => {
       if (active) {
         const configured = data.consultorio
@@ -322,10 +321,10 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
         setOfficeSaved(configured)
         setOfficeEditing(!configured)
       }
-    }).catch(failure => { if (active) setOfficeError(failure.message) })
+    }).catch(() => { if (active) setOfficeError('No pudimos consultar la dirección del consultorio.') })
       .finally(() => { if (active) setOfficeLoading(false) })
     return () => { active = false }
-  }, [token])
+  }, [token, officeReload])
 
   useEffect(() => {
     let active = true
@@ -344,6 +343,7 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
   useEffect(() => {
     let active = true
     setTariffLoading(true)
+    setTariffSaved(undefined)
     setTariffError('')
     getAppointmentTariff(token).then(data => {
       if (active) {
@@ -352,10 +352,10 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
         setTariffSaved(amount === '' ? null : amount)
         setTariffEditing(amount === '')
       }
-    }).catch(failure => { if (active) setTariffError(tariffFailureMessage(failure)) })
+    }).catch(() => { if (active) setTariffError('No pudimos consultar la tarifa de consulta.') })
       .finally(() => { if (active) setTariffLoading(false) })
     return () => { active = false }
-  }, [token])
+  }, [token, tariffReload])
 
   const selectedDays = weekdays.filter(day => nuevo.dias_semana.includes(day.value))
   const renderTimeBlocks = (day, blocks) => <div className="grid gap-3">
@@ -426,7 +426,7 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
     setSelectedDate(date)
   }
 
-  function editAvailability() {
+  function defineAvailabilityForDay() {
     const day = parseDate(selectedDate)
     const end = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 30)
     const weekday = day.getDay() || 7
@@ -438,8 +438,8 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
     }))
     setSaveResult(null)
     setNotice('')
-    setEditorDate(selectedDate)
-    if (editorDate === selectedDate) editorRef.current?.focus()
+    setSection('definir')
+    defineTabRef.current?.focus()
   }
 
   async function save(event) {
@@ -509,6 +509,7 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
 
   async function updateOffice(event) {
     event.preventDefault()
+    if (!officeEditing || officeBusy || !office.direccion.trim()) return
     setOfficeBusy(true)
     setOfficeError('')
     setOfficeNotice('')
@@ -518,13 +519,15 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
       setOfficeSaved(result.consultorio)
       setOfficeEditing(false)
       setOfficeNotice('Dirección guardada. Las nuevas citas presenciales usarán este consultorio.')
-    } catch (failure) { setOfficeError(failure.message) }
-    finally { setOfficeBusy(false) }
+      setRefresh(value => value + 1)
+    } catch {
+      setOfficeError('No pudimos confirmar que se guardó la dirección. Puedes volver a intentarlo.')
+    } finally { setOfficeBusy(false) }
   }
 
   async function updateTariff(event) {
     event.preventDefault()
-    if (tariffBusy || tariff === '') return
+    if (!tariffEditing || tariffBusy || tariff === '') return
     setTariffBusy(true)
     setTariffError('')
     setTariffNotice('')
@@ -537,8 +540,9 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
       setTariffEditing(false)
       setTariffNotice('Tarifa guardada. Las solicitudes nuevas usarán este importe.')
       setRefresh(value => value + 1)
-    } catch (failure) { setTariffError(tariffFailureMessage(failure)) }
-    finally { setTariffBusy(false) }
+    } catch {
+      setTariffError('No pudimos confirmar que se guardó la tarifa. Puedes volver a intentarlo.')
+    } finally { setTariffBusy(false) }
   }
 
   async function refreshWorkflows() {
@@ -552,7 +556,6 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
     setActionError('')
     try {
       const result = await operation()
-      if (successMessage) setNotice(typeof successMessage === 'function' ? successMessage(result) : successMessage)
       const handledKey = completedTaskKey || (key.startsWith('aceptar-') || key.startsWith('contra-')
         ? `request-${key.slice(key.indexOf('-') + 1)}`
         : key.startsWith('pago-') ? `payment-${key.slice('pago-'.length)}`
@@ -636,7 +639,7 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
         duracion_minutos: Number(changeForm.duracion_minutos),
       })
       setChangeForm(null)
-      setNotice(result.estado === 'aplicado' ? 'Horario actualizado.' : 'Cambio propuesto. La franja queda bloqueada hasta resolver todas las citas afectadas.')
+      setAvailabilityNotice(result.estado === 'aplicado' ? 'Horario actualizado.' : 'Cambio propuesto. La franja queda bloqueada hasta resolver todas las citas afectadas.')
       if (result.estado === 'pendiente') {
         setActiveChange(await getFranjaChange(token, result.id_cambio))
       }
@@ -658,7 +661,7 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
     try {
       await deleteAvailability(token, deleteCandidate.id_franja)
       setDeleteCandidate(null)
-      setNotice('Franja eliminada; ya no se ofrecerá para nuevas citas.')
+      setAvailabilityNotice('Franja eliminada; ya no se ofrecerá para nuevas citas.')
       setRefresh(value => value + 1)
     } catch (failure) { setActionError(failure.message) }
     finally { setBusy(false) }
@@ -667,8 +670,9 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
   async function submitChangeProposal(idCita, start) {
     if (!activeChange) return
     const result = await runAction(`change-${idCita}`, () => createChangeReagenda(token, activeChange.id_cambio,
-      { id_cita: idCita, inicio_utc: start }), 'Propuesta enviada a la otra parte.')
+      { id_cita: idCita, inicio_utc: start }))
     if (result) {
+      setAvailabilityNotice('Propuesta enviada a la otra parte.')
       setChangeProposalId(null)
       setActiveChange(await getFranjaChange(token, activeChange.id_cambio))
     }
@@ -676,8 +680,12 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
 
   async function discardChange() {
     if (!activeChange) return
-    const result = await runAction(`discard-${activeChange.id_cambio}`, () => discardFranjaChange(token, activeChange.id_cambio), 'Cambio descartado. Las citas ya reagendadas no se revierten.')
-    if (result) { setActiveChange(null); setRefresh(value => value + 1) }
+    const result = await runAction(`discard-${activeChange.id_cambio}`, () => discardFranjaChange(token, activeChange.id_cambio))
+    if (result) {
+      setAvailabilityNotice('Cambio descartado. Las citas ya reagendadas no se revierten.')
+      setActiveChange(null)
+      setRefresh(value => value + 1)
+    }
   }
 
   const agendaNow = Date.now()
@@ -715,7 +723,8 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
   }
   const selectedDayAppointments = appointmentsByDate.get(selectedDate) || []
   const selectedSlots = slotsByDate.get(selectedDate) || []
-  const selectedFranjas = franjas.filter(franja => franja.fecha === editorDate)
+  const savedDates = new Set((franjasLoading || franjasError ? [] : franjas).map(franja => franja.fecha))
+  const selectedFranjas = franjas.filter(franja => franja.fecha === selectedDate)
   const nextAppointment = [...visibleCitas].reverse().find(cita => Date.parse(cita.inicio_utc) > agendaNow)
   const pendingCategories = [
     ['solicitudes', requestTasks.length, 'solicitud nueva', 'solicitudes nuevas'],
@@ -725,10 +734,23 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
   ]
 
   return <div className="space-y-5">
-    {loading && <p role="status">Cargando tus citas…</p>}
-    {error && <p role="alert" className="text-[#A02C41]">{error} <button className="underline" onClick={onRefresh}>Reintentar</button></p>}
-    {!loading && !error && <section aria-label="Agenda de la especialista" className="space-y-5">
-      <section className="rounded-[20px] border border-[#E5DCE2] bg-[#FBF8FA] px-4 py-2.5" aria-labelledby="pending-tasks-title">
+    <div className="grid grid-cols-3 rounded-2xl bg-[#F5F1F3] p-1.5" role="group" aria-label="Secciones de Agenda y Citas">
+      {[
+        ['citas', 'Citas', IconCalendarEvent],
+        ['disponibilidad', 'Mi disponibilidad', IconClock, availabilityTabRef],
+        ['definir', 'Definir disponibilidad', IconPlus, defineTabRef],
+      ].map(([id, label, Icon, ref]) => (
+        <button key={id} ref={ref} type="button" aria-pressed={section === id} onClick={() => setSection(id)}
+          className={`flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-1 text-center text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7A426E] sm:gap-2 sm:px-4 sm:text-sm ${section === id ? 'bg-white text-[#581E4B] shadow-sm' : 'text-[#766C72] hover:text-[#581E4B]'}`}>
+          <Icon size={18} className="hidden shrink-0 sm:block" aria-hidden="true" />{label}
+        </button>
+      ))}
+    </div>
+    {showingAppointments && loading && <p role="status">Cargando tus citas…</p>}
+    {showingAppointments && error && <p role="alert" className="text-[#A02C41]">{error} <button type="button" className="underline" onClick={onRefresh}>Reintentar</button></p>}
+    {(section === 'disponibilidad' || (showingAppointments && !loading && !error)) && <section
+      aria-label={showingAppointments ? 'Citas de la especialista' : 'Mi disponibilidad'} className="space-y-5">
+      {showingAppointments && <section className="rounded-[20px] border border-[#E5DCE2] bg-[#FBF8FA] px-4 py-2.5" aria-labelledby="pending-tasks-title">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <p id="pending-tasks-title" className="text-sm text-[#40373C]">{hasPending
             ? <strong className="font-serif text-lg text-[#581E4B]">Por revisar</strong>
@@ -826,10 +848,10 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
             <button type="button" className="font-semibold underline" onClick={() => { setActionError(''); setDetailsId(cita.id_cita) }}>Ver detalles</button>
           </li>)}
         </ul>}
-      </section>
+      </section>}
 
       <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <section className={card + ' min-w-0 !p-3 sm:!p-5'} aria-label="Calendario de citas, actividades y disponibilidad">
+        <section className={card + ' min-w-0 !p-3 sm:!p-5'} aria-label={showingAppointments ? 'Calendario de citas y actividades' : 'Calendario de disponibilidad'}>
           <div className="agenda-month-heading">
             <button type="button" className="agenda-icon-button" aria-label="Mes anterior"
               onClick={() => selectDay(dateKey(new Date(month.getFullYear(), month.getMonth() - 1, 1)))}><IconChevronLeft size={20} /></button>
@@ -842,116 +864,167 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
           <div className="agenda-grid">{visibleDays.map(day => {
             const key = dateKey(day)
             const count = appointmentsByDate.get(key)?.length || 0
-            const free = slotsByDate.get(key)?.length || 0
+            const hasSavedAvailability = savedDates.has(key)
             const activities = activitySessions.byDate.get(key)?.length || 0
             const selected = selectedDate === key
             const label = new Intl.DateTimeFormat('es-MX', { dateStyle: 'full' }).format(day)
             return <button key={key} type="button" aria-pressed={selected} aria-current={key === today ? 'date' : undefined}
-              aria-label={`${label}, ${count} ${count === 1 ? 'cita' : 'citas'}${activities ? `, ${activities} sesiones de actividades` : ''}${free ? `, ${free} horarios libres` : ''}`}
+              aria-label={showingAppointments
+                ? `${label}, ${count} ${count === 1 ? 'cita' : 'citas'}${activities ? `, ${activities} sesiones de actividades` : ''}`
+                : `${label}${hasSavedAvailability ? ', con disponibilidad guardada' : ''}`}
               className={`grid min-h-12 content-start justify-items-center gap-1.5 border-b border-r border-[#EFEAED] py-2 text-xs font-medium sm:min-h-[72px] sm:text-sm ${selected
                 ? 'bg-[#581E4B] text-white' : day.getMonth() !== month.getMonth() ? 'bg-[#FCFAFB] text-[#766C72]' : 'bg-white text-[#40373C] hover:bg-[#F5EDF3]'}`}
               onClick={() => selectDay(key)}>
               <span className={key === today ? 'font-bold underline underline-offset-2' : ''}>{day.getDate()}</span>
               <span aria-hidden="true" className="flex items-center gap-1">
-                {count > 0 && <span className={`inline-flex items-center gap-0.5 text-[10px] ${selected ? 'text-[#F1CBE8]' : 'text-[#862D6D]'}`}><i className="size-1.5 rounded-full bg-current" />{count > 1 && count}</span>}
-                {activities > 0 && <i className={`size-1.5 rounded-full ${selected ? 'bg-[#B9D5FF]' : 'bg-[#375B94]'}`} />}
-                {free > 0 && <i className={`size-1.5 rounded-full ${selected ? 'bg-[#B8CD69]' : 'bg-[#657921]'}`} />}
+                {showingAppointments && count > 0 && <span className={`inline-flex items-center gap-0.5 text-[10px] ${selected ? 'text-[#F1CBE8]' : 'text-[#862D6D]'}`}><i className="size-1.5 rounded-full bg-current" />{count > 1 && count}</span>}
+                {showingAppointments && activities > 0 && <i className={`size-1.5 rounded-full ${selected ? 'bg-[#B9D5FF]' : 'bg-[#375B94]'}`} />}
+                {!showingAppointments && hasSavedAvailability && <i className={`size-1.5 rounded-full ${selected ? 'bg-[#B8CD69]' : 'bg-[#657921]'}`} />}
               </span>
             </button>
           })}</div>
           <div className="agenda-legend">
-            <span><i className="size-2 rounded-full bg-[#862D6D]" />Citas</span>
-            <span><i className="size-2 rounded-full bg-[#375B94]" />Actividades</span>
-            <span><i className="size-2 rounded-full bg-[#657921]" />Disponibilidad</span>
+            {showingAppointments ? <>
+              <span><i className="size-2 rounded-full bg-[#862D6D]" />Citas</span>
+              <span><i className="size-2 rounded-full bg-[#375B94]" />Actividades</span>
+            </> : <span><i className="size-2 rounded-full bg-[#657921]" />Disponibilidad guardada</span>}
           </div>
         </section>
         <aside className={card + ' grid min-w-0 gap-4'} aria-label="Detalle del día seleccionado">
           <h2 className="font-serif text-2xl font-semibold capitalize text-[#581E4B]" aria-live="polite">
             {new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }).format(parseDate(selectedDate))}
           </h2>
-          <section aria-labelledby="professional-day-appointments">
-            <h3 id="professional-day-appointments" className="mb-2 font-serif text-lg font-semibold text-[#581E4B]">Citas</h3>
-            {selectedDayAppointments.length ? <ul className="grid gap-2">{selectedDayAppointments.map(cita =>
-              <li key={cita.id_cita} className="rounded-2xl border border-[#ECE4E7] bg-[#FFFEFD] p-3">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p className="font-semibold text-[#40373C]">{cita.nombre_paciente || `Paciente de cita ${cita.id_cita}`}</p>
-                    <p className="mt-1 text-sm text-[#766C72]">{appointmentHour(cita.inicio_utc, zone)} · {cita.modalidad === 'virtual' ? 'En línea' : 'Presencial'}</p>
+          {showingAppointments ? <>
+            <section aria-labelledby="professional-day-appointments">
+              <h3 id="professional-day-appointments" className="mb-2 font-serif text-lg font-semibold text-[#581E4B]">Citas</h3>
+              {selectedDayAppointments.length ? <ul className="grid gap-2">{selectedDayAppointments.map(cita =>
+                <li key={cita.id_cita} className="rounded-2xl border border-[#ECE4E7] bg-[#FFFEFD] p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-[#40373C]">{cita.nombre_paciente || `Paciente de cita ${cita.id_cita}`}</p>
+                      <p className="mt-1 text-sm text-[#766C72]">{appointmentHour(cita.inicio_utc, zone)} · {cita.modalidad === 'virtual' ? 'En línea' : 'Presencial'}</p>
+                    </div>
+                    <span className={estadoPill(cita.estado)}>{cita.meet_preparacion_demora ? 'Meet está tardando' : statusLabel(cita.estado)}</span>
                   </div>
-                  <span className={estadoPill(cita.estado)}>{cita.meet_preparacion_demora ? 'Meet está tardando' : statusLabel(cita.estado)}</span>
-                </div>
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-                  {cita.conferencia_lista && new Date(cita.fin_utc).getTime() > agendaNow && <OpenMeet cita={cita} token={token} className={primary} />}
-                  <button type="button" className="min-h-10 text-sm font-semibold text-[#581E4B] underline"
-                    onClick={() => { setActionError(''); setDetailsId(cita.id_cita) }}>Ver detalles</button>
-                </div>
-              </li>)}</ul> : <>
-              <p className="text-sm text-[#766C72]">Sin citas para este día.</p>
-              {nextAppointment && <button type="button" className="mt-1 min-h-9 text-sm font-semibold text-[#581E4B] underline"
-                onClick={() => selectDay(appointmentDate(nextAppointment))}>Ver siguiente cita</button>}
-            </>}
-          </section>
-          <AgendaActivitySessions sessions={activitySessions.byDate.get(selectedDate) || []} error={activitySessions.error}
-            nextSession={[...activitySessions.byDate.values()].flat().find(session => session.fecha > today)} onSelectDate={selectDay} />
-          <section className="border-t border-[#ECE4E7] pt-4" aria-labelledby="professional-day-slots">
-            <h3 id="professional-day-slots" className="mb-2 font-serif text-lg font-semibold text-[#581E4B]">Horarios disponibles</h3>
-            {slotLoading && <p role="status" className="text-sm text-[#766C72]">Consultando horarios…</p>}
-            {slotError && <p role="alert" className="text-sm text-[#A02C41]">{slotError} <button type="button" className="underline" onClick={() => setRefresh(value => value + 1)}>Reintentar</button></p>}
-            {!slotLoading && !slotError && (selectedSlots.length ? <ul className="grid gap-2">
-              {selectedSlots.map(slot => <li key={slot.inicio_utc} className="flex items-center gap-2 rounded-xl border border-[#ECE4E7] px-3 py-2.5 text-sm text-[#40373C]">
-                <IconClock size={17} className="shrink-0 text-[#657921]" aria-hidden="true" />
-                {appointmentHour(slot.inicio_utc, zone)} – {appointmentHour(slot.fin_utc, zone)}
-              </li>)}
-            </ul> : <p className="text-sm text-[#766C72]">No hay horarios libres para este día.</p>)}
-          </section>
-          <button ref={editorTriggerRef} type="button" className={secondary + ' gap-2'} aria-expanded={Boolean(editorDate)}
-            onClick={editAvailability}><IconPencil size={16} aria-hidden="true" />Editar disponibilidad</button>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {cita.conferencia_lista && new Date(cita.fin_utc).getTime() > agendaNow && <OpenMeet cita={cita} token={token} className={primary} />}
+                    <button type="button" className="min-h-10 text-sm font-semibold text-[#581E4B] underline"
+                      onClick={() => { setActionError(''); setDetailsId(cita.id_cita) }}>Ver detalles</button>
+                  </div>
+                </li>)}</ul> : <>
+                <p className="text-sm text-[#766C72]">Sin citas para este día.</p>
+                {nextAppointment && <button type="button" className="mt-1 min-h-9 text-sm font-semibold text-[#581E4B] underline"
+                  onClick={() => selectDay(appointmentDate(nextAppointment))}>Ver siguiente cita</button>}
+              </>}
+            </section>
+            <AgendaActivitySessions sessions={activitySessions.byDate.get(selectedDate) || []} error={activitySessions.error}
+              nextSession={[...activitySessions.byDate.values()].flat().find(session => session.fecha > today)} onSelectDate={selectDay} />
+            <button type="button" className={secondary + ' gap-2'} onClick={() => {
+              setSection('disponibilidad')
+              availabilityTabRef.current?.focus()
+            }}><IconClock size={16} aria-hidden="true" />Ver disponibilidad de este día</button>
+          </> : <>
+            <section aria-labelledby="professional-day-slots">
+              <h3 id="professional-day-slots" className="mb-2 font-serif text-lg font-semibold text-[#581E4B]">Horarios disponibles</h3>
+              {slotLoading && <p role="status" className="text-sm text-[#766C72]">Consultando horarios…</p>}
+              {slotError && <p role="alert" className="text-sm text-[#A02C41]">{slotError} <button type="button" className="underline" onClick={() => setRefresh(value => value + 1)}>Reintentar</button></p>}
+              {!slotLoading && !slotError && (selectedSlots.length ? <ul className="grid gap-2">
+                {selectedSlots.map(slot => <li key={slot.inicio_utc} className="flex items-center gap-2 rounded-xl border border-[#ECE4E7] px-3 py-2.5 text-sm text-[#40373C]">
+                  <IconClock size={17} className="shrink-0 text-[#657921]" aria-hidden="true" />
+                  {appointmentHour(slot.inicio_utc, zone)} – {appointmentHour(slot.fin_utc, zone)}
+                </li>)}
+              </ul> : <p className="text-sm text-[#766C72]">No hay horarios libres para este día.</p>)}
+            </section>
+            {activeChange && <section className="mt-5 rounded-[20px] border border-[#D5DEC0] bg-[#FBFCF8] p-4 sm:p-5" aria-labelledby="active-change-title">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div><h3 id="active-change-title" className="font-semibold text-[#40373C]">Cambio de horario · {statusLabel(activeChange.estado)}</h3>
+                  <p className="mt-1 text-xs text-[#766C72]">La franja está bloqueada mientras se resuelven las citas afectadas.</p></div>
+                <button type="button" className="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-[#581E4B] underline" disabled={changeLoading}
+                  onClick={async () => { setChangeLoading(true); try { setActiveChange(await getFranjaChange(token, activeChange.id_cambio)) } catch (failure) { setActionError(failure.message) } finally { setChangeLoading(false) } }}>
+                  <IconRefresh size={15} aria-hidden="true" />Actualizar estado
+                </button>
+              </div>
+              <ul className="mt-4 grid gap-3">{activeChange.citas_afectadas.map(item => {
+                const cita = citas.find(value => value.id_cita === item.id_cita)
+                const pending = activeChange.estado === 'pendiente' && !item.id_reagenda
+                return <li key={item.id_cita} className="rounded-xl border border-[#ECE4E7] bg-white p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold text-[#40373C]">{cita?.nombre_paciente || `Cita ${item.id_cita}`}</span>
+                    <span className={estadoPill(item.estado_reagenda || (item.id_reagenda ? 'pendiente' : 'pendiente'))}>{item.estado_reagenda ? statusLabel(item.estado_reagenda) : item.id_reagenda ? 'Esperando respuesta' : 'Reagenda pendiente'}</span></div>
+                  {pending && (changeProposalId === item.id_cita
+                    ? <SlotForm appointment={{ id_cita: item.id_cita }} token={token} zone={zone} title="Proponer horario para esta cita"
+                      onSubmit={start => submitChangeProposal(item.id_cita, start)} onClose={() => setChangeProposalId(null)} />
+                    : <button type="button" className="mt-3 text-sm font-semibold text-[#581E4B] underline" onClick={() => setChangeProposalId(item.id_cita)}>Proponer reagenda</button>)}
+                </li>
+              })}</ul>
+              {['pendiente', 'revision'].includes(activeChange.estado) && <button type="button" className="mt-4 text-sm font-semibold text-[#A02C41] underline" disabled={Boolean(actionBusy)} onClick={discardChange}>Descartar cambio</button>}
+            </section>}
+
+            <section className="mt-6 border-t border-[#ECE4E7] pt-4" aria-labelledby="saved-availability-title">
+              <h3 id="saved-availability-title" className="font-serif text-lg font-semibold text-[#581E4B]">Franjas guardadas del día</h3>
+              {franjasLoading && <p role="status" className="mt-2 text-sm">Consultando franjas…</p>}
+              {franjasError && <p role="alert" className="mt-2 text-sm text-[#A02C41]">{franjasError}</p>}
+              {!franjasLoading && !franjasError && (selectedFranjas.length ? <ul className="mt-3 grid gap-2">
+                {selectedFranjas.map(franja => <li key={franja.id_franja} className="flex flex-wrap items-center gap-3 rounded-xl border border-[#ECE4E7] p-3">
+                  <p className="text-sm font-semibold">{franja.hora_inicio.slice(0, 5)} – {franja.hora_fin.slice(0, 5)} · {franja.duracion_minutos} min</p>
+                  <span className={franja.reservable ? pill : pillLavanda}>{franja.reservable ? 'Reservable' : 'No reservable'}</span>
+                  {franja.cambio_pendiente && <span className={pillLavanda}>Cambio en curso</span>}
+                  <button type="button" className="text-sm font-semibold text-[#581E4B] underline" disabled={changeLoading}
+                    onClick={event => openChange(franja, event)}>{franja.cambio_pendiente ? 'Ver cambio' : 'Cambiar horario'}</button>
+                  {!franja.cambio_pendiente && <button type="button" className="text-sm font-semibold text-[#A02C41] underline"
+                    onClick={event => askDeleteAvailability(franja, event)}>Eliminar franja</button>}
+                </li>)}
+              </ul> : <p className="mt-2 text-sm text-[#766C72]">No hay franjas guardadas para este día.</p>)}
+            </section>
+            {availabilityNotice && <p role="status" className="text-sm text-[#53651C]">{availabilityNotice}</p>}
+            {actionError && !changeForm && !deleteCandidate && <p role="alert" className="text-sm text-[#A02C41]">{actionError}</p>}
+            <button type="button" className={secondary + ' gap-2'} onClick={defineAvailabilityForDay}>
+              <IconPlus size={16} aria-hidden="true" />Agregar horario para este día
+            </button>
+          </>}
         </aside>
       </div>
     </section>}
 
-    {editorDate && <section ref={editorRef} tabIndex={-1} aria-labelledby="availability-title" className={card}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="availability-title" className="font-serif text-2xl font-semibold text-[#581E4B]">Editar disponibilidad</h2>
-          <p className="mt-1 text-sm capitalize text-[#766C72]">{new Intl.DateTimeFormat('es-MX', { dateStyle: 'full' }).format(parseDate(editorDate))}</p>
-        </div>
-        <button type="button" className={secondary} onClick={() => { setEditorDate(null); editorTriggerRef.current?.focus() }}>Cerrar edición</button>
-      </div>
-      <div aria-label="Definir disponibilidad">
+    {section === 'definir' && <section aria-labelledby="define-availability-title" className={card}>
+      <h2 id="define-availability-title" className="font-serif text-2xl font-semibold text-[#581E4B]">Definir disponibilidad</h2>
+      <p className="mt-2 text-sm text-[#766C72]">Configura tu tarifa y consultorio, y agrega horarios por fecha o semana.</p>
       <section className="mt-6 grid gap-6 rounded-[20px] border border-[#ECE4E7] bg-white p-4 sm:grid-cols-2 sm:p-5" aria-label="Tarifa y consultorio">
         <div className="min-w-0" aria-labelledby="appointment-tariff-title">
           <h3 id="appointment-tariff-title" className="font-semibold text-[#40373C]">Tarifa única de consulta</h3>
           {tariffLoading && <p role="status" className="mt-3 text-sm text-[#766C72]">Consultando tarifa…</p>}
-          {!tariffLoading && <form onSubmit={updateTariff} className="mt-4 grid gap-3">
-            <input aria-label="Precio de consulta en pesos mexicanos" className={`${input} disabled:cursor-not-allowed disabled:bg-[#F4F1F2] disabled:text-[#766C72]`} type="number" min="0" max="999999.99" step="0.01" required value={tariff} disabled={!tariffEditing || tariffBusy}
+          {!tariffLoading && tariffSaved !== undefined && <form onSubmit={updateTariff} className="mt-4 grid gap-3">
+            <input ref={tariffInputRef} aria-label="Precio de consulta en pesos mexicanos" className={`${input} read-only:bg-[#F4F1F2] read-only:text-[#766C72]`} type="number" inputMode="decimal" min="0" max="999999.99" step="0.01" required value={tariff} readOnly={!tariffEditing || tariffBusy}
               onChange={event => setTariff(event.target.value)} />
             <div className="flex flex-wrap gap-2">
               {tariffEditing ? <>
                 <button type="submit" className={primary} disabled={tariffBusy || tariff === ''}>{tariffBusy ? 'Guardando…' : tariffSaved !== null ? 'Guardar precio' : 'Guardar tarifa'}</button>
                 {tariffSaved !== null && <button type="button" className={secondary} disabled={tariffBusy} onClick={() => { setTariff(tariffSaved); setTariffEditing(false); setTariffError(''); setTariffNotice('') }}>Cancelar</button>}
-              </> : <button type="button" className={secondary} onClick={() => { setTariffEditing(true); setTariffNotice(''); setTariffError('') }}>Cambiar precio</button>}
+              </> : <button type="button" className={secondary} onClick={event => { event.preventDefault(); setTariffEditing(true); setTariffNotice(''); setTariffError(''); tariffInputRef.current?.focus() }}>Cambiar precio</button>}
             </div>
           </form>}
           {tariffNotice && <p role="status" className="mt-2 text-sm text-[#53651C]">{tariffNotice}</p>}
-          {tariffError && <p role="alert" className="mt-2 text-sm text-[#A02C41]">{tariffError}</p>}
+          {tariffError && <p role="alert" className="mt-2 text-sm text-[#A02C41]">{tariffError}
+            {tariffSaved === undefined && <button type="button" className="ml-2 underline" onClick={() => setTariffReload(value => value + 1)}>Reintentar</button>}
+          </p>}
         </div>
 
         <form onSubmit={updateOffice} className="grid min-w-0 content-start gap-3 border-t border-[#ECE4E7] pt-5 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0" aria-label="Configurar consultorio">
           <h3 className="font-semibold text-[#40373C]">Consultorio</h3>
           {officeLoading && <p role="status" className="text-sm text-[#766C72]">Consultando consultorio…</p>}
-          {!officeLoading && <>
-            <input aria-label="Dirección del consultorio" className={`${input} disabled:cursor-not-allowed disabled:bg-[#F4F1F2] disabled:text-[#766C72]`} required maxLength={500} value={office.direccion} disabled={!officeEditing || officeBusy}
+          {!officeLoading && officeSaved !== undefined && <>
+            <input ref={officeInputRef} aria-label="Dirección del consultorio" className={`${input} read-only:bg-[#F4F1F2] read-only:text-[#766C72]`} required maxLength={500} value={office.direccion} readOnly={!officeEditing || officeBusy}
               onChange={event => setOffice(previous => ({ ...previous, direccion: event.target.value }))} />
             <div className="flex flex-wrap items-center gap-4">
               {officeEditing ? <>
                 <button type="submit" className={primary} disabled={officeBusy || !office.direccion.trim()}>{officeBusy ? 'Guardando…' : officeSaved ? 'Guardar dirección' : 'Guardar consultorio'}</button>
                 {officeSaved && <button type="button" className={secondary} disabled={officeBusy} onClick={() => { setOffice(officeSaved); setOfficeEditing(false); setOfficeError(''); setOfficeNotice('') }}>Cancelar</button>}
-              </> : <button type="button" className={secondary} onClick={() => { setOfficeEditing(true); setOfficeNotice(''); setOfficeError('') }}>Cambiar dirección</button>}
+              </> : <button type="button" className={secondary} onClick={event => { event.preventDefault(); setOfficeEditing(true); setOfficeNotice(''); setOfficeError(''); officeInputRef.current?.focus() }}>Cambiar dirección</button>}
               {officeNotice && <p role="status" className="text-sm text-[#53651C]">{officeNotice}</p>}
-              {officeError && <p role="alert" className="text-sm text-[#A02C41]">{officeError}</p>}
             </div>
           </>}
+          {officeError && <p role="alert" className="text-sm text-[#A02C41]">{officeError}
+            {officeSaved === undefined && <button type="button" className="ml-2 underline" onClick={() => setOfficeReload(value => value + 1)}>Reintentar</button>}
+          </p>}
         </form>
       </section>
 
@@ -1036,48 +1109,8 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
 
       {notice && <p role="status" className="mt-4 text-sm text-[#581E4B]">{notice}</p>}
       <AvailabilitySaveNotice result={saveResult} />
-      </div>
-      {activeChange && <section className="mt-5 rounded-[20px] border border-[#D5DEC0] bg-[#FBFCF8] p-4 sm:p-5" aria-labelledby="active-change-title">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><h3 id="active-change-title" className="font-semibold text-[#40373C]">Cambio de horario · {statusLabel(activeChange.estado)}</h3>
-            <p className="mt-1 text-xs text-[#766C72]">La franja está bloqueada mientras se resuelven las citas afectadas.</p></div>
-          <button type="button" className="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-[#581E4B] underline" disabled={changeLoading}
-            onClick={async () => { setChangeLoading(true); try { setActiveChange(await getFranjaChange(token, activeChange.id_cambio)) } catch (failure) { setActionError(failure.message) } finally { setChangeLoading(false) } }}>
-            <IconRefresh size={15} aria-hidden="true" />Actualizar estado
-          </button>
-        </div>
-        <ul className="mt-4 grid gap-3">{activeChange.citas_afectadas.map(item => {
-          const cita = citas.find(value => value.id_cita === item.id_cita)
-          const pending = activeChange.estado === 'pendiente' && !item.id_reagenda
-          return <li key={item.id_cita} className="rounded-xl border border-[#ECE4E7] bg-white p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold text-[#40373C]">{cita?.nombre_paciente || `Cita ${item.id_cita}`}</span>
-              <span className={estadoPill(item.estado_reagenda || (item.id_reagenda ? 'pendiente' : 'pendiente'))}>{item.estado_reagenda ? statusLabel(item.estado_reagenda) : item.id_reagenda ? 'Esperando respuesta' : 'Reagenda pendiente'}</span></div>
-            {pending && (changeProposalId === item.id_cita
-              ? <SlotForm appointment={{ id_cita: item.id_cita }} token={token} zone={zone} title="Proponer horario para esta cita"
-                onSubmit={start => submitChangeProposal(item.id_cita, start)} onClose={() => setChangeProposalId(null)} />
-              : <button type="button" className="mt-3 text-sm font-semibold text-[#581E4B] underline" onClick={() => setChangeProposalId(item.id_cita)}>Proponer reagenda</button>)}
-          </li>
-        })}</ul>
-        {['pendiente', 'revision'].includes(activeChange.estado) && <button type="button" className="mt-4 text-sm font-semibold text-[#A02C41] underline" disabled={Boolean(actionBusy)} onClick={discardChange}>Descartar cambio</button>}
-      </section>}
-
-      <section className="mt-6 border-t border-[#ECE4E7] pt-4" aria-labelledby="saved-availability-title">
-        <h3 id="saved-availability-title" className="font-serif text-lg font-semibold text-[#581E4B]">Franjas guardadas del día</h3>
-        {franjasLoading && <p role="status" className="mt-2 text-sm">Consultando franjas…</p>}
-        {franjasError && <p role="alert" className="mt-2 text-sm text-[#A02C41]">{franjasError}</p>}
-        {!franjasLoading && !franjasError && (selectedFranjas.length ? <ul className="mt-3 grid gap-2">
-          {selectedFranjas.map(franja => <li key={franja.id_franja} className="flex flex-wrap items-center gap-3 rounded-xl border border-[#ECE4E7] p-3">
-            <p className="text-sm font-semibold">{franja.hora_inicio.slice(0, 5)} – {franja.hora_fin.slice(0, 5)} · {franja.duracion_minutos} min</p>
-            <span className={franja.reservable ? pill : pillLavanda}>{franja.reservable ? 'Reservable' : 'No reservable'}</span>
-            {franja.cambio_pendiente && <span className={pillLavanda}>Cambio en curso</span>}
-            <button type="button" className="text-sm font-semibold text-[#581E4B] underline" disabled={changeLoading}
-              onClick={event => openChange(franja, event)}>{franja.cambio_pendiente ? 'Ver cambio' : 'Cambiar horario'}</button>
-            {!franja.cambio_pendiente && <button type="button" className="text-sm font-semibold text-[#A02C41] underline"
-              onClick={event => askDeleteAvailability(franja, event)}>Eliminar franja</button>}
-          </li>)}
-        </ul> : <p className="mt-2 text-sm text-[#766C72]">No hay franjas guardadas para este día.</p>)}
-      </section>
     </section>}
+
     {details && <AppointmentDetails key={details.id_cita} cita={details} token={token} zone={zone}
       onClose={() => setDetailsId(null)} onRefresh={() => onRefresh(true)} onReschedule={askReschedule} actionError={actionError} onOpenRecord={onOpenRecord}
       canReschedule={canRequestReschedule(details, 'especialista') && !reagendas.some(item =>

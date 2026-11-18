@@ -60,10 +60,9 @@ operativos ni modifica autenticación, dashboard u otros módulos.
 - Mostrar la fecha en español y permitir consultar el pago, la modalidad y la reagenda desde el detalle.
 - Abrir Meet solo para citas virtuales confirmadas de la especialista asignada. Distinguir preparación, demora y fallo confirmado, e indicar el siguiente paso.
 
-## Agenda profesional unificada
+## Disponibilidad reservable
 
-- Un solo calendario muestra citas y bloques que la API considera reservables. Al seleccionar un día se consultan sus citas y horas libres, con las acciones existentes.
-- La fila de pendientes permite abrir cada tipo de tarea. La edición de disponibilidad conserva la fecha seleccionada y el acceso a tarifa, consultorio y franjas guardadas.
+- La especialista y la paciente consultan el mismo cálculo de horas reservables de la API.
 
 ## Citas y notas del expediente
 
@@ -75,3 +74,9 @@ operativos ni modifica autenticación, dashboard u otros módulos.
 
 - Agenda muestra las sesiones programadas de la especialista que organiza y de la paciente con una inscripción confirmada. Los enlaces se entregan solo a estas cuentas.
 - La paciente puede identificar días con disponibilidad. Las agendas vuelven a consultar los estados en la pestaña activa sin cerrar los formularios de cita.
+
+## Secciones de la agenda profesional
+
+- Citas es la vista inicial y reúne pendientes, citas y sesiones de actividades.
+- Mi disponibilidad muestra las franjas guardadas y horas libres del día, con acceso desde Citas conservando la fecha.
+- Definir disponibilidad concentra la creación de franjas por fecha o semana, la tarifa y el consultorio.
