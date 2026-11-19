@@ -6,11 +6,11 @@
   "rewrites": [
     {
       "source": "/backend/:path*",
-      "destination": "https://auditor-vids-coupled-namely.trycloudflare.com/:path*"
+      "destination": "https://reaching-acquired-aspect-brick.trycloudflare.com/:path*"
     },
     {
       "source": "/agenda-api/:path*",
-      "destination": "https://trackback-likelihood-observations-sectors.trycloudflare.com/:path*"
+      "destination": "https://recognition-appropriate-specifics-bikes.trycloudflare.com/:path*"
     },
     {
       "source": "/(.*)",
