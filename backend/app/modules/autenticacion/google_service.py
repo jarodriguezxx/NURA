@@ -30,8 +30,12 @@ def require_enabled():
 
 def require_origin(request: Request):
     # Only the trusted application may create or consume a browser login challenge.
-    origin = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173").rstrip("/")
-    if request.headers.get("origin") != origin:
+    origins = {
+        origin.strip().rstrip("/")
+        for origin in os.getenv("FRONTEND_ORIGINS", os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")).split(",")
+        if origin.strip()
+    }
+    if request.headers.get("origin") not in origins:
         raise HTTPException(403, "La solicitud de Google no proviene de NURA.")
 
 
