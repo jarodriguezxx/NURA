@@ -47,8 +47,9 @@ export default function App() {
 
   function navigate(next, replace = false) {
     window.history[replace ? 'replaceState' : 'pushState']({}, '', next)
-    pathRef.current = next
-    setPath(next)
+    const pathname = new URL(next, window.location.origin).pathname
+    pathRef.current = pathname
+    setPath(pathname)
     window.scrollTo(0, 0)
   }
 
@@ -68,7 +69,10 @@ export default function App() {
       request('/perfil', { token: result.access_token }), request('/health'),
     ])
     setSession({ profile, health, token: result.access_token, expiresAt: Date.now() + result.expires_in * 1000 })
-    navigate('/mi-espacio', true)
+    const activity = new URLSearchParams(window.location.search).get('actividad')
+    const activityId = Number(activity)
+    navigate(Number.isSafeInteger(activityId) && activityId > 0
+      ? '/mi-espacio?actividad=' + activityId : '/mi-espacio', true)
   }
 
   function logout() {

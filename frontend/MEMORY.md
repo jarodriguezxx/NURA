@@ -1,6 +1,7 @@
 # Memoria: frontend
 
 ## Estado actual
+- Preparado frontend/vercel.json para Vite y enlaces directos. Despliegue pendiente de definir conectividad a PostgreSQL local y URLs de las APIs.
 - Integrados el Foro y la moderación de Comunidad, el historial de cursos cerrados, la creación de nuevas ediciones y la exportación del dossier a PDF.
 - 14 nov 2026: decisión con la clienta: el reorden es **solo flechas ↑↓**; se quitó el asa de arrastre por redundancia. No reintroducir el drag HTML5 (`arrastrando`, `sobre`, `soltarActividad` ni `IconGripVertical` quedaron eliminados a propósito).
 - 15 nov 2026: `TallerDetalle.jsx` suma el botón «Exportar a PDF» (dossier de auditoría): visible siempre (también en Cerrado), muestra «Abrir en Drive» y la fecha de la última generación cuando `taller.dossier_generada_en` existe. La regeneración automática del dossier es del backend; el frontend solo tiene el botón manual (`exportDossier` → `POST /api/v1/workshops/{id}/dossier`).

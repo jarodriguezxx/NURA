@@ -80,3 +80,14 @@ operativos ni modifica autenticación, dashboard u otros módulos.
 - Citas es la vista inicial y reúne pendientes, citas y sesiones de actividades.
 - Mi disponibilidad muestra las franjas guardadas y horas libres del día, con acceso desde Citas conservando la fecha.
 - Definir disponibilidad concentra la creación de franjas por fecha o semana, la tarifa y el consultorio.
+
+## Publicación en Vercel
+
+- El frontend Vite se despliega desde frontend y sus rutas de acceso y actividades cargan index.html al abrir enlaces directos.
+- Las direcciones públicas de las APIs se configuran con VITE_API_URL y VITE_AGENDA_URL.
+- Las credenciales de Gmail, PostgreSQL, Facebook y Google se guardan únicamente en el entorno del backend.
+- La publicación funcional depende de verificar acceso desde internet a las APIs y de estas a PostgreSQL.
+
+- La prueba publicada usa dos túneles HTTPS autorizados para las APIs locales. PostgreSQL y los procesos de Meet y correo siguen en el equipo.
+- Las APIs aceptan solo los orígenes exactos configurados y conservan los permisos por JWT.
+- Los túneles rápidos cambian de hostname cuando se reinician y requieren actualizar las URLs y volver a desplegar.
