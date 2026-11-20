@@ -52,3 +52,10 @@ servicio de agenda; preservar los cambios de diseño existentes.
 
 - [x] Recuperar los tres accesos reutilizando el calendario y las acciones existentes.
 - [x] Conservar la fecha en los atajos entre citas, disponibilidad y alta de horarios.
+
+## Preparación para Vercel
+
+- [x] Agregar compilación Vite, resolución de rutas directas y cabeceras para ventanas de Google.
+- [ ] Definir y verificar la conexión entre la publicación y la base local.
+- [ ] Configurar URLs públicas de APIs y las autorizaciones de Google.
+- [ ] Publicar y probar acceso, actividades, citas y recordatorios desde el sitio público.

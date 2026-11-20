@@ -22,7 +22,11 @@ from app.modules.resenas.routes import router as reviews_router
 from app.modules.actividades.routes import router as upcoming_router
 
 app = FastAPI(title="NURA API", version="0.2.0")
-app.add_middleware(CORSMiddleware, allow_origins=[os.getenv("FRONTEND_ORIGIN", "http://localhost:5173").rstrip("/")], allow_credentials=True,
+app.add_middleware(CORSMiddleware, allow_origins=[
+                       origin.strip().rstrip("/")
+                       for origin in os.getenv("FRONTEND_ORIGINS", os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")).split(",")
+                       if origin.strip()
+                   ], allow_credentials=True,
                    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
                    allow_headers=["Authorization", "Content-Type"])
 app.include_router(auth_router)

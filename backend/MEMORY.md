@@ -1,6 +1,7 @@
 # Memoria: backend principal
 
 ## Estado actual
+- Publicacion de prueba en el equipo independiente NURA: frontend Vercel, APIs locales por tuneles HTTPS temporales. Mantener los origenes exactos en ambas APIs; renovar rutas si vencen los tuneles. La publicacion anterior permanece durante la verificacion.
 - Al instalar con Docker, cada SQL abre una sesión independiente. Los scripts de perfiles y del dossier conectan explícitamente a auth_db.
 - La API principal se ensambla en `app/main.py`; autenticación persistente y demo en `app/modules/autenticacion`.
 - 16 nov: integrados develop `f631555` y `9c29332` con Foro/moderación; publicado/verificado `282b49c` en `origin/develop`, sin force ni main. Agenda/chatbot/cursos/pagos/PDF del equipo conservados.

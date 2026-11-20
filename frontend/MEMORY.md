@@ -1,6 +1,7 @@
 # Memoria: frontend
 
 ## Estado actual
+- Publicación de prueba en https://nura-zeta.vercel.app con APIs locales por túneles Cloudflare. Las rutas /backend y /agenda-api conservan el mismo origen del navegador. Los túneles rápidos requieren actualizar destinos y desplegar al reiniciarse. Google exige autorizar este origen en Cloud Console.
 - Integrados el Foro y la moderación de Comunidad, el historial de cursos cerrados, la creación de nuevas ediciones y la exportación del dossier a PDF.
 - 14 nov 2026: decisión con la clienta: el reorden es **solo flechas ↑↓**; se quitó el asa de arrastre por redundancia. No reintroducir el drag HTML5 (`arrastrando`, `sobre`, `soltarActividad` ni `IconGripVertical` quedaron eliminados a propósito).
 - 15 nov 2026: `TallerDetalle.jsx` suma el botón «Exportar a PDF» (dossier de auditoría): visible siempre (también en Cerrado), muestra «Abrir en Drive» y la fecha de la última generación cuando `taller.dossier_generada_en` existe. La regeneración automática del dossier es del backend; el frontend solo tiene el botón manual (`exportDossier` → `POST /api/v1/workshops/{id}/dossier`).

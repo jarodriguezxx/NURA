@@ -84,7 +84,11 @@ function DiaryHome({ entries, total, onRegister, onHistory }) {
 
 export default function Dashboard({ profile, onLogout, token }) {
   const { requestLeave } = useUnsavedChanges()
-  const [section, setSectionDirect] = useState('Inicio')
+  const [actividadInicial, setActividadInicial] = useState(() => {
+    const id = Number(new URLSearchParams(window.location.search).get('actividad'))
+    return Number.isSafeInteger(id) && id > 0 ? id : null
+  })
+  const [section, setSectionDirect] = useState(actividadInicial ? 'Mis actividades' : 'Inicio')
   function setSection(next) { requestLeave(() => setSectionDirect(next)) }
   const [appointments, setAppointments] = useState([])
   const [specialists, setSpecialists] = useState([])
@@ -201,7 +205,14 @@ export default function Dashboard({ profile, onLogout, token }) {
         <UpcomingActivities token={token} profile={displayedProfile} onMyActivities={() => setSection('Mis actividades')} />
       )}
       {section === 'Mis actividades' && (
-        <MisTalleres token={token} onExplore={() => setSection('Actividades próximas')} />
+        <MisTalleres token={token} actividadInicial={actividadInicial}
+          onExplore={() => setSection('Actividades próximas')}
+          onAbrirListado={() => {
+            setActividadInicial(null)
+            const url = new URL(window.location.href)
+            url.searchParams.delete('actividad')
+            window.history.replaceState({}, '', url.pathname + url.search + url.hash)
+          }} />
       )}
       {section === 'Comunidad' && (
         <CommunityFeed token={token} />
