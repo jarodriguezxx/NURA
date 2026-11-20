@@ -150,22 +150,22 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
 
       {/* Navegación inferior (móvil) */}
       <nav aria-label="Menú principal móvil" className="fixed inset-x-0 bottom-0 z-30 border-t border-white/60 bg-white/70 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl dark:border-white/10 dark:bg-[#1c1820]/75 md:hidden">
-        <ul className="flex overflow-x-auto px-2 [scrollbar-width:none]">
+        <ul className="flex snap-x snap-proximity overflow-x-auto px-2 [scrollbar-width:thin]">
           {sections.map(({ name, icon: Icon }) => (
-            <li key={name} className="min-w-[76px] flex-1">
+            <li key={name} className="w-24 shrink-0 snap-start">
               <button
                 type="button"
                 onClick={() => onSelect(name)}
                 aria-current={active === name ? 'page' : undefined}
                 className={
-                  'flex w-full flex-col items-center gap-1 border-t-2 px-2 py-2.5 text-[11px] transition-colors ' +
+                  'flex h-full w-full flex-col items-center gap-1 border-t-2 px-2 py-2.5 text-[11px] transition-colors ' +
                   (active === name
                     ? 'border-lila-500 font-medium text-lila-700 dark:text-[#e6d9f7]'
                     : 'border-transparent text-muted dark:text-[#a89ca2]')
                 }
               >
                 <Icon size={22} stroke={1.5} aria-hidden />
-                <span className="whitespace-nowrap">{name}</span>
+                <span className="min-h-[2.5em] w-full whitespace-normal text-center leading-tight">{name}</span>
               </button>
             </li>
           ))}

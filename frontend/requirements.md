@@ -101,3 +101,13 @@ operativos ni modifica autenticación, dashboard u otros módulos.
 
 - Hasta 680 px, mostrar directamente el formulario, ocultar la introduccion decorativa y conservar logo y regreso al inicio.
 - Mantener el diseno de escritorio, las opciones de acceso, validaciones y campos legibles sin desbordamientos.
+
+## Navegacion inferior movil
+
+- Mantener todas las secciones con botones de ancho fijo y etiquetas completas de hasta dos lineas, sin encimarlas.
+- Permitir desplazamiento horizontal visible y conservar seleccion, iconos y navegacion de escritorio.
+
+## Inicio compacto del diario
+
+- Retirar el bloque introductorio grande y presentar Registrar un momento y Mi historial como accesos compactos completos.
+- Conservar contador y estado del registro de hoy, apertura del formulario e historial y comportamiento de guardado.

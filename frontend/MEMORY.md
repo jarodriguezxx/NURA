@@ -1,6 +1,8 @@
 # Memoria: frontend
 
 ## Estado actual
+- Diario: inicio sin bloque introductorio, dos tarjetas compactas completamente pulsables para registro e historial; contador conservado. Layout 320-1280 px y navegacion verificados con datos simulados; lint/build PASS.
+- Menu inferior: botones de 96 px, etiquetas completas en dos lineas y desplazamiento horizontal con indicador. Layout 320-767 px, seleccion y escritorio verificados con APIs simuladas; lint/build PASS.
 - Acceso: hasta 680 px se ocultan introduccion y burbujas; formulario primero, campos de 16 px y titulo principal enfocable. Escritorio conserva introduccion. Layout 320-1440 px, validaciones, contrasena y regreso verificados; Google simulado en la vista previa, sin login real.
 - Portada: hasta 900 px, cabecera compacta con menu desplegable y acceso dentro; Escape devuelve el foco. Verificados 320-1440 px, enlaces y ausencia de desbordamiento; lint/build PASS.
 - Publicación de prueba en https://nura-zeta.vercel.app con APIs locales por túneles Cloudflare. Las rutas /backend y /agenda-api conservan el mismo origen del navegador. Los túneles rápidos requieren actualizar destinos y desplegar al reiniciarse. Google exige autorizar este origen en Cloud Console.

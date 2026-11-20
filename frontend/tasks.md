@@ -69,3 +69,13 @@ servicio de agenda; preservar los cambios de diseño existentes.
 
 - [x] Adaptar el acceso para mostrar el formulario primero en telefono.
 - [x] Comprobar movil, escritorio, validacion, visibilidad de contrasena y navegacion; ejecutar lint/build.
+
+## Navegacion inferior movil
+
+- [x] Separar etiquetas y botones y permitir desplazamiento horizontal.
+- [x] Verificar tamanos de telefono, secciones largas y escritorio; ejecutar lint/build.
+
+## Inicio compacto del diario
+
+- [x] Retirar introduccion y reorganizar las opciones en tarjetas compactas accesibles.
+- [x] Comprobar movil/escritorio, registro e historial con datos simulados; ejecutar lint/build.
