@@ -6,11 +6,11 @@
   "rewrites": [
     {
       "source": "/backend/:path*",
-      "destination": "https://premises-interim-tolerance-wash.trycloudflare.com/:path*"
+      "destination": "https://eyes-toronto-fact-capability.trycloudflare.com/:path*"
     },
     {
       "source": "/agenda-api/:path*",
-      "destination": "https://broke-sending-bios-motorcycles.trycloudflare.com/:path*"
+      "destination": "https://earn-true-findarticles-sent.trycloudflare.com/:path*"
     },
     {
       "source": "/(.*)",
