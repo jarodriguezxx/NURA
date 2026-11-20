@@ -6,11 +6,11 @@
   "rewrites": [
     {
       "source": "/backend/:path*",
-      "destination": "https://presented-jefferson-reload-breed.trycloudflare.com/:path*"
+      "destination": "https://education-span-periodically-mime.trycloudflare.com/:path*"
     },
     {
       "source": "/agenda-api/:path*",
-      "destination": "https://aim-steven-invest-chair.trycloudflare.com/:path*"
+      "destination": "https://andreas-operators-sure-enlarge.trycloudflare.com/:path*"
     },
     {
       "source": "/(.*)",
