@@ -1,6 +1,8 @@
 # Memoria: frontend
 
 ## Estado actual
+- Acceso: hasta 680 px se ocultan introduccion y burbujas; formulario primero, campos de 16 px y titulo principal enfocable. Escritorio conserva introduccion. Layout 320-1440 px, validaciones, contrasena y regreso verificados; Google simulado en la vista previa, sin login real.
+- Portada: hasta 900 px, cabecera compacta con menu desplegable y acceso dentro; Escape devuelve el foco. Verificados 320-1440 px, enlaces y ausencia de desbordamiento; lint/build PASS.
 - Publicación de prueba en https://nura-zeta.vercel.app con APIs locales por túneles Cloudflare. Las rutas /backend y /agenda-api conservan el mismo origen del navegador. Los túneles rápidos requieren actualizar destinos y desplegar al reiniciarse. Google exige autorizar este origen en Cloud Console.
 - Integrados el Foro y la moderación de Comunidad, el historial de cursos cerrados, la creación de nuevas ediciones y la exportación del dossier a PDF.
 - 14 nov 2026: decisión con la clienta: el reorden es **solo flechas ↑↓**; se quitó el asa de arrastre por redundancia. No reintroducir el drag HTML5 (`arrastrando`, `sobre`, `soltarActividad` ni `IconGripVertical` quedaron eliminados a propósito).

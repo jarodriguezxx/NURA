@@ -91,3 +91,13 @@ operativos ni modifica autenticación, dashboard u otros módulos.
 - La prueba publicada usa dos túneles HTTPS autorizados para las APIs locales. PostgreSQL y los procesos de Meet y correo siguen en el equipo.
 - Las APIs aceptan solo los orígenes exactos configurados y conservan los permisos por JWT.
 - Los túneles rápidos cambian de hostname cuando se reinician y requieren actualizar las URLs y volver a desplegar.
+
+## Cabecera de inicio en movil
+
+- Hasta 900 px, mostrar la marca y un boton de menu; desplegar enlaces y acceso sin desbordamiento horizontal.
+- Conservar navegacion de escritorio, cerrar al elegir un enlace y permitir Escape con retorno de foco.
+
+## Acceso compacto en movil
+
+- Hasta 680 px, mostrar directamente el formulario, ocultar la introduccion decorativa y conservar logo y regreso al inicio.
+- Mantener el diseno de escritorio, las opciones de acceso, validaciones y campos legibles sin desbordamientos.

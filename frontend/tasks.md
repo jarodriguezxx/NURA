@@ -59,3 +59,13 @@ servicio de agenda; preservar los cambios de diseño existentes.
 - [ ] Definir y verificar la conexión entre la publicación y la base local.
 - [ ] Configurar URLs públicas de APIs y las autorizaciones de Google.
 - [ ] Publicar y probar acceso, actividades, citas y recordatorios desde el sitio público.
+
+## Cabecera de inicio en movil
+
+- [x] Agregar menu desplegable accesible para pantallas pequenas.
+- [x] Comprobar enlaces, teclado y ausencia de desbordamiento en movil y escritorio; ejecutar lint y build.
+
+## Acceso compacto en movil
+
+- [x] Adaptar el acceso para mostrar el formulario primero en telefono.
+- [x] Comprobar movil, escritorio, validacion, visibilidad de contrasena y navegacion; ejecutar lint/build.
