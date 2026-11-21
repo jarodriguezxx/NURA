@@ -1,6 +1,6 @@
 # Memoria: agenda
 ## Estado actual
-- Migracion internet: Preview con dos APIs y Neon verificado (acceso, permisos, consultas y archivos 4 MiB). Configuracion privada solo Preview. Schedules 30 min probado en Preview/simulacion; Produccion y sincronizacion final pendientes; no retirar Docker ni emisores locales hasta el corte.
+- Produccion en internet: Vercel Services + seis bases Neon; develop 00231b8, dominio nura-phi-orcin.vercel.app. Acceso, permisos, consultas y archivos verificados con APIs y tuneles locales apagados. Schedules 30 min activo (Hobby, jitter 15 min). SCHEDULE_DB_NAME=schedule_db_prueba, TLS directo y NullPool para locks; token OAuth privado en variable.
 - La consulta profesional de horas libres usa el mismo cálculo de horarios reservables que la paciente y obtiene la especialista de su sesión.
 - La migración 020 permite distinguir los fallos de preparación de Meet de otras cancelaciones. La especialista asignada puede consultar el enlace protegido.
 - Etapa 1: servicio FastAPI independiente con franjas, horarios libres, reservas propias y cola persistente para Meet. Informe en `REPORT.md`.

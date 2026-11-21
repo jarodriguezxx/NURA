@@ -1,7 +1,7 @@
 # Memoria: backend principal
 ## Estado actual
-- Migracion internet: Preview con dos APIs y Neon verificado (acceso, permisos, consultas y archivos 4 MiB). Configuracion privada solo Preview. Schedules 30 min probado en Preview/simulacion; Produccion y sincronizacion final pendientes; no retirar Docker ni emisores locales hasta el corte.
-- Publicacion de prueba en el equipo independiente NURA: frontend Vercel, APIs locales por tuneles HTTPS temporales. Mantener los origenes exactos en ambas APIs; renovar rutas si vencen los tuneles. La publicacion anterior permanece durante la verificacion.
+- Produccion en internet: Vercel Services + seis bases Neon; develop 00231b8, dominio nura-phi-orcin.vercel.app. Acceso, permisos, consultas y archivos verificados con APIs y tuneles locales apagados. Schedules 30 min activo (Hobby, jitter 15 min).
+- Tareas locales API, Agenda, Meet y Gmail deshabilitadas; Docker y respaldos privados conservados. No reactivar emisores locales ni restaurar Docker sobre Neon: los datos nuevos viven en Neon. Drive e IA pendientes por acuerdo del usuario.
 - Al instalar con Docker, cada SQL abre una sesión independiente. Los scripts de perfiles y del dossier conectan explícitamente a auth_db.
 - La API principal se ensambla en `app/main.py`; autenticación persistente y demo en `app/modules/autenticacion`.
 - 16 nov: integrados develop `f631555` y `9c29332` con Foro/moderación; publicado/verificado `282b49c` en `origin/develop`, sin force ni main. Agenda/chatbot/cursos/pagos/PDF del equipo conservados.

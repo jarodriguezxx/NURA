@@ -6,10 +6,10 @@
 - [x] Preparar configuracion de tres servicios y tareas HTTP con secreto.
 - [x] Copiar las bases a Neon y comparar esquema, filas y secuencias.
 - [x] Adaptar y comprobar los limites de archivos.
-- [ ] Probar la publicacion previa con datos y credenciales reales protegidas.
+- [x] Probar acceso, permisos, datos y archivos en Preview; Drive/IA y login Google interactivo quedan documentados aparte.
 - [x] Configurar y probar ejecuciones periodicas gratuitas en Preview (activacion en Produccion pendiente del corte).
-- [ ] Detener emisores locales, copiar cambios finales y activar la publicacion.
-- [ ] Verificar acceso con el equipo local detenido y documentar limites pendientes.
+- [x] Detener emisores locales, verificar coincidencia final de datos y activar la publicacion.
+- [x] Verificar acceso con APIs/tuneles locales detenidos y documentar limites pendientes.
 
 ## Comprobacion Preview, 20 de noviembre de 2026
 
@@ -53,3 +53,14 @@
 - Compilacion de Produccion preparada por API (sin asignacion de dominios): dpl_J7rkG45hW7X32kXUhwm2HFW6utpA. Health de ambas APIs, conexion a Neon y configuracion Google: 200 JSON.
 - La compilacion por CLI dpl_AAZVXKA7SWFrCb3fqtxE7EMEXGhU devolvia HTML en las rutas API; no promoverla. La ruta por API funciona. Verificar tambien el despliegue Git desde la raiz antes de promover.
 - Comprobaciones finales de codigo: frontend lint, 7 tests y build PASS; autenticacion smoke y 4 tests de tareas PASS. Agenda: 5 tests cloud PASS; suite integral previa 161 PASS antes de la proteccion adicional de simulacion.
+
+## Corte completado
+
+- Codigo 00231b8 en origin/develop; Produccion dpl_EQvq4E5t2Lrz68K5WFAtZkptVzDJ, https://nura-phi-orcin.vercel.app. Raiz del proyecto vacia para los tres servicios; autoAssignCustomDomains=true restaurado para futuras publicaciones.
+- Tras pausar APIs y emisores locales, las seis bases coincidian en todos los datos de negocio. Solo diferian nonces temporales de Google. Secuencias ya coherentes: 0 ajustes. Tablas sobrescritas: 0. Respaldo final privado legible y verificado. Contrasenas conservadas por instruccion explicita.
+- Cuatro tareas locales deshabilitadas y ambos tuneles retirados; Docker y todas sus bases conservados. No apuntar emisores locales al respaldo antiguo ni sobrescribir Neon con Docker.
+- Produccion: dos Schedules activos cada 30 minutos en America/Mazatlan, jitter 15 min. Invocaciones reales schx_6Q06Y3E6V3QSYA6GWDMMZVFHN5 (Agenda) y schx_3ZCY51W0DY5DEHENSW8G2V3259 (recordatorios), ambas succeeded con 0 errores de ejecucion. Las dos tareas CLI de Preview quedaron inactivas.
+- Verificacion sin servidores ni tuneles locales: /backend/health, Google config, /agenda-api/health y /health/db devuelven 200 JSON. Edge: login incorrecto 401, acceso correcto, Agenda, Actividades y logout PASS sin errores JavaScript.
+- Prueba de escritura real: cuenta sintetica registrada via dominio publico y localizada directamente en Neon, PNG guardado/recuperado con hash identico; diario, actividades, citas y especialistas 200; acceso profesional de paciente 403. Cuenta, perfil auxiliar y archivo sinteticos retirados al terminar.
+- Simulaciones finales: 0 recordatorios pendientes/revision, 0 Meet en preparacion. Esto verifica procesamiento de colas sin pendientes; no acredita envio de un nuevo correo ni creacion de un nuevo Meet en esta comprobacion.
+- Pendientes aceptados: autorizar Drive real y alternativa a Ollama para resumen IA. El inicio Google interactivo debe comprobarlo el usuario con su cuenta; configuracion, challenge y origen publicos ya verificados.
