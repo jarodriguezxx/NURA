@@ -6,11 +6,11 @@
   "rewrites": [
     {
       "source": "/backend/:path*",
-      "destination": "https://eyes-toronto-fact-capability.trycloudflare.com/:path*"
+      "destination": "https://memories-lucky-granted-stationery.trycloudflare.com/:path*"
     },
     {
       "source": "/agenda-api/:path*",
-      "destination": "https://earn-true-findarticles-sent.trycloudflare.com/:path*"
+      "destination": "https://deutsch-affair-paying-pools.trycloudflare.com/:path*"
     },
     {
       "source": "/(.*)",
