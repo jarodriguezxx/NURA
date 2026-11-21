@@ -1,3 +1,4 @@
+import { uploadLimitMB } from '../../../services/uploadLimits.js'
 import { useEffect, useRef, useState } from 'react'
 import {
   IconArrowRight, IconBell, IconBrain, IconCalendarEvent, IconChevronLeft,
@@ -119,7 +120,7 @@ function PaymentPanel({ appointment, token, onRefresh }) {
       </>}
       {canUpload && <form className="agenda-inline-form" onSubmit={submit}>
         {!payment.transferencia && <p className="agenda-form-error" role="alert">No están configurados los datos de transferencia. Contacta a la especialista.</p>}
-        <label htmlFor={`payment-file-${appointment.id_cita}`}>Comprobante (PNG, JPG o PDF; máximo 10 MB)</label>
+        <label htmlFor={`payment-file-${appointment.id_cita}`}>Comprobante (PNG, JPG o PDF; máximo {uploadLimitMB()} MB)</label>
         <input id={`payment-file-${appointment.id_cita}`} type="file" accept="image/png,image/jpeg,application/pdf,.png,.jpg,.jpeg,.pdf"
           required onChange={event => setFile(event.target.files?.[0] || null)} />
         {payment.comprobante_nombre && <p className="agenda-muted">Último archivo: {payment.comprobante_nombre}</p>}

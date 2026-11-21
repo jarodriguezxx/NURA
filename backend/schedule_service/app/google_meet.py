@@ -1,4 +1,7 @@
 """Cliente de conferencias reales por evento; aún no crea reservas en NURA."""
+import json
+import os
+
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import re
@@ -6,7 +9,7 @@ from uuid import UUID
 
 from google.auth.transport.requests import AuthorizedSession
 
-from app.google_calendar_auth import cargar_token, comprobar_credencial
+from app.google_calendar_auth import cargar_token, comprobar_credencial, credenciales_desde_datos, GoogleSetupError
 
 EVENTS_URL = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
 
@@ -46,6 +49,21 @@ class GoogleMeetClient:
     @classmethod
     def desde_token(cls, path):
         return cls(cargar_token(path))
+
+    @classmethod
+    def desde_entorno(cls):
+        raw = os.getenv("GOOGLE_MEET_TOKEN_JSON", "")
+        if raw:
+            try:
+                if len(raw) > 65536:
+                    raise ValueError()
+                return cls(credenciales_desde_datos(json.loads(raw)))
+            except (TypeError, ValueError):
+                raise GoogleSetupError("Revisa la autorizacion privada de Calendar en el servidor.") from None
+        path = os.getenv("GOOGLE_MEET_TOKEN", "")
+        if not path:
+            raise GoogleSetupError("Falta configurar la autorizacion de Calendar en el servidor.")
+        return cls.desde_token(path)
 
     def __enter__(self):
         return self

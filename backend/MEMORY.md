@@ -1,6 +1,6 @@
 # Memoria: backend principal
-
 ## Estado actual
+- Migracion internet: Preview con dos APIs y Neon verificado (acceso, permisos, consultas y archivos 4 MiB). Configuracion privada solo Preview. Schedules 30 min probado en Preview/simulacion; Produccion y sincronizacion final pendientes; no retirar Docker ni emisores locales hasta el corte.
 - Publicacion de prueba en el equipo independiente NURA: frontend Vercel, APIs locales por tuneles HTTPS temporales. Mantener los origenes exactos en ambas APIs; renovar rutas si vencen los tuneles. La publicacion anterior permanece durante la verificacion.
 - Al instalar con Docker, cada SQL abre una sesión independiente. Los scripts de perfiles y del dossier conectan explícitamente a auth_db.
 - La API principal se ensambla en `app/main.py`; autenticación persistente y demo en `app/modules/autenticacion`.
@@ -22,7 +22,6 @@
 - 14 nov 2026: cursos Cerrado congelados (409 en toda escritura de contenido, incluido comentario de evidencia y borrado de fichas de chat). Historial = el propio taller cerrado. Nueva edición: `POST /api/v1/workshops/{id}/edicion` duplica taller+fichas+recursos (reutiliza `drive_file_id`), nace Borrador con nombre «… (nueva edición)».
 - 15 nov 2026: dossier de auditoría (`fpdf2`): PDF «Dossier del curso.pdf» en la carpeta del taller, siempre reescrito en el mismo `drive_file_id` (`taller.export_drive_file_id`, migración 021 + `docker-init/23-taller-dossier.sql`). Regeneración automática best-effort tras cada mutación de contenido/inscripciones/evidencias + botón manual `POST /api/v1/workshops/{id}/dossier` (permitido en Cerrado). NUNCA compartir el dossier (contiene datos personales). La regeneración debe llamarse FUERA del `with connection()` de la mutación: `_subir_dossier` actualiza la fila del taller y con `FOR UPDATE` adentro sería deadlock (ocurrió en `decide_request`).
 - 15 nov 2026: la sección «Datos del curso» del dossier replica EXACTAMENTE los campos rellenables de `TallerForm.jsx` (orden y etiquetas), con sus mismos condicionales (ponente solo Conferencia; fechas/sesiones/hora solo fuera de mixta; «Sede o dirección» vs «Enlace para inscritas» según modalidad; costo «Por confirmar/Gratuita/$X MXN»). Campos vacíos se OMITEN (no «—») y no se imprimen datos extra (quién creó el taller, fecha de creación). El Calendario solo aparece en modalidad mixta. Si se toca el formulario, mantener ambos lados sincronizados.
-
 ## Decisiones tomadas
 - Preservar código del equipo; resoluciones solo de convivencia en API/paneles/documentación. Publicación autorizada por avance normal en develop, nunca force ni main.
 - La selección Facebook vive en auth_db con IDs públicos y auditoría, no contenido clínico ni tokens. Cuotas/caché son por proceso.
@@ -33,7 +32,6 @@
 - Orden: lista completa en PUT `/workshops/{id}/activities/order`; 409 si cambió, 422 con IDs repetidos.
 - Palabras clave sustituyen tema/edicion: hasta 10 de 30 caracteres; preservar conversión existente de la migración 015.
 - `ejemplos_cursos.sql` es opcional y no va en docker-init porque depende de cuentas previamente creadas.
-
 ## Errores a evitar
 - CORS: `allow_methods` en `app/main.py` debe incluir **PUT** (el reorden de fichas es el único endpoint PUT; sin él el navegador bloquea la petición en el preflight y parece que "no pasa nada" en la UI). `smoke_test.py` ya verifica el preflight de PUT.
 - Aplicar migraciones solo en pruebas no actualiza auth_db real: una columna ausente puede ocultar cursos sin borrarlos. Revisar y respaldar antes de migrar. (14 nov 2026: ocurrió de nuevo con 017–020; el 503 engañoso ahora loguea la causa real.)

@@ -7,3 +7,6 @@ PyJWT>=2.9,<3
 tzdata>=2024.1
 google-auth[requests]>=2.38,<3
 google-auth-oauthlib>=1.2,<2
+
+certifi>=2024.7
+python-multipart>=0.0.18,<1

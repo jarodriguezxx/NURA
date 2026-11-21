@@ -1,3 +1,4 @@
+import { uploadLimitMB } from './uploadLimits.js'
 import { request, API_URL } from './api.js'
 
 // Talleres (especialista y paciente). Las rutas viven bajo /api/v1 en FastAPI.
@@ -156,7 +157,7 @@ export async function submitActivity(token, idActividad, { archivo, comentario }
   } catch {
     throw new Error('No se pudo conectar con el servidor. Comprueba que FastAPI esté encendido.')
   }
-  if (!response.ok) await readError(response, 'No se pudo enviar la actividad. Revisa el archivo (PNG, JPG o PDF de hasta 10 MB).')
+  if (!response.ok) await readError(response, `No se pudo enviar la actividad. Revisa el archivo (PNG, JPG o PDF de hasta ${uploadLimitMB()} MB).`)
   return response.json()
 }
 
@@ -175,6 +176,6 @@ export async function createResource(token, idActividad, archivo) {
   } catch {
     throw new Error('No se pudo conectar con el servidor. Comprueba que FastAPI esté encendido.')
   }
-  if (!response.ok) await readError(response, 'No se pudo subir el recurso. Revisa el archivo (PNG, JPG o PDF de hasta 10 MB).')
+  if (!response.ok) await readError(response, `No se pudo subir el recurso. Revisa el archivo (PNG, JPG o PDF de hasta ${uploadLimitMB()} MB).`)
   return response.json()
 }

@@ -1,3 +1,4 @@
+import { uploadLimitMB, uploadLimitBytes } from './uploadLimits.js'
 const AGENDA_URL = (import.meta.env?.VITE_AGENDA_URL || 'http://localhost:8001').replace(/\/$/, '')
 
 export class AgendaError extends Error {
@@ -93,6 +94,7 @@ export const saveAppointmentTariff = (token, precio_centavos) => agendaRequest('
 export const listAppointmentPayments = token => agendaRequest('/api/agenda/pagos', token)
 export const getAppointmentPayment = (token, id) => agendaRequest(`/api/agenda/citas/${id}/pago`, token)
 export const uploadAppointmentReceipt = (token, id, file) => {
+  if (file.size > uploadLimitBytes()) return Promise.reject(new Error(`El comprobante supera ${uploadLimitMB()} MB.`))
   const form = new FormData()
   form.append('archivo', file)
   return agendaMultipart(`/api/agenda/citas/${id}/pago/comprobante`, token, form)

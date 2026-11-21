@@ -1,0 +1,90 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "web": {
+      "root": "frontend",
+      "framework": "vite",
+      "buildCommand": "npm run build",
+      "outputDirectory": "dist",
+      "rewrites": [
+        {
+          "source": "/(.*)",
+          "destination": "/index.html"
+        }
+      ]
+    },
+    "api": {
+      "root": "backend",
+      "framework": "fastapi",
+      "entrypoint": "main:app",
+      "rewrites": [
+        {
+          "source": "/backend/:path*",
+          "destination": "/:path*"
+        }
+      ]
+    },
+    "agenda": {
+      "root": "backend/schedule_service",
+      "framework": "fastapi",
+      "entrypoint": "app.main:app",
+      "rewrites": [
+        {
+          "source": "/agenda-api/:path*",
+          "destination": "/:path*"
+        }
+      ]
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/backend/:path*",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/agenda-api/:path*",
+      "destination": {
+        "service": "agenda"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "web"
+      }
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin-allow-popups"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        }
+      ]
+    }
+  ],
+  "schedules": {
+    "nura-recordatorios": {
+      "schedule": "*/30 * * * *",
+      "timezone": "America/Mazatlan",
+      "jitter": 15,
+      "path": "/backend/internal/recordatorios",
+      "requestMethod": "GET"
+    },
+    "nura-agenda": {
+      "schedule": "*/30 * * * *",
+      "timezone": "America/Mazatlan",
+      "jitter": 15,
+      "path": "/agenda-api/internal/agenda",
+      "requestMethod": "GET"
+    }
+  }
+}

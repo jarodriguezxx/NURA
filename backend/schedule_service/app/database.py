@@ -1,4 +1,6 @@
 import os
+import ssl
+import certifi
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -8,11 +10,19 @@ from sqlalchemy.ext.asyncio import (
     AsyncSession,
 )
 from sqlalchemy.engine import URL
+from sqlalchemy.pool import NullPool
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 def make_engine(database):
+    options = {}
+    if os.getenv("DB_SSLMODE") in ("require", "verify-ca", "verify-full"):
+        options["connect_args"] = {"ssl": ssl.create_default_context(cafile=certifi.where())}
+    if os.getenv("VERCEL"):
+        if "-pooler." in os.getenv("DB_HOST", ""):
+            raise RuntimeError("Meet requiere la conexion directa de PostgreSQL.")
+        options["poolclass"] = NullPool
     return create_async_engine(URL.create(
         "postgresql+asyncpg",
         username=os.getenv("DB_USER", "admin"),
@@ -20,10 +30,10 @@ def make_engine(database):
         host=os.getenv("DB_HOST", "localhost"),
         port=int(os.getenv("DB_PORT", "5433")),
         database=database,
-    ))
+    ), **options)
 
 
-engine = make_engine(os.getenv("DB_NAME", "schedule_db"))
+engine = make_engine(os.getenv("SCHEDULE_DB_NAME") or os.getenv("DB_NAME", "schedule_db"))
 auth_engine = make_engine(os.getenv("AUTH_DB_NAME", "auth_db"))
 patients_engine = make_engine(os.getenv("PATIENTS_DB_NAME", "patients_db"))
 

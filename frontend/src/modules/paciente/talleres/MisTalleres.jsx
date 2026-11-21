@@ -1,3 +1,4 @@
+import { uploadLimitMB } from '../../../services/uploadLimits.js'
 import CalendarioActividad from '../../../components/CalendarioActividad.jsx'
 import { precioActividad } from '../../../components/precioActividad.js'
 import { useEffect, useState } from 'react'
@@ -351,7 +352,7 @@ export default function MisTalleres({ token, onExplore, actividadInicial, onAbri
                     <form onSubmit={event => enviar(event, actividad)} className="mt-4 grid gap-4 rounded-[16px] bg-[#FCFAF2] p-4">
                       <SelectorArchivo
                         id={`archivo-${actividad.id_actividad}`}
-                        etiqueta="Archivo (imagen PNG/JPG o PDF, hasta 10 MB)"
+                        etiqueta={`Archivo (imagen PNG/JPG o PDF, hasta ${uploadLimitMB()} MB)`}
                         archivo={formulario.archivo}
                         onCambio={archivo => setFormulario(previo => ({ ...previo, archivo }))}
                       />

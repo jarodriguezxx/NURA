@@ -5,14 +5,6 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/backend/:path*",
-      "destination": "https://memories-lucky-granted-stationery.trycloudflare.com/:path*"
-    },
-    {
-      "source": "/agenda-api/:path*",
-      "destination": "https://deutsch-affair-paying-pools.trycloudflare.com/:path*"
-    },
-    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

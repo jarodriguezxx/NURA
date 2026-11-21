@@ -4,6 +4,7 @@ Roles: only specialists (Nutrióloga / Psicóloga) administer workshops; enrolle
 read them and upload evidence. Files travel straight to Google Drive, and only the secure
 webViewLink is stored in PostgreSQL.
 """
+from app.upload_limits import upload_limit
 import logging
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -20,7 +21,7 @@ from .schemas import (ActividadCreate, ActividadUpdate, ComentarioCreate, Coment
                       OrdenActividades, RecursoCreate, RecursoUpdate, SolicitudDecision, TIPOS_EVIDENCIA,
                       TallerCreate, TallerUpdate)
 
-MAX_BYTES = 10 * 1024 * 1024
+MAX_BYTES = upload_limit(10)
 CHUNK_BYTES = 1024 * 1024
 COMENTARIO_MAX = 2000
 EXTENSIONES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".pdf": "application/pdf"}
@@ -1309,7 +1310,7 @@ def _leer(archivo: UploadFile):
             break
         contenido.extend(bloque)
         if len(contenido) > MAX_BYTES:
-            raise HTTPException(413, "El archivo supera los 10 MB permitidos.")
+            raise HTTPException(413, f"El archivo supera los {MAX_BYTES // (1024 * 1024)} MB permitidos.")
     if not contenido:
         raise HTTPException(422, "El archivo llegó vacío. Intenta de nuevo.")
     return bytes(contenido)

@@ -1,4 +1,5 @@
 """Tarifas y revisión manual de pagos privados de citas."""
+from app.upload_limits import upload_limit
 import os
 from pathlib import PurePosixPath
 from typing import Literal
@@ -16,7 +17,7 @@ from app.plazos_citas import VIGENCIA_PAGO
 from app.security import Patient, Specialist, patient_identity, specialist_identity
 
 router = APIRouter(prefix="/api/agenda", tags=["Pagos de citas"])
-MAX_COMPROBANTE = 10 * 1024 * 1024
+MAX_COMPROBANTE = upload_limit(10)
 FIRMAS = {"image/png": b"\x89PNG\r\n\x1a\n", "image/jpeg": b"\xff\xd8\xff", "application/pdf": b"%PDF-"}
 EXTENSIONES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".pdf": "application/pdf"}
 
@@ -127,7 +128,7 @@ async def _leer_comprobante(archivo: UploadFile):
         raise HTTPException(422, "Adjunta una imagen PNG/JPG o un PDF con formato válido.")
     contenido = await archivo.read(MAX_COMPROBANTE + 1)
     if len(contenido) > MAX_COMPROBANTE:
-        raise HTTPException(413, "El comprobante supera 10 MB.")
+        raise HTTPException(413, f"El comprobante supera {MAX_COMPROBANTE // (1024 * 1024)} MB.")
     if not contenido.startswith(FIRMAS[mime]):
         raise HTTPException(422, "El contenido no coincide con el formato del comprobante.")
     return nombre, mime, contenido

@@ -2,6 +2,7 @@
 import logging
 import os
 from contextlib import contextmanager
+import certifi
 import psycopg
 from psycopg.rows import dict_row
 from fastapi import HTTPException
@@ -19,7 +20,9 @@ def connection():
             user=os.getenv("DB_USER", "admin"),
             password=os.environ["DB_PASSWORD"],
             dbname=os.getenv("DB_NAME", "auth_db"),
-            connect_timeout=5, row_factory=dict_row,
+            connect_timeout=10, row_factory=dict_row,
+            sslmode=os.getenv("DB_SSLMODE", "prefer"),
+            sslrootcert=certifi.where() if os.getenv("DB_SSLMODE") in ("verify-ca", "verify-full") else None,
         ) as conn:
             yield conn
     except (psycopg.OperationalError, psycopg.ProgrammingError):

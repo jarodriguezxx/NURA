@@ -1,3 +1,4 @@
+from app.upload_limits import upload_limit
 import os
 import re
 import secrets
@@ -16,7 +17,7 @@ security = HTTPBearer(auto_error=False)
 HASHER = PasswordHasher()
 DUMMY_HASH = HASHER.hash(secrets.token_urlsafe(32))
 AVATAR_TYPES = ("image/png", "image/jpeg", "image/webp")
-AVATAR_MAX_BYTES = 6 * 1024 * 1024
+AVATAR_MAX_BYTES = upload_limit(6)
 ADMIN_ROLE = "Admin"
 SPECIALIST_ROLES = ("Nutrióloga", "Psicóloga")
 SPECIALIST_TIPOS = ("nutrióloga", "psicóloga")
@@ -372,7 +373,7 @@ def set_avatar(credentials, upload):
     if not data:
         raise HTTPException(422, "La imagen está vacía. Elige otra foto.")
     if len(data) > AVATAR_MAX_BYTES:
-        raise HTTPException(413, "La imagen no debe superar 6 MB. Reduce su tamaño o guarda una versión más ligera.")
+        raise HTTPException(413, f"La imagen no debe superar {AVATAR_MAX_BYTES // (1024 * 1024)} MB. Reduce su tamaño o guarda una versión más ligera.")
     with connection() as conn:
         exists = conn.execute("SELECT 1 FROM public.usuario WHERE id_usuario=%s", (user_id,)).fetchone()
         if exists is None:

@@ -1,0 +1,16 @@
+**/.env
+**/.env.*
+**/.venv/**
+**/__pycache__/**
+**/node_modules/**
+**/dist/**
+**/*.dump
+**/*.log
+legacy/**
+pgdata/**
+data/**
+
+.agent-native/**
+.agents/**
+.codex/**
+.git/**

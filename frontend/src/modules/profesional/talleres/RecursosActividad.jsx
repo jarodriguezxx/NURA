@@ -1,3 +1,4 @@
+import { uploadLimitMB } from '../../../services/uploadLimits.js'
 import { useState } from 'react'
 import { IconPlus, IconUpload, IconX } from '@tabler/icons-react'
 import { createResource, createResourceLink, deleteResource, updateResource } from '../../../services/talleres.js'
@@ -114,7 +115,7 @@ export default function RecursosActividad({ token, actividad, onCambio, onCerrar
       <div className="grid gap-3">
         <SelectorArchivo
           id={`recurso-archivo-${actividad.id_actividad}`}
-          etiqueta="Archivo de apoyo (imagen PNG/JPG o PDF, hasta 10 MB)"
+          etiqueta={`Archivo de apoyo (imagen PNG/JPG o PDF, hasta ${uploadLimitMB()} MB)`}
           ayuda="Al elegirlo se sube solo, directo a la carpeta de esta actividad en Google Drive."
           archivo={archivo}
           onCambio={elegir}

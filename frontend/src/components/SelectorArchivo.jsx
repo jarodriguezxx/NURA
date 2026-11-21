@@ -1,7 +1,8 @@
+import { uploadLimitMB, uploadLimitBytes } from '../services/uploadLimits.js'
 import { useRef, useState } from 'react'
 import { IconFileText, IconPhoto, IconUpload, IconX } from '@tabler/icons-react'
 
-const MAX_BYTES = 10 * 1024 * 1024
+const MAX_BYTES = uploadLimitBytes()
 const EXTENSIONES = ['png', 'jpg', 'jpeg', 'pdf']
 const ACEPTA = 'image/png,image/jpeg,application/pdf,.pdf'
 
@@ -48,7 +49,7 @@ export default function SelectorArchivo({
       return
     }
     if (file.size > MAX_BYTES) {
-      setAviso('El archivo supera los 10 MB permitidos.')
+      setAviso(`El archivo supera los ${uploadLimitMB()} MB permitidos.`)
       return
     }
     setAviso('')
@@ -129,7 +130,7 @@ export default function SelectorArchivo({
             <p className="text-[12px] text-[#766C72]">
               o <span className="font-semibold text-[#581E4B] underline">haz clic para elegirlo</span>
             </p>
-            <p className="text-[11px] text-[#766C72]">PNG o JPG · PDF · hasta 10 MB</p>
+            <p className="text-[11px] text-[#766C72]">PNG o JPG · PDF · hasta {uploadLimitMB()} MB</p>
           </div>
         )}
       </div>

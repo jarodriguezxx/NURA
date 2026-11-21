@@ -1,6 +1,6 @@
 # Memoria: agenda
-
 ## Estado actual
+- Migracion internet: Preview con dos APIs y Neon verificado (acceso, permisos, consultas y archivos 4 MiB). Configuracion privada solo Preview. Schedules 30 min probado en Preview/simulacion; Produccion y sincronizacion final pendientes; no retirar Docker ni emisores locales hasta el corte.
 - La consulta profesional de horas libres usa el mismo cálculo de horarios reservables que la paciente y obtiene la especialista de su sesión.
 - La migración 020 permite distinguir los fallos de preparación de Meet de otras cancelaciones. La especialista asignada puede consultar el enlace protegido.
 - Etapa 1: servicio FastAPI independiente con franjas, horarios libres, reservas propias y cola persistente para Meet. Informe en `REPORT.md`.
@@ -12,7 +12,6 @@
 - Evidencias fuera del repositorio en `D:\NURA-respaldos\pruebas_2A_20261109`. Playwright se instaló con `--no-save`; no está en `package.json` ni en el lockfile.
 - Integración del 9 nov 2026: develop remoto (talleres, diario y expedientes) fusionado con 2A; se conservó su diseño de dashboard y la Agenda quedó conectada al API real. Publicado en `origin/develop` (`9ec267a`).
 - Repetición 2A adaptada a develop: `run_e2e.ps1` (en `D:\NURA-respaldos\pruebas_2A_20261109\scripts`) usa fechas relativas +7/+9/+10, menú «Agenda», nuevo Inicio y logout desde el menú de cuenta. Evidencias en `..._repeticion`; Meet es opcional con `-WithMeet`.
-
 ## Decisiones tomadas
 - Equipo inicial: una nutrióloga y una psicóloga, sin límite fijo ni asignación inventada; «Agendar con ella» abre selección general.
 - Instantes UTC y zona IANA explícita; franjas antiguas y excepciones no se convierten ni se mezclan en fechas de reserva.
@@ -20,7 +19,6 @@
 - Reagenda individual presencial/virtual y cambio multi-cita de franja implementados. El cambio espera aceptación de todas y bloquea reservas en la franja; PostgreSQL aislado cubre consenso, rechazo, expiración, limpieza y carreras. Plazos: 3 h especialista / 6 h paciente, inclusivos.
 - La verificación de 2A usó un PostgreSQL desechable en 5434 y cuentas sintéticas; el navegador se condujo con el Edge del sistema mediante `playwright-core --no-save`. Los correos de prueba usan `@nura-demo.mx`.
 - Las migraciones 2A conservan 005–007 aunque develop usa esos mismos prefijos para talleres y diario (nombres distintos y aplicación manual); revisar el orden antes de aplicarlas juntas.
-
 ## Errores a evitar
 - No asumir equivalencia de IDs de cuenta, paciente y especialista ni usar la ruta administrativa como catálogo público.
 - No interpretar lista vacía o fallo de servicio como disponibilidad libre; 200 parcial de franjas no significa éxito total.

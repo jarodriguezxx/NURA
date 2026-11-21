@@ -1,3 +1,4 @@
+import { uploadLimitMB } from '../../../services/uploadLimits.js'
 import { useEffect, useState } from 'react'
 import SelectorArchivo from '../../../components/SelectorArchivo.jsx'
 import { precioActividad } from '../../../components/precioActividad.js'
@@ -63,7 +64,7 @@ export default function PagoActividad({ token, actividad, onActualizado, onMyAct
         {puedeSubir && (
           <form onSubmit={enviar} className="space-y-3">
             <SelectorArchivo id="comprobante-actividad" archivo={archivo} onCambio={setArchivo}
-              etiqueta="Comprobante de transferencia" ayuda="PDF, JPG o PNG de hasta 10 MB."
+              etiqueta="Comprobante de transferencia" ayuda={`PDF, JPG o PNG de hasta ${uploadLimitMB()} MB.`}
               cargando={enviando} disabled={cargando} />
             <p className="text-sm text-muted">Si lo envías a tiempo, tu lugar sigue reservado durante la revisión.</p>
             <button type="submit" className={primary} disabled={!archivo || enviando || cargando}>

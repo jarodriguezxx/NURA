@@ -1,3 +1,4 @@
+import { uploadLimitMB } from './uploadLimits.js'
 import { request, API_URL } from './api.js'
 
 export function updateProfile(token, datos) {
@@ -17,7 +18,7 @@ async function readError(response) {
   try { data = await response.json() } catch { data = null }
   const detail = data && data.detail
   if (typeof detail === 'string') throw new Error(detail)
-  throw new Error('No se pudo subir la imagen. Comprueba que sea PNG, JPG o WebP de hasta 6 MB.')
+  throw new Error(`No se pudo subir la imagen. Comprueba que sea PNG, JPG o WebP de hasta ${uploadLimitMB(6)} MB.`)
 }
 
 export async function uploadAvatar(token, archivo) {
