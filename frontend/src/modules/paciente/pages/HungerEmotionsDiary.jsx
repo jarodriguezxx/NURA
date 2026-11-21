@@ -6,9 +6,7 @@ import {
   IconCheck,
   IconChevronLeft,
   IconHeart,
-  IconLeaf,
   IconLock,
-  IconSparkles,
 } from '@tabler/icons-react'
 import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
 import { EMOCIONES, MOMENTOS, TIPOS_HAMBRE, localDateTimeKey } from '../diario/diarioModel.js'
@@ -169,25 +167,10 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
     setSaved(false)
   }
 
-  const header = (
-    <header className="rounded-[30px] bg-[#F1ECEF] p-6 sm:p-9">
-      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#617223]">
-        <IconLeaf size={18} aria-hidden /> Mi espacio de bienestar
-      </div>
-      <h2 className="mt-3 font-serif text-3xl font-semibold text-[#581E4B] sm:text-4xl">Mi diario de alimentación y emociones</h2>
-      <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6F636B]">
-        Un espacio para observar cómo te sientes antes, durante y después de comer, sin juicios ni conteos de calorías.
-      </p>
-      <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-2 text-xs font-medium text-[#6B5B65]">
-        <IconSparkles size={16} aria-hidden /> Tu espacio de bienestar
-      </div>
-    </header>
-  )
 
   if (saved) {
     return (
       <div className="mx-auto max-w-2xl space-y-6 pb-8">
-        {header}
         <section aria-labelledby="diary-done-title" className="rounded-[28px] border border-[#ECE4E7] bg-white p-8 text-center">
           <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-[#EEF3E9] text-[#3E623A]" aria-hidden="true">
             <IconHeart size={28} />
@@ -214,7 +197,6 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
       <button type="button" disabled={saving} onClick={() => requestLeave(onBack)} className="inline-flex items-center gap-2 text-sm font-semibold text-[#581E4B] hover:underline">
         <IconArrowLeft size={18} aria-hidden /> Volver a mi diario
       </button>
-      {header}
       <p className="flex items-center gap-2 text-sm text-[#62545E]">
         <IconLock size={18} aria-hidden /> Tu nutrióloga puede consultar tus registros en el expediente.
       </p>

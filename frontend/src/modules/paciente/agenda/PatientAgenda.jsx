@@ -327,7 +327,12 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
   const ordered = sortedAppointments(appointments)
   const upcoming = ordered.filter(isUpcoming)
   const dayAppointments = ordered.filter(item => appointmentDate(item) === selectedDate && item.estado !== 'cancelada')
-  const next = upcoming.find(item => appointmentDate(item) !== selectedDate)
+  const next = upcoming[0]
+  const pendingPayments = upcoming.filter(item => item.estado === 'pendiente_pago'
+    && ['pendiente', 'reemplazo'].includes(item.estado_pago)
+    && (!item.pago_vence || new Date(item.pago_vence).getTime() > Date.now()))
+  const pendingChanges = counterproposals.filter(item => item.estado === 'pendiente' && !expiredRequest(item)).length
+    + reagendas.filter(item => item.solicitante === 'especialista' && item.estado === 'pendiente' && !expiredRequest(item)).length
   const current = appointments.find(item => item.id_cita === dialog?.id)
   const selected = current || (detail?.id_cita === dialog?.id ? detail : null)
   const days = calendarDays(month.getFullYear(), month.getMonth())
@@ -476,7 +481,28 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
     {error && <p role="alert" className="agenda-form-error">{error} <button className="agenda-text-button" onClick={onRefresh}>Volver a intentar</button></p>}
     {!zone && <p role="alert" className="agenda-form-error">Tu navegador no informó una zona horaria IANA. Configúrala para usar la agenda.</p>}
     {!loading && !error && <><p className="agenda-demo-note">Se muestran hasta 100 citas más recientes; puede haber anteriores. Esto no es un expediente clínico.</p>
-    <div className="agenda-columns">
+    {(pendingPayments.length > 0 || pendingChanges > 0) && <section className="agenda-card agenda-attention" aria-labelledby="agenda-attention-title">
+      <h2 id="agenda-attention-title">Por revisar</h2>
+      {pendingPayments.map(item => <div className="agenda-attention-row" key={item.id_cita}>
+        <div><strong>{item.estado_pago === 'reemplazo' ? 'Enviar nuevo comprobante' : 'Pago pendiente'}</strong>
+          <p>{shortDate(appointmentDate(item))} · {appointmentTime(item)}</p></div>
+        <button type="button" className="agenda-text-button" onClick={() => onDialog({ kind: 'details', id: item.id_cita })}>Ver pago <IconArrowRight size={16} aria-hidden="true" /></button>
+      </div>)}
+      {pendingChanges > 0 && <div className="agenda-attention-row">
+        <strong>{pendingChanges === 1 ? 'Un cambio por responder' : `${pendingChanges} cambios por responder`}</strong>
+        <button type="button" className="agenda-text-button" onClick={() => {
+          const heading = document.getElementById('agenda-workflows-title')
+          heading?.focus({ preventScroll: true })
+          heading?.scrollIntoView({ block: 'start' })
+        }}>Revisar <IconArrowRight size={16} aria-hidden="true" /></button>
+      </div>}
+    </section>}
+    <div className={`agenda-columns${next ? ' agenda-has-next' : ''}`}>
+        {next && <section className="agenda-card agenda-later" aria-label="Próxima cita"><span className="agenda-pill">Próxima cita</span>
+          <div className="agenda-appointment-title"><SpecialtyIcon specialty={category(next, specialists)} /><div><h3>{titleOf(next, specialists)}</h3><p>{specialistOf(next, specialists)?.nombre || 'Especialista no disponible'}</p></div></div>
+          <div className="agenda-later-footer"><span><IconCalendarEvent size={17} aria-hidden="true" />{shortDate(appointmentDate(next))} · {appointmentTime(next)}</span><Status status={next.estado} /></div>
+          <button type="button" className="agenda-text-button" onClick={() => onDialog({ kind: 'details', id: next.id_cita })}>Ver detalles <IconArrowRight size={16} aria-hidden="true" /></button>
+        </section>}
       <div className="agenda-calendar-column"><section className="agenda-card agenda-calendar" aria-label="Calendario de citas y actividades">
         <div className="agenda-tabs" aria-label="Vista de la agenda">{['Calendario', 'Lista'].map(name => <button key={name} aria-pressed={view === name} className={view === name ? 'active' : ''} onClick={() => setView(name)}>{name}</button>)}</div>
         {view === 'Calendario' ? <>
@@ -527,28 +553,24 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
       <aside className="agenda-sidebar" aria-label="Agenda de la fecha seleccionada">
         <section className="agenda-card agenda-selected-date" aria-labelledby="agenda-selected-date-title">
           <h2 id="agenda-selected-date-title" className="agenda-date-label">{longDate(selectedDate)}</h2>
-          <p className="agenda-day-summary" role="status">{dayAppointments.length ? `${dayAppointments.length} citas en esta fecha` : 'No tienes citas en esta fecha'}</p>
+          <p className="agenda-day-summary" role="status">{dayAppointments.length ? `${dayAppointments.length} citas en esta fecha` : 'No tienes citas el día seleccionado.'}</p>
           {dayAppointments.length ? dayAppointments.map(item => <article className="agenda-day-appointment" key={item.id_cita}>
             <div className="agenda-appointment-title"><SpecialtyIcon specialty={category(item, specialists)} /><div><h3>{titleOf(item, specialists)}</h3><p>{specialistOf(item, specialists)?.nombre || 'Especialista no disponible'}</p></div></div>
             <Status status={item.estado} /><AppointmentFacts appointment={item} />
             <button type="button" className="agenda-primary agenda-full" onClick={() => onDialog({ kind: 'details', id: item.id_cita })}>Ver detalles</button>
-          </article>) : <div className="agenda-date-empty"><IconCalendarEvent size={36} stroke={1.3} aria-hidden="true" /><p>Sin citas para este día.</p></div>}
+          </article>) : null}
           {selectedAvailable > 0 && <p className="mt-3 text-sm font-semibold text-[#53651C]">
             {selectedAvailable} {selectedAvailable === 1 ? 'horario disponible' : 'horarios disponibles'}
           </p>}
           <AgendaActivitySessions sessions={activitySessions.byDate.get(selectedDate) || []} error={activitySessions.error}
             nextSession={[...activitySessions.byDate.values()].flat().find(session => session.fecha > today)} onSelectDate={moved} />
         </section>
-        {next && <section className="agenda-card agenda-later"><span className="agenda-pill">Próxima cita en otra fecha</span>
-          <div className="agenda-appointment-title"><SpecialtyIcon specialty={category(next, specialists)} /><div><h3>{titleOf(next, specialists)}</h3><p>{specialistOf(next, specialists)?.nombre || 'Especialista no disponible'}</p></div></div>
-          <div className="agenda-later-footer"><span><IconCalendarEvent size={17} aria-hidden="true" />{shortDate(appointmentDate(next))} · {appointmentTime(next)}</span><Status status={next.estado} /></div>
-          <button type="button" className="agenda-text-button" onClick={() => moved(appointmentDate(next))}>Ver esta fecha <IconArrowRight size={16} aria-hidden="true" /></button>
-        </section>}
+
       </aside>
     </div>
     <section className="agenda-card agenda-workflows" aria-labelledby="agenda-workflows-title">
       <div className="agenda-workflows-heading">
-        <div><h2 id="agenda-workflows-title">Solicitudes y cambios</h2><p>Las propuestas necesitan una decisión antes de vencer.</p></div>
+        <div><h2 id="agenda-workflows-title" tabIndex={-1}>Solicitudes y cambios</h2><p>Las propuestas necesitan una decisión antes de vencer.</p></div>
         <button type="button" className="agenda-text-button" onClick={() => { setWorkflowRefresh(value => value + 1); onRefresh(true) }} disabled={workflowLoading}>
           <IconRefresh size={17} aria-hidden="true" />Actualizar
         </button>

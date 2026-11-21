@@ -1,7 +1,8 @@
 # Memoria: frontend
 
 ## Estado actual
-- Diario: inicio sin bloque introductorio, dos tarjetas compactas completamente pulsables para registro e historial; contador conservado. Layout 320-1280 px y navegacion verificados con datos simulados; lint/build PASS.
+- Agenda paciente movil: pendientes accionables, proxima cita con detalles, calendario y dia seleccionado compacto. Escritorio conserva columnas; verificacion sintetica a 320/390/600/1440 px, acciones y permisos existentes conservados.
+- Diario: formulario de registro y confirmacion sin bloque introductorio; inicio sin bloque introductorio, dos tarjetas compactas completamente pulsables para registro e historial; contador conservado. Layout 320-1280 px y navegacion verificados con datos simulados; lint/build PASS.
 - Menu inferior: botones de 96 px, etiquetas completas en dos lineas y desplazamiento horizontal con indicador. Layout 320-767 px, seleccion y escritorio verificados con APIs simuladas; lint/build PASS.
 - Acceso: hasta 680 px se ocultan introduccion y burbujas; formulario primero, campos de 16 px y titulo principal enfocable. Escritorio conserva introduccion. Layout 320-1440 px, validaciones, contrasena y regreso verificados; Google simulado en la vista previa, sin login real.
 - Portada: hasta 900 px, cabecera compacta con menu desplegable y acceso dentro; Escape devuelve el foco. Verificados 320-1440 px, enlaces y ausencia de desbordamiento; lint/build PASS.
