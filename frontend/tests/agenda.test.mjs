@@ -262,3 +262,20 @@ test('un cambio posterior pendiente o aceptado sustituye el aviso del rechazo an
     assert.deepEqual(latestRejectedReschedules([{ ...rejected, id_reagenda: 9, estado }, rejected]), [])
   }
 })
+
+test('cliente envía tipo manual al proponer una reagenda', async () => {
+  const original = globalThis.fetch
+  let call
+  globalThis.fetch = async (url, options) => {
+    call = { url, options }
+    return { ok: true, json: async () => ({ id_reagenda: 12 }) }
+  }
+  try {
+    const proposal = { inicio_utc: '2030-06-04T17:00:00Z', tipo: 'manual' }
+    await createReagenda('token-sintetico', 8, proposal)
+    assert.equal(new URL(call.url).pathname, '/api/agenda/citas/8/reagendas')
+    assert.equal(call.options.method, 'POST')
+    assert.equal(call.options.headers.Authorization, 'Bearer token-sintetico')
+    assert.deepEqual(JSON.parse(call.options.body), proposal)
+  } finally { globalThis.fetch = original }
+})

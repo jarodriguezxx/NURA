@@ -32,6 +32,13 @@ operativos ni modifica autenticación, dashboard u otros módulos.
 8. Toda acción usa el JWT en memoria, instantes UTC/zona IANA devueltos por el API,
    errores explícitos y actualización posterior del estado. No reintentar
    automáticamente escrituras cuya respuesta se perdió.
+9. Una tarifa ya guardada permanece bloqueada hasta activar «Cambiar precio»;
+   tarifa inicial sin configurar puede editarse directamente. Los campos de tarifa
+   y consultorio usan el fondo hueso `#FCFAF2` del formulario de disponibilidad.
+10. La nutrióloga puede proponer, para una cita confirmada, un horario manual fuera
+    de los bloques disponibles. La propuesta conserva modalidad y duración de la cita,
+    respeta la zona local, no se solapa con disponibilidad existente y sigue sujeta
+    a la aceptación de la paciente y a las validaciones del servidor.
 
 ## Requisitos de experiencia
 
@@ -39,6 +46,12 @@ operativos ni modifica autenticación, dashboard u otros módulos.
   superficies de agenda ya existentes, no rediseñar el dashboard.
 - Estados de carga, vacío, error, vencimiento y conflicto visibles y accesibles;
   botones con nombres de acción claros y estados ocupados/inhabilitados.
+- En las tarjetas de próximas citas de la profesional, mantener el botón
+  «Proponer reagenda» alineado a una altura uniforme entre citas virtuales y
+  presenciales, aunque estas últimas muestren consultorio.
+- Todas las etiquetas de estado de citas y pagos usan una tira de ancho completo,
+  con texto centrado, grande y en negrita; los colores pueden seguir indicando
+  el tipo de estado.
 - La API es autoridad para permisos, plazos y carreras. La UI puede ocultar una
   acción obviamente vencida, pero debe manejar respuestas 403/404/409 y refrescar.
 - No mostrar nombres/datos de otra persona, datos clínicos ni detalles privados de

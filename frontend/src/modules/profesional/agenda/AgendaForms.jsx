@@ -4,16 +4,19 @@ import { dateKey, localDateTimeToUtc, todayKey } from '../../paciente/agenda/age
 import TimePicker from '../../paciente/agenda/TimePicker.jsx'
 import '../../paciente/agenda/agenda.css'
 
-export function SlotForm({ appointment, token, zone, source = 'reagenda', onSubmit, onClose, title = 'Proponer otro horario', submitLabel = 'Enviar propuesta' }) {
+export function SlotForm({ appointment, token, zone, source = 'reagenda', allowManual = false, onSubmit, onClose, title = 'Proponer otro horario', submitLabel = 'Enviar propuesta' }) {
   const today = zone ? todayKey(zone) : dateKey(new Date())
+  const [type, setType] = useState('bloque')
   const [date, setDate] = useState(today)
   const [slots, setSlots] = useState([])
   const [start, setStart] = useState('')
+  const [manualTime, setManualTime] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
+    if (type === 'manual') { setLoading(false); setError(''); return }
     if (!date || !zone) return
     let active = true
     setLoading(true)
@@ -25,27 +28,37 @@ export function SlotForm({ appointment, token, zone, source = 'reagenda', onSubm
       .catch(failure => { if (active) { setSlots([]); setError(failure.message) } })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [appointment.id_cita, date, source, token, zone])
+  }, [appointment.id_cita, date, source, token, type, zone])
 
   async function submit(event) {
     event.preventDefault()
-    if (!start || saving) return
+    if (saving) return
+    const inicio = type === 'manual' ? localDateTimeToUtc(date, manualTime) : start
+    if (!inicio) { setError('Indica una fecha y hora válidas en tu zona local.'); return }
     setSaving(true)
     setError('')
-    try { await onSubmit(start) }
+    try { await onSubmit(allowManual ? { inicio_utc: inicio, tipo: type } : inicio) }
     catch (failure) { setError(failure.message) }
     finally { setSaving(false) }
   }
 
   return <form className="agenda-inline-form" onSubmit={submit}>
     <h4>{title}</h4>
+    {allowManual && <label className="agenda-flow-label">Tipo de horario<select value={type} onChange={event => { setType(event.target.value); setStart(''); setManualTime(''); setError('') }}>
+      <option value="bloque">Bloque disponible</option><option value="manual">Horario manual</option>
+    </select></label>}
     <label className="agenda-flow-label">Fecha propuesta<input type="date" min={today} value={date} onChange={event => setDate(event.target.value)} /></label>
-    {loading && <p role="status">Consultando bloques…</p>}
-    {!loading && !error && !slots.length && <p role="status">No hay bloques disponibles en esa fecha.</p>}
-    {!loading && slots.length > 0 && <TimePicker value={start} onChange={setStart} slots={slots} />}
+    {type === 'manual'
+      ? <label className="agenda-flow-label">Hora local<input type="time" required value={manualTime} onChange={event => setManualTime(event.target.value)} /></label>
+      : <>
+        {loading && <p role="status">Consultando bloques…</p>}
+        {!loading && !error && !slots.length && <p role="status">No hay bloques disponibles en esa fecha.</p>}
+        {!loading && slots.length > 0 && <TimePicker value={start} onChange={setStart} slots={slots} />}
+      </>}
+    {allowManual && type === 'manual' && <p className="agenda-field-hint">La propuesta conserva la modalidad y duración de la cita; debe quedar fuera de los horarios y disponibilidad ya registrados.</p>}
     {error && <p role="alert" className="text-[#A02C41]">{error}</p>}
     <div className="agenda-inline-actions">
-      <button type="submit" className="agenda-primary" disabled={!start || loading || saving}>{saving ? 'Enviando…' : submitLabel}</button>
+      <button type="submit" className="agenda-primary" disabled={!(type === 'manual' ? manualTime : start) || (type !== 'manual' && loading) || saving}>{saving ? 'Enviando…' : submitLabel}</button>
       <button type="button" className="agenda-outline" onClick={onClose}>Cerrar</button>
     </div>
   </form>

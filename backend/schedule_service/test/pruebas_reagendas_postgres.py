@@ -42,10 +42,15 @@ def verificar_reagendas(test, client, config, headers, test_app):
         respuesta = client.post("/api/agenda/franjas", headers=profesional, json=franja)
         test.assertEqual(respuesta.status_code, 200, respuesta.text)
         test.assertEqual(respuesta.json()["guardadas"], 1)
+        with psycopg.connect(dbname="nura_schedule_test_isolated", **config) as conn:
+            conn.execute("UPDATE public.cita SET id_franja=(SELECT id_franja FROM public.franja_disponibilidad "
+                         "WHERE id_especialista=31 AND fecha='2045-01-03' AND hora_inicio='09:00') WHERE id_cita=%s",
+                         (ids[3],))
 
-        def solicitar(cita, hora, auth):
+        def solicitar(cita, hora, auth, tipo="bloque"):
             return client.post(f"/api/agenda/citas/{cita}/reagendas", headers=auth,
-                               json={"inicio_utc": f"2045-01-03T{hora}:00:00Z"})
+                               json={"inicio_utc": f"2045-01-03T{hora}:00:00Z",
+                                     **({"tipo": tipo} if tipo != "bloque" else {})})
 
         params = {"fecha_inicio": "2045-01-03", "fecha_fin": "2045-01-03", "zona_horaria": "UTC"}
         ruta_horarios = f"/api/agenda/citas/{ids[0]}/horarios-reagenda"
@@ -56,8 +61,22 @@ def verificar_reagendas(test, client, config, headers, test_app):
         test.assertEqual(horarios.status_code, 200, horarios.text)
         test.assertEqual(len(horarios.json()["horarios"]), 8)
         test.assertNotIn("id_paciente", horarios.text)
+        test.assertEqual(solicitar(ids[3], "09", paciente, tipo="manual").status_code, 403)
         test.assertEqual(solicitar(virtual, "09", paciente).status_code, 409)
         test.assertEqual(solicitar(ids[0], "09", otra).status_code, 404)
+        test.assertEqual(solicitar(ids[3], "09", profesional, tipo="manual").status_code, 409)
+        manual = client.post(f"/api/agenda/citas/{ids[3]}/reagendas", headers=profesional,
+                             json={"tipo": "manual", "inicio_utc": "2045-01-04T09:00:00Z"})
+        test.assertEqual(manual.status_code, 201, manual.text)
+        manual_hold = manual.json()["id_cita_propuesta"]
+        with psycopg.connect(dbname="nura_schedule_test_isolated", **config) as conn:
+            propuesta = conn.execute("SELECT id_franja,fecha_inicio,fecha_fin,modalidad FROM public.cita WHERE id_cita=%s",
+                                     (manual_hold,)).fetchone()
+            test.assertEqual(propuesta, (None, datetime(2045, 1, 4, 9, tzinfo=timezone.utc),
+                                          datetime(2045, 1, 4, 9, 30, tzinfo=timezone.utc), "presencial"))
+        decision_manual = client.post(f"/api/agenda/reagendas/{manual.json()['id_reagenda']}/rechazar",
+                                      headers=paciente)
+        test.assertEqual(decision_manual.json()["estado"], "rechazada")
 
         # El límite de 6 h para paciente es inclusivo.
         clock[0] = inicio - timedelta(hours=6) + timedelta(microseconds=1)

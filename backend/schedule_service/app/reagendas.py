@@ -1,5 +1,6 @@
 """Solicitudes de reagenda con ambos intervalos retenidos."""
 from datetime import date, datetime, timedelta, timezone
+from typing import Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -9,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.cambios_franja_estado import descartar_por_reagendas
+from app.franjas import bloquear_agenda
 from app.database import get_db
 from app.horarios import MAX_HORARIOS, instante_actual, rango_consulta
 from app.plazos_citas import VIGENCIA_SOLICITUD, puede_solicitar_cita, puede_solicitar_reagenda, vencimiento_solicitud
@@ -21,6 +23,7 @@ router = APIRouter(prefix="/api/agenda", tags=["Reagendas"])
 class NuevaReagenda(BaseModel):
     model_config = ConfigDict(extra="forbid")
     inicio_utc: datetime
+    tipo: Literal["bloque", "manual"] = "bloque"
 
     @field_validator("inicio_utc")
     @classmethod
@@ -143,14 +146,20 @@ async def crear_reagenda(id_cita, datos, identity, db, reloj, *, confirmar=True)
         """), {"cita": id_cita, "id": identificador})).mappings().one_or_none()
         if previo is None:
             raise HTTPException(404, "Cita no encontrada.")
+        if datos.tipo == "manual":
+            if identity.role != "especialista":
+                raise HTTPException(403, "Solo la especialista puede proponer un horario manual.")
+            await bloquear_agenda(db, previo["id_especialista"])
         await db.execute(text("SELECT pg_advisory_xact_lock(73643,:id)"), {"id": previo["id_especialista"]})
         await db.execute(text("SELECT pg_advisory_xact_lock(73644,:id)"), {"id": previo["id_paciente"]})
         original = (await db.execute(text(f"""
-            SELECT id_paciente,id_especialista,estado,modalidad,fecha_inicio,
-                   operacion_meet,evento_meet,enlace_virtual,precio_centavos,estado_pago,
-                   comprobante_nombre,comprobante_mime,comprobante_archivo,comprobante_en,
-                   comprobante_motivo,comprobante_version
-            FROM public.cita WHERE id_cita=:cita AND {columna}=:id FOR UPDATE
+            SELECT c.id_paciente,c.id_especialista,c.estado,c.modalidad,c.fecha_inicio,c.fecha_fin,
+                   f.zona_horaria,
+                   c.operacion_meet,c.evento_meet,c.enlace_virtual,c.precio_centavos,c.estado_pago,
+                   c.comprobante_nombre,c.comprobante_mime,c.comprobante_archivo,c.comprobante_en,
+                   c.comprobante_motivo,c.comprobante_version
+            FROM public.cita c LEFT JOIN public.franja_disponibilidad f ON f.id_franja=c.id_franja
+            WHERE c.id_cita=:cita AND c.{columna}=:id FOR UPDATE OF c
         """), {"cita": id_cita, "id": identificador})).mappings().one_or_none()
         if (original is None or original["id_paciente"] != previo["id_paciente"]
                 or original["id_especialista"] != previo["id_especialista"]):
@@ -165,7 +174,9 @@ async def crear_reagenda(id_cita, datos, identity, db, reloj, *, confirmar=True)
         """), {"cita": id_cita})
         if activa.scalar_one():
             raise HTTPException(409, "La cita ya tiene una solicitud de reagenda pendiente.")
-        franja = (await db.execute(text("""
+        franja = None
+        if datos.tipo == "bloque":
+            franja = (await db.execute(text("""
             SELECT f.id_franja,f.duracion_minutos,co.ubicacion,co.direccion
             FROM public.franja_disponibilidad f
             LEFT JOIN public.consultorio_especialista co ON co.id_especialista=f.id_especialista
@@ -181,14 +192,42 @@ async def crear_reagenda(id_cita, datos, identity, db, reloj, *, confirmar=True)
               AND NOT EXISTS (SELECT 1 FROM public.excepcion_disponibilidad e
                   WHERE e.id_especialista=f.id_especialista AND e.fecha=f.fecha)
             ORDER BY f.id_franja LIMIT 1
-        """), {"especialista": original["id_especialista"], "inicio": datos.inicio_utc})).mappings().one_or_none()
-        if franja is None:
-            raise HTTPException(409, "El horario no corresponde a un bloque disponible.")
-        if original["modalidad"] == "presencial" and (not franja["ubicacion"] or not franja["direccion"]):
-            raise HTTPException(409, "La especialista no tiene un consultorio configurado.")
+            """), {"especialista": original["id_especialista"], "inicio": datos.inicio_utc})).mappings().one_or_none()
+            if franja is None:
+                raise HTTPException(409, "El horario no corresponde a un bloque disponible.")
+            fin = datos.inicio_utc + timedelta(minutes=int(franja["duracion_minutos"]))
+        else:
+            if not original["zona_horaria"]:
+                raise HTTPException(409, "No hay zona horaria conocida para validar la propuesta manual.")
+            fin = datos.inicio_utc + (original["fecha_fin"] - original["fecha_inicio"])
+            zona = validar_zona_iana(original["zona_horaria"])
+            fecha_inicio = datos.inicio_utc.astimezone(zona).date()
+            fecha_fin = (fin - timedelta(microseconds=1)).astimezone(zona).date()
+            conflicto = (await db.execute(text("""
+                SELECT EXISTS (SELECT 1 FROM public.franja_disponibilidad f
+                    WHERE f.id_especialista=:id AND f.inicio_utc < :fin AND f.fin_utc > :inicio)
+                  OR EXISTS (SELECT 1 FROM public.disponibilidad d
+                    WHERE d.id_especialista=:id AND d.fecha_inicio <= :fecha_fin
+                      AND d.fecha_fin >= :fecha_inicio)
+                  OR EXISTS (SELECT 1 FROM public.excepcion_disponibilidad e
+                    WHERE e.id_especialista=:id AND e.fecha BETWEEN :fecha_inicio AND :fecha_fin)
+            """), {"id": original["id_especialista"], "inicio": datos.inicio_utc, "fin": fin,
+                    "fecha_inicio": fecha_inicio, "fecha_fin": fecha_fin})).scalar_one()
+            if conflicto:
+                raise HTTPException(409, "La propuesta manual se cruza con disponibilidad o datos anteriores.")
+
+        if original["modalidad"] == "presencial":
+            if franja is None:
+                consultorio = (await db.execute(text("""
+                    SELECT ubicacion,direccion FROM public.consultorio_especialista WHERE id_especialista=:id
+                """), {"id": original["id_especialista"]})).mappings().one_or_none()
+                if consultorio is None:
+                    raise HTTPException(409, "La especialista no tiene un consultorio configurado.")
+                franja = consultorio
+            if not franja["ubicacion"] or not franja["direccion"]:
+                raise HTTPException(409, "La especialista no tiene un consultorio configurado.")
         ubicacion = franja["ubicacion"] if original["modalidad"] == "presencial" else None
         direccion = franja["direccion"] if original["modalidad"] == "presencial" else None
-        fin = datos.inicio_utc + timedelta(minutes=int(franja["duracion_minutos"]))
         propuesta = (await db.execute(text("""
             INSERT INTO public.cita
                 (id_paciente,id_especialista,id_franja,fecha_inicio,fecha_fin,modalidad,estado,
@@ -197,7 +236,8 @@ async def crear_reagenda(id_cita, datos, identity, db, reloj, *, confirmar=True)
                     :ubicacion,:direccion,:vence,:precio)
             ON CONFLICT DO NOTHING RETURNING id_cita
         """), {"paciente": original["id_paciente"], "especialista": original["id_especialista"],
-                "franja": franja["id_franja"], "inicio": datos.inicio_utc, "fin": fin,
+                 "franja": franja["id_franja"] if franja and "id_franja" in franja else None,
+                 "inicio": datos.inicio_utc, "fin": fin,
                 "modalidad": original["modalidad"], "ubicacion": ubicacion, "direccion": direccion,
                 "vence": vencimiento_solicitud(ahora), "precio": original["precio_centavos"]})).scalar_one_or_none()
         if propuesta is None:

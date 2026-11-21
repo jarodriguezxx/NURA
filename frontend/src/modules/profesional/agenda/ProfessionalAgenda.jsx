@@ -156,7 +156,8 @@ function AppointmentDetails({ cita, token, zone, onClose, onRefresh, onReschedul
     <div className="grid gap-3 px-5 pb-5 text-sm">
       <h3 className="font-serif text-lg font-semibold">{cita.nombre_paciente || `Paciente de cita ${cita.id_cita}`}</h3>
       <p>{appointmentDateLabel(cita, zone)} · {appointmentHour(cita.inicio_utc, zone)} – {appointmentHour(cita.fin_utc, zone)}</p>
-      <p>{cita.modalidad === 'virtual' ? 'En línea' : 'Presencial'} · {cita.meet_preparacion_fallida ? 'No se pudo preparar Meet' : statusLabel(cita.estado)}</p>
+      <p>{cita.modalidad === 'virtual' ? 'En línea' : 'Presencial'}</p>
+      <span className={estadoPill(cita.estado)}>{cita.meet_preparacion_fallida ? 'No se pudo preparar Meet' : statusLabel(cita.estado)}</span>
       <RescheduleRejectionNotice proposal={rejectedChange} original={cita} zone={zone} />
       <p className="border-t border-[#ECE4E7] pt-3">{paymentLabels[cita.estado_pago] || 'Pago sin información'}{cita.precio_centavos > 0 && ` · ${money(cita.precio_centavos)}`}</p>
       {cita.modalidad === 'presencial' && <p>{[cita.ubicacion, cita.direccion].filter(Boolean).join(' · ')}</p>}
@@ -175,8 +176,8 @@ function AppointmentDetails({ cita, token, zone, onClose, onRefresh, onReschedul
       {notice && <p role="status">{notice}</p>}
       {actionError && <p role="alert" className="text-[#A02C41]">{actionError}</p>}
       {canReschedule && (rescheduling
-        ? <SlotForm appointment={cita} token={token} zone={zone} onSubmit={async start => {
-          const result = await onReschedule(cita, start)
+        ? <SlotForm appointment={cita} token={token} zone={zone} allowManual onSubmit={async proposal => {
+          const result = await onReschedule(cita, proposal)
           if (result) { setRescheduling(false); setNotice('Propuesta enviada. La cita original sigue vigente mientras se confirma el cambio.') }
           return result
         }} onClose={() => setRescheduling(false)} />
@@ -205,9 +206,8 @@ function ReceiptPreview({ token, payment }) {
 }
 
 export function estadoPill(estado) {
-  if (estado === 'confirmada') return pill
-  if (estado === 'cancelada') return 'inline-flex items-center gap-1.5 rounded-full bg-[#F9EDF1] px-3 py-1.5 text-[11px] font-semibold text-[#A02C41]'
-  return pillLavanda
+  const pending = ['pendiente', 'pendiente_pago', 'preparando', 'vencida', 'fallida'].includes(estado)
+  return `agenda-status${pending ? ' pending' : estado === 'cancelada' ? ' cancelled' : ''}`
 }
 
 export default function ProfessionalAgenda({ citas, token, zone, loading, error, onRefresh, onOpenRecord }) {
@@ -601,8 +601,9 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
       .then(result => { if (result) setCounterproposalId(null) })
   }
 
-  function askReschedule(cita, start) {
-    return runAction(`reagenda-${cita.id_cita}`, () => createReagenda(token, cita.id_cita, { inicio_utc: start }), result =>
+  function askReschedule(cita, proposal) {
+    const values = typeof proposal === 'string' ? { inicio_utc: proposal } : proposal
+    return runAction(`reagenda-${cita.id_cita}`, () => createReagenda(token, cita.id_cita, values), result =>
       `Propuesta enviada. Espera respuesta hasta ${displayDeadline(result.solicitud_vence)}; la cita original se conserva.`)
   }
 
