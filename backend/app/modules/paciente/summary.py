@@ -1,4 +1,4 @@
-"""Generate draft summaries through the local Ollama process."""
+"""Generate reviewed draft summaries through Ollama or Groq."""
 import http.client
 import json
 import os
@@ -6,6 +6,7 @@ import re
 from threading import BoundedSemaphore
 
 from fastapi import HTTPException
+from .summary_cloud import generate_groq
 
 DEFAULT_MODEL = 'qwen3:4b'
 LOCAL_MODELS = {DEFAULT_MODEL, 'qwen3:1.7b'}
@@ -23,8 +24,15 @@ INSTRUCTIONS = (
 )
 
 
+def summary_provider():
+    return os.getenv('AI_SUMMARY_PROVIDER', 'ollama').strip().lower()
+
+
 def summary_enabled():
-    return os.getenv('AI_SUMMARY_ENABLED', '').strip().lower() == 'true'
+    enabled = os.getenv('AI_SUMMARY_ENABLED', '').strip().lower() == 'true'
+    provider = summary_provider()
+    return enabled and (provider == 'ollama' or
+                        (provider == 'groq' and bool(os.getenv('GROQ_API_KEY', '').strip())))
 
 
 def redact_note(text, names):
@@ -42,6 +50,22 @@ FOCUS = {
 
 
 def generate_summary(sources, focus, instructions):
+    provider = summary_provider()
+    if provider == 'groq':
+        if not _SLOT.acquire(blocking=False):
+            raise HTTPException(429, 'Ya se está generando un resumen. Intenta de nuevo en un momento.')
+        try:
+            return generate_groq([
+                {'role': 'system', 'content': INSTRUCTIONS},
+                {'role': 'user', 'content': json.dumps({
+                    'enfoque': FOCUS[focus], 'indicaciones': instructions,
+                    'registros': sources[:MAX_NOTES],
+                }, ensure_ascii=False)},
+            ], DRAFT_CHARS)
+        finally:
+            _SLOT.release()
+    if provider != 'ollama':
+        raise HTTPException(503, 'El proveedor del resumen con IA no está configurado correctamente.')
     url = os.getenv('OLLAMA_BASE_URL', 'http://127.0.0.1:11434')
     local = re.fullmatch(r'http://(?:127\.0\.0\.1|localhost):(\d{1,5})/?', url)
     if not local or not 1 <= int(local[1]) <= 65535:

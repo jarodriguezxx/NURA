@@ -14,7 +14,7 @@ function recentPeriod() {
   return { desde: since.toISOString().slice(0, 10), hasta: until }
 }
 
-export default function SummaryPanel({ token, userId, enabled, card, input }) {
+export default function SummaryPanel({ token, userId, enabled, provider, card, input }) {
   const [period, setPeriod] = useState(recentPeriod)
   const [sources, setSources] = useState(['seguimientos'])
   const [focus, setFocus] = useState('general')
@@ -74,13 +74,20 @@ export default function SummaryPanel({ token, userId, enabled, card, input }) {
       </p>
       {!enabled ? (
         <p className="mt-4 rounded-xl bg-[#F1ECEF] p-3 text-sm">
-          Para usar esta función, activa el resumen con IA en la configuración local de NURA y abre Ollama.
+          El resumen con IA no está disponible por el momento. Puedes continuar registrando las notas de tus consultas.
         </p>
       ) : (
         <form className="mt-5" onSubmit={(event) => {
           event.preventDefault()
           if (!busy && sources.length) requestLeave(generate)
         }}>
+          {provider === 'groq' && (
+            <p className="mb-4 rounded-xl bg-[#F1ECEF] p-3 text-sm">
+              Al generar, los textos seleccionados se enviarán a Groq para preparar el borrador.
+              Se ocultan el nombre registrado, el correo y el teléfono; evita incluir otros datos que identifiquen a la paciente.
+              Revisa y corrige el resultado antes de guardarlo.
+            </p>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-sm">
               Desde

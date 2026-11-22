@@ -11,7 +11,7 @@ from app.modules.autenticacion.database import connection as auth_connection
 from app.modules.autenticacion.service import _telefono_opcional
 from app.modules.diario.routes import database
 from app.modules.diario.sharing import professional, no_store, shared_summary_entries
-from app.modules.paciente.summary import MAX_NOTES, NOTE_CHARS, generate_summary, redact_note, summary_enabled
+from app.modules.paciente.summary import MAX_NOTES, NOTE_CHARS, generate_summary, redact_note, summary_enabled, summary_provider
 
 router = APIRouter(prefix='/pacientes', tags=['Pacientes y expedientes'], dependencies=[Depends(no_store)])
 
@@ -123,7 +123,8 @@ def detail(user_id: int, specialist=Depends(professional)):
                ORDER BY fecha DESC, id_medicion DESC''',
             (patient['id_expediente'],),
         ).fetchall() if record else []
-    return {'paciente': patient, 'expediente': record, 'mediciones': measurements, 'resumen_ia_activo': summary_enabled()}
+    return {'paciente': patient, 'expediente': record, 'mediciones': measurements, 'resumen_ia_activo': summary_enabled(),
+            'resumen_ia_proveedor': summary_provider()}
 
 
 class GeneralDetails(BaseModel):
@@ -334,7 +335,7 @@ def summary_follow_ups(record_id, period, limit):
 @router.post('/{user_id}/resumen-ia', dependencies=[Depends(professional)])
 def draft_summary(user_id: int, period: SummaryPeriod):
     if not summary_enabled():
-        raise HTTPException(503, 'Activa el resumen con IA en la configuración local de NURA.')
+        raise HTTPException(503, 'El resumen con IA no está disponible por el momento. Solicita revisar su configuración.')
     patient = patient_record(user_id)
     if patient['id_expediente'] is None:
         raise HTTPException(404, 'Crea el expediente antes de generar un resumen.')
@@ -357,7 +358,7 @@ def draft_summary(user_id: int, period: SummaryPeriod):
         sources.extend({'tipo': kind, 'fecha': row['fecha'].isoformat(), 'texto': redact_note(row['texto'], names)}
                        for row in reversed(selected))
     sources.sort(key=lambda source: source['fecha'])
-    draft = generate_summary(sources, period.enfoque, redact_note(period.indicaciones.strip(), names))
+    draft = redact_note(generate_summary(sources, period.enfoque, redact_note(period.indicaciones.strip(), names)), names)
     return {'borrador': draft, 'fechas': [source['fecha'] for source in sources], 'limitado': limited,
             'fuentes': {kind: [source['fecha'] for source in sources if source['tipo'] == kind]
                         for kind in groups}}
