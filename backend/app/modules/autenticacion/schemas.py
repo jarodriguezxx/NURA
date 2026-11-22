@@ -103,3 +103,13 @@ class AdminResetPassword(BaseModel):
 
 class AdminUpdateEstado(BaseModel):
     estado: bool
+
+
+class RecoveryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    correo: EmailStr = Field(max_length=100)
+
+class RecoveryReset(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: str = Field(min_length=40, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+    password: str = Field(min_length=12, max_length=128)

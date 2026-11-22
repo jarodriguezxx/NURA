@@ -35,7 +35,7 @@ def _transferencia(id_taller, id_inscripcion):
 def _buscar_pago(conn, id_taller, id_paciente):
     return conn.execute(
         f"SELECT i.id_inscripcion, {ESTADO_SOLICITUD} AS solicitud, i.inscrita_por, "
-        "i.reserva_pago_hasta, i.precio_reservado_centavos, i.comprobante_nombre, "
+        "i.reserva_pago_hasta, i.pago_desde, (i.pago_desde IS NULL OR i.pago_desde <= statement_timestamp()) AS pago_abierto, i.precio_reservado_centavos, i.comprobante_nombre, "
         "i.comprobante_motivo, i.comprobante_en, i.comprobante_version "
         "FROM public.taller_inscripcion i WHERE i.id_taller = %s AND i.id_paciente = %s",
         (id_taller, id_paciente),
@@ -49,6 +49,7 @@ def estado_pago(credentials, id_taller):
     if not pago or pago["reserva_pago_hasta"] is None:
         raise HTTPException(404, "No encontramos una reserva de pago para esta actividad.")
     return {"solicitud": pago["solicitud"], "reserva_pago_hasta": pago["reserva_pago_hasta"],
+            "pago_desde": pago["pago_desde"], "pago_abierto": pago["pago_abierto"],
             "precio_reservado_centavos": pago["precio_reservado_centavos"],
             "comprobante_nombre": pago["comprobante_nombre"], "comprobante_en": pago["comprobante_en"],
             "motivo": pago["comprobante_motivo"],
@@ -68,6 +69,8 @@ def adjuntar_comprobante(credentials, id_taller, archivo):
         pago = _buscar_pago(conn, id_taller, paciente["id_usuario"])
         if not pago or pago["solicitud"] not in _PUEDE_ADJUNTAR:
             raise HTTPException(409, "Necesitas una reserva vigente que esté esperando un comprobante.")
+        if not pago['pago_abierto']:
+            raise HTTPException(409, 'El periodo de pago todavía no comienza. Consulta la fecha de apertura.')
         recibido = conn.execute(
             "UPDATE public.taller_inscripcion SET comprobante_estado = 'revision', comprobante_nombre = %s, "
             "comprobante_mime = %s, comprobante_archivo = %s, comprobante_en = statement_timestamp(), "
@@ -119,9 +122,10 @@ def resolver_pago(credentials, id_taller, id_paciente, decision):
                 "WHERE id_inscripcion = %s", (pago["id_inscripcion"],),
             )
             return {"solicitud": "Aceptada"}
-        conn.execute(
+        resultado = conn.execute(
             "UPDATE public.taller_inscripcion SET comprobante_estado = 'reemplazo', comprobante_motivo = %s, "
-            "reserva_pago_hasta = statement_timestamp() + %s * interval '1 hour' WHERE id_inscripcion = %s",
+            "reserva_pago_hasta = CASE WHEN pago_desde IS NOT NULL THEN reserva_pago_hasta ELSE statement_timestamp() + %s * interval '1 hour' END WHERE id_inscripcion = %s "
+            "RETURNING reserva_pago_hasta > statement_timestamp() AS vigente",
             (motivo, HORAS_RESERVA_PAGO, pago["id_inscripcion"]),
-        )
-    return {"solicitud": "Requiere otro comprobante"}
+        ).fetchone()
+    return {"solicitud": "Requiere otro comprobante" if resultado['vigente'] else "Reserva vencida"}

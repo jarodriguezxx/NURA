@@ -75,7 +75,7 @@ def upcoming(response: Response, q: str = Query("", max_length=120),
         rows = conn.execute(
             f"""SELECT t.id_taller AS id, t.nombre, t.descripcion, t.fecha_inicio, t.fecha_fin,
                       t.modalidad, t.cupo_maximo, t.palabras_clave, t.tipo_programa,
-                      t.hora_inicio, t.ponente, t.numero_sesiones, t.calendario, t.precio_centavos, t.sede,
+                      t.hora_inicio, t.ponente, t.numero_sesiones, t.calendario, t.precio_centavos, t.sede, t.fecha_pago_inicio, t.fecha_pago_fin,
                       greatest(t.cupo_maximo - (SELECT count(*) FROM public.taller_inscripcion i
                         WHERE i.id_taller = t.id_taller AND {OCUPA_CUPO}), 0) AS lugares_disponibles,
                       coalesce(i.estado = 'Aceptada', false) AS inscrita,

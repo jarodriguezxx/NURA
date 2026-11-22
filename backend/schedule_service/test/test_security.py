@@ -86,7 +86,7 @@ class SecurityTests(unittest.TestCase):
     def test_valid_specialist_uses_database_mapping(self):
         response = self.post(token())
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(self.auth.calls[0], {"user_id": 7})
+        self.assertIn({"user_id": 7}, self.auth.calls)
         self.assertEqual(self.schedule.calls[-1]["id_especialista"], 31)
         self.assertTrue(self.schedule.committed)
 

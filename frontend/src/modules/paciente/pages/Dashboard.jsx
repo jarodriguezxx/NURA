@@ -76,7 +76,8 @@ export default function Dashboard({ profile, onLogout, token }) {
     const id = Number(new URLSearchParams(window.location.search).get('actividad'))
     return Number.isSafeInteger(id) && id > 0 ? id : null
   })
-  const [section, setSectionDirect] = useState(actividadInicial ? 'Mis actividades' : 'Inicio')
+  const [citaInicial] = useState(() => { const id = Number(new URLSearchParams(window.location.search).get('cita')); return Number.isSafeInteger(id) && id > 0 ? id : null })
+  const [section, setSectionDirect] = useState(citaInicial ? 'Agenda' : actividadInicial ? 'Mis actividades' : 'Inicio')
   function setSection(next) { requestLeave(() => setSectionDirect(next)) }
   const [appointments, setAppointments] = useState([])
   const [specialists, setSpecialists] = useState([])
@@ -84,7 +85,7 @@ export default function Dashboard({ profile, onLogout, token }) {
   const [agendaLoading, setAgendaLoading] = useState(true)
   const [agendaError, setAgendaError] = useState('')
   const zone = agendaZone()
-  const [agendaDialog, setAgendaDialog] = useState(null)
+  const [agendaDialog, setAgendaDialog] = useState(() => citaInicial ? { kind: 'details', id: citaInicial } : null)
   const [patientDetails, setPatientDetails] = useState(() => ({
     nombre: profile.nombre, pseudonym: profile.pseudonimo || '', usePseudonym: profile.usar_pseudonimo ?? true,
     goals: profile.metas ?? [], ocupacion: profile.ocupacion || '', descripcion: profile.descripcion || '',

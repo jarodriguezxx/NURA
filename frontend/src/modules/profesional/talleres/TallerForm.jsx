@@ -15,7 +15,7 @@ const chip = 'inline-flex items-center gap-1.5 rounded-full bg-[#EDE5F7] px-3 py
 export const TIPOS_PROGRAMA = ['Curso', 'Taller', 'Evento', 'Conferencia']
 const MIXTA = 'En línea y presencial'
 const VACIO_TALLER = { tipo_programa: 'Curso', numero_sesiones: '', hora_inicio: '', ponente: '',
-                              nombre: '', descripcion: '', costo: '', precio: '', sede: '', enlace: '', palabras_clave: [], fecha_inicio: '', fecha_fin: '',
+                              nombre: '', descripcion: '', costo: '', precio: '', fecha_pago_inicio: '', fecha_pago_fin: '', sede: '', enlace: '', palabras_clave: [], fecha_inicio: '', fecha_fin: '',
                               modalidad: 'En línea', cupo_maximo: 10, estado: 'Borrador' }
 
 function iso(valor) {
@@ -39,6 +39,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
   const [datos, setDatos] = useState(() => taller
     ? { ...VACIO_TALLER, nombre: taller.nombre, descripcion: taller.descripcion || '',
         palabras_clave: (taller.palabras_clave || []).slice(),
+        fecha_pago_inicio: iso(taller.fecha_pago_inicio), fecha_pago_fin: iso(taller.fecha_pago_fin),
         fecha_inicio: iso(taller.fecha_inicio),
         fecha_fin: iso(taller.fecha_fin), modalidad: taller.modalidad, cupo_maximo: taller.cupo_maximo,
         estado: taller.estado, tipo_programa: taller.tipo_programa || 'Curso',
@@ -64,6 +65,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
   const precioCentavos = costo === 'gratis' ? 0 : costo === 'pago' && precio
     ? Math.round(Number(precio) * 100) : null
   const variasSesiones = ['Curso', 'Taller'].includes(datos.tipo_programa)
+  const primerInicio = mixta ? sesiones.map(sesion => sesion.fecha).filter(Boolean).sort()[0] : datos.fecha_inicio
   const cambiar = campo => event => setDatos(previo => ({ ...previo, [campo]: event.target.value }))
 
   function cambiarSesion(id, campo, valor) {
@@ -99,10 +101,16 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
       setError('Agrega al menos una fecha en línea y una presencial.')
       return
     }
+    if (datos.costo === 'pago' && datos.fecha_pago_fin && primerInicio && datos.fecha_pago_fin > primerInicio) {
+      setError('La fecha límite de pago no puede ser posterior al inicio de la actividad.')
+      return
+    }
     setGuardando(true)
     const payload = {
       ...campos,
       precio_centavos: precioCentavos,
+      fecha_pago_inicio: datos.costo === 'pago' ? datos.fecha_pago_inicio || null : null,
+      fecha_pago_fin: datos.costo === 'pago' ? datos.fecha_pago_fin || null : null,
       sede: datos.modalidad === 'Presencial' ? datos.sede.trim() || null : null,
       enlace: datos.modalidad === 'En línea' ? datos.enlace.trim() || null : null,
       nombre: datos.nombre.trim(),
@@ -217,11 +225,45 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
             <input id="taller-cupo" type="number" min={1} max={100} required value={datos.cupo_maximo}
               onChange={cambiar('cupo_maximo')} className={input} />
           </div>
+          <fieldset className="grid gap-4 rounded-xl border border-[#ECE4E7] p-4 sm:col-span-2 sm:grid-cols-2">
+            <legend className="px-1 text-sm font-semibold text-[#581E4B]">Costo y fechas de pago</legend>
+          <div>
+            <label className={label} htmlFor="taller-costo">Costo por persona</label>
+            <select id="taller-costo" value={datos.costo} onChange={cambiar('costo')} required={!taller} className={input}>
+              <option value="">{taller ? 'Por confirmar' : 'Selecciona el costo'}</option>
+              <option value="gratis">Gratuita</option>
+              <option value="pago">De pago</option>
+            </select>
+          </div>
+          {datos.costo === 'pago' && (
+            <div>
+              <label className={label} htmlFor="taller-precio">Precio en pesos mexicanos</label>
+              <input id="taller-precio" type="number" min="0.01" max="999999.99" step="0.01" required
+                value={datos.precio} onChange={cambiar('precio')} className={input} />
+            </div>
+          )}
+            {datos.costo === 'pago' && <>
+              <div>
+                <label className={label} htmlFor="taller-pago-inicio">Inicio de pagos</label>
+                <input id="taller-pago-inicio" type="date" className={input} value={datos.fecha_pago_inicio}
+                  max={datos.fecha_pago_fin || primerInicio || undefined} required={datos.estado === 'Publicado'} onChange={cambiar('fecha_pago_inicio')} />
+              </div>
+              <div>
+                <label className={label} htmlFor="taller-pago-fin">Fecha límite de pago</label>
+                <input id="taller-pago-fin" type="date" className={input} value={datos.fecha_pago_fin}
+                  min={datos.fecha_pago_inicio || undefined} max={primerInicio || undefined}
+                  required={datos.estado === 'Publicado'} onChange={cambiar('fecha_pago_fin')} />
+              </div>
+              <p className="text-xs leading-relaxed text-[#766C72] sm:col-span-2">La fecha límite incluye todo ese día, en horario de Mazatlán, y no debe ser posterior al inicio de la actividad. Las nuevas reservas usarán este periodo; las ya aprobadas conservan su plazo.</p>
+            </>}
+          </fieldset>
+          <fieldset className="grid gap-4 rounded-xl border border-[#ECE4E7] p-4 sm:col-span-2 sm:grid-cols-2">
+            <legend className="px-1 text-sm font-semibold text-[#581E4B]">Fechas de la actividad</legend>
           {!mixta && (
             <>
               <div>
                 <label className={label} htmlFor="taller-inicio">{variasSesiones ? "Fecha de inicio" : "Fecha"}</label>
-                <input id="taller-inicio" type="date" value={datos.fecha_inicio} onChange={cambiar('fecha_inicio')} className={input} />
+                <input id="taller-inicio" type="date" min={datos.costo === 'pago' ? datos.fecha_pago_fin || undefined : undefined} required={datos.costo === 'pago' && datos.estado === 'Publicado'} value={datos.fecha_inicio} onChange={cambiar('fecha_inicio')} className={input} />
               </div>
               {variasSesiones ? (
                 <>
@@ -255,7 +297,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
                 <div key={sesion.id} className="grid grid-cols-[1fr_auto] items-end gap-2 rounded-xl bg-[#FCFAFB] p-3 sm:grid-cols-[1fr_1fr_auto]">
                   <div className="col-span-2 min-w-0 sm:col-span-1">
                     <label className={label} htmlFor={'sesion-fecha-' + sesion.id}>Fecha {indice + 1}</label>
-                    <input id={'sesion-fecha-' + sesion.id} type="date" className={input} required value={sesion.fecha}
+                    <input id={'sesion-fecha-' + sesion.id} type="date" className={input} min={datos.costo === 'pago' ? datos.fecha_pago_fin || undefined : undefined} required value={sesion.fecha}
                       onChange={evento => cambiarSesion(sesion.id, 'fecha', evento.target.value)} />
                   </div>
                   <div className="min-w-0">
@@ -288,21 +330,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
               </button>
             </fieldset>
           )}
-          <div>
-            <label className={label} htmlFor="taller-costo">Costo por persona</label>
-            <select id="taller-costo" value={datos.costo} onChange={cambiar('costo')} required={!taller} className={input}>
-              <option value="">{taller ? 'Por confirmar' : 'Selecciona el costo'}</option>
-              <option value="gratis">Gratuita</option>
-              <option value="pago">De pago</option>
-            </select>
-          </div>
-          {datos.costo === 'pago' && (
-            <div>
-              <label className={label} htmlFor="taller-precio">Precio en pesos mexicanos</label>
-              <input id="taller-precio" type="number" min="0.01" max="999999.99" step="0.01" required
-                value={datos.precio} onChange={cambiar('precio')} className={input} />
-            </div>
-          )}
+          </fieldset>
           <div className="sm:col-span-2">
             <label className={label} htmlFor="taller-estado">Estado</label>
             <select id="taller-estado" value={datos.estado} onChange={cambiar('estado')} className={input}>
@@ -360,6 +388,9 @@ function VistaPreviaFormulario({ datos, sesiones, precioCentavos }) {
         <li>{datos.modalidad}</li>
         {datos.cupo_maximo && <li>{datos.cupo_maximo} lugares en total</li>}
         <li>{precioActividad(precioCentavos)}</li>
+        {datos.costo === 'pago' && datos.fecha_pago_inicio && datos.fecha_pago_fin && <li>
+          Pagos: {new Date(datos.fecha_pago_inicio + 'T12:00:00').toLocaleDateString('es-MX')} al {new Date(datos.fecha_pago_fin + 'T12:00:00').toLocaleDateString('es-MX')}
+        </li>}
         {datos.modalidad !== MIXTA && datos.fecha_inicio && (
           <li>{new Date(datos.fecha_inicio + 'T12:00:00').toLocaleDateString('es-MX', { dateStyle: 'long' })}</li>
         )}

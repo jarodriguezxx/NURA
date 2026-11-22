@@ -2,6 +2,7 @@ from app.upload_limits import upload_limit
 import os
 import re
 import secrets
+import time
 from datetime import datetime, timedelta, timezone
 import jwt
 from argon2 import PasswordHasher
@@ -189,7 +190,7 @@ def issue_session(user_id, rol=None):
         with connection() as conn:
             row = conn.execute("SELECT tipo FROM public.usuario WHERE id_usuario = %s", (user_id,)).fetchone()
         rol = _rol_por_tipo(row["tipo"]) if row is not None else "Paciente"
-    token = jwt.encode({"sub": str(user_id),
+    token = jwt.encode({"sub": str(user_id), "iat": time.time(),
                         "rol": rol,
                         "exp": datetime.now(timezone.utc) + timedelta(seconds=TOKEN_TTL)},
                        SECRET_KEY, algorithm="HS256")
@@ -200,8 +201,17 @@ def _decode_token(credentials):
     try:
         if credentials is None:
             raise jwt.InvalidTokenError()
-        return jwt.decode(credentials.credentials, SECRET_KEY, algorithms=["HS256"],
+        payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=["HS256"],
                           options={"require": ["exp", "sub"]})
+        if not _demo_mode():
+            with connection() as conn:
+                present = conn.execute("SELECT to_regclass('public.revocacion_sesion') IS NOT NULL AS present").fetchone()['present']
+                if present:
+                    row = conn.execute('SELECT desde FROM public.revocacion_sesion WHERE cuenta_tipo=%s AND cuenta_id=%s',
+                        ('admin' if payload.get('rol')==ADMIN_ROLE else 'usuario', int(payload['sub']))).fetchone()
+                    if row and (not isinstance(payload.get('iat'),(int,float)) or payload['iat'] <= row['desde'].timestamp()):
+                        raise jwt.InvalidTokenError()
+        return payload
     except (jwt.InvalidTokenError, ValueError, TypeError, OverflowError):
         raise HTTPException(401, "Sesión inválida o expirada", headers={"WWW-Authenticate": "Bearer"}) from None
 

@@ -6,7 +6,7 @@ import {
   localDateTimeToUtc, sortedAppointments, todayKey,
 } from '../src/modules/paciente/agenda/agendaModel.js'
 import {
-  AgendaError, acceptAppointment, bookAppointment, cancelAppointment, conference,
+  getAppointmentNotices, saveAppointmentNotices, AgendaError, acceptAppointment, bookAppointment, cancelAppointment, conference,
   configureAvailability, createAvailability, createChangeReagenda, createFranjaChange, deleteAvailability,
   createReagenda, decideCounterproposal, decideReagenda, discardFranjaChange,
   getCounterproposalSlots, getFranjaChange, getMeetRetirement, getOffice,
@@ -216,4 +216,22 @@ test('cliente de agenda cubre decisiones, cancelación, reagendas y cambios de f
     assert.deepEqual(JSON.parse(calls[16].options.body), { id_cita: 4, ...reschedule })
     assert.equal(calls[17].options.method, 'POST')
   } finally { globalThis.fetch = saved }
+})
+
+
+test('preferencias de avisos se consultan y guardan con Bearer y zona', async () => {
+  const original = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, options })
+    return { ok: true, json: async () => ({ correo: false, zona_horaria: 'America/Mazatlan' }) }
+  }
+  try {
+    await getAppointmentNotices('token-prueba')
+    await saveAppointmentNotices('token-prueba', false, 'America/Mazatlan')
+    assert.match(calls[0].url, /\/api\/agenda\/avisos$/)
+    assert.equal(calls[0].options.headers.Authorization, 'Bearer token-prueba')
+    assert.equal(calls[1].options.method, 'PUT')
+    assert.deepEqual(JSON.parse(calls[1].options.body), { correo: false, zona_horaria: 'America/Mazatlan' })
+  } finally { globalThis.fetch = original }
 })

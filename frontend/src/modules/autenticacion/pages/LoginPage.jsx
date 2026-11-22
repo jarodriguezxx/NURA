@@ -11,7 +11,6 @@ export default function LoginPage({ onLogin, onNavigate, onGoogleSession }) {
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const errorRef = useRef(null)
-  const [recoveryNotice, setRecoveryNotice] = useState(false)
 
   useEffect(() => {
     if (error) errorRef.current?.focus()
@@ -161,10 +160,9 @@ export default function LoginPage({ onLogin, onNavigate, onGoogleSession }) {
               </span>
               Recordar mi correo
             </label>
-            <button className="login-forgot" type="button" aria-expanded={recoveryNotice} aria-controls="login-recovery-help" onClick={() => setRecoveryNotice(previous => !previous)}>¿Olvidaste tu contraseña?</button>
+            <a className="login-forgot" href="/recuperar-contrasena" onClick={onNavigate}>¿Olvidaste tu contraseña?</a>
           </div>
 
-          {recoveryNotice && <p id="login-recovery-help" className="login-hint" role="status">La recuperación de contraseña todavía no está disponible. Si creaste tu cuenta con Google, utiliza Continuar con Google.</p>}
 
           <button className="login-submit" type="submit" disabled={busy}>
             {busy ? 'Verificando…' : <>Iniciar sesión <IconArrowRight size={19} aria-hidden="true" /></>}

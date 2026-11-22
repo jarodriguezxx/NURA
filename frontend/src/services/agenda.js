@@ -125,3 +125,8 @@ export const getFranjaChange = (token, id) => agendaRequest(`/api/agenda/cambios
 export const listFranjaChanges = (token, id) => agendaRequest(`/api/agenda/franjas/${id}/cambios`, token)
 export const createChangeReagenda = (token, id, values) => agendaRequest(`/api/agenda/cambios-franja/${id}/reagendas`, token, { method: 'POST', body: JSON.stringify(values) })
 export const discardFranjaChange = (token, id) => agendaRequest(`/api/agenda/cambios-franja/${id}/descartar`, token, { method: 'POST' })
+
+export const getAppointmentNotices = token => agendaRequest('/api/agenda/avisos', token)
+export const saveAppointmentNotices = (token, correo, zona_horaria) => agendaRequest('/api/agenda/avisos', token, {
+  method: 'PUT', body: JSON.stringify({ correo, zona_horaria }),
+})
