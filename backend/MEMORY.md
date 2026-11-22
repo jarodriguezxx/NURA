@@ -1,13 +1,12 @@
 # Memoria: backend principal
 ## Estado actual
+- 22 nov: revisados calendarios de Antonio (a6beb8b/9008d76). Modelos 6+7 y navegadores 8+9 grupos PASS, Agenda 8 y lint/build PASS; no nuevas migraciones. Agenda local apagada se inicio manualmente junto a Vite; APIs reales 200. Publicacion mediante revision propia del propietario, sin reescribir autores. Ver docs/revision-calendarios/operacion.md.
 - 21 nov: periodo fecha_pago_inicio/fin de Actividades (025) y snapshot pago_desde en inscripcion. Nuevas reservas usan cierre inclusivo Mazatlan; existentes conservan plazo, legado 48 h. Reservar/subir/reemplazar validan periodo; dossier/catalogo actualizados. Migracion local y Neon tras respaldo; pruebas de actividades y 25 cursos PASS.
 - 21 nov: recuperacion por correo (20 min, un uso, limite persistente, hash de token) y revocacion de sesiones previas implementadas; avisos de citas con preferencias y cola. 023/024 aplicadas local y Neon tras respaldo; publicacion por develop. Ver docs/avisos-recuperacion/operacion.md.
 - Produccion en internet: Vercel Services + seis bases Neon; codigo 23e2090, dominio nura-phi-orcin.vercel.app. Acceso, permisos, consultas y archivos verificados con APIs y tuneles locales apagados. Schedules 30 min activo (Hobby, jitter 15 min).
 - Tareas locales API, Agenda, Meet y Gmail deshabilitadas; Docker y respaldos privados conservados. No reactivar emisores locales ni restaurar Docker sobre Neon: los datos nuevos viven en Neon. Drive real habilitado con autorizacion expresa el 21 nov; IA sigue pendiente.
 - Al instalar con Docker, cada SQL abre una sesión independiente. Los scripts de perfiles y del dossier conectan explícitamente a auth_db.
 - La API principal se ensambla en `app/main.py`; autenticación persistente y demo en `app/modules/autenticacion`.
-- Se conserva acceso unificado, reseñas moderadas, diario automático de la única nutrióloga activa y Actividades del equipo.
-- La portada usa reseñas persistentes con estrellas; Admin conserva Reseñas además de Comunidad.
 - Meta: configuración inicial temporal sustituida por el usuario el 12 nov; token PAGE válido sin vencimiento nominal, sujeto a autorización/acceso a datos. Lectura real comprobada; nunca imprimir ni versionar credenciales.
 - Moderación 12 nov: migración 017/Docker 20, `migrate_moderacion.py` (alias de `migrate_foro.py`, ahora aplica 008/016/017). Reportes, snapshots, estados y auditoría persistentes; solo nutrióloga activa decide. Testimonios retirado, reseñas intactas.
 - La integración de Actividades agrega catálogo, historial, formulario por tipo y calendario mixto con cupo único.

@@ -104,6 +104,15 @@ async function run() {
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
     page.on('pageerror', error => errores.push(error.message))
+    // Modo aislado: autenticar la interfaz sin depender de cuentas demo locales.
+    // No se emite un JWT valido ni se consulta informacion de personas.
+    if (process.env.NURA_MOCK_AUTH === '1') {
+      await page.route(API + '/login', r => r.fulfill(json({ access_token: 'fixture-calendario-no-real', expires_in: 3600 })))
+      await page.route(API + '/perfil', r => r.fulfill(json({ nombre: 'Cuenta de prueba', correo: 'prueba@example.com', rol: 'Nutrióloga' })))
+      await page.route(API + '/health', r => r.fulfill(json({ status: 'ok', backend: 'FastAPI' })))
+      await page.route(API + '/auth/google/config', r => r.fulfill(json({ enabled: false })))
+    }
+
 
     await page.route(u => u.href.startsWith(AGENDA + '/api/agenda/citas'), r => r.fulfill(json(data.citas)))
     await page.route(u => u.href.startsWith(AGENDA + '/api/agenda/pagos'), r => r.fulfill(json(data.pagos)))
