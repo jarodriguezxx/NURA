@@ -1,3 +1,4 @@
+import RescheduleRejectionNotice from '../../../components/RescheduleRejectionNotice.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { IconCalendarEvent, IconClock, IconPlus, IconVideo, IconRefresh, IconChevronLeft, IconChevronRight, IconX } from '@tabler/icons-react'
 import {
@@ -11,7 +12,7 @@ import {
   appointmentDate,
   canRequestReschedule, calendarDays, dateKey, displayDeadline, isProfessionalAppointmentVisible,
   isProfessionalRequestVisible, parseDate,
-  statusLabel, todayKey,
+  statusLabel, todayKey, latestRejectedReschedules, rescheduleRejectionMessage,
 } from '../../paciente/agenda/agendaModel.js'
 import AgendaActivitySessions, { useActivitySessions, useAgendaRefresh } from '../../../components/AgendaActivitySessions.jsx'
 import { CounterproposalForm, SlotForm } from './AgendaForms.jsx'
@@ -136,7 +137,7 @@ function OpenMeet({ cita, token, className }) {
   </div>
 }
 
-function AppointmentDetails({ cita, token, zone, onClose, onRefresh, onReschedule, canReschedule, actionError, onOpenRecord }) {
+function AppointmentDetails({ cita, token, zone, onClose, onRefresh, onReschedule, canReschedule, actionError, onOpenRecord, rejectedChange }) {
   const dialog = useRef(null)
   const [rescheduling, setRescheduling] = useState(false)
   const [notice, setNotice] = useState('')
@@ -156,6 +157,7 @@ function AppointmentDetails({ cita, token, zone, onClose, onRefresh, onReschedul
       <h3 className="font-serif text-lg font-semibold">{cita.nombre_paciente || `Paciente de cita ${cita.id_cita}`}</h3>
       <p>{appointmentDateLabel(cita, zone)} · {appointmentHour(cita.inicio_utc, zone)} – {appointmentHour(cita.fin_utc, zone)}</p>
       <p>{cita.modalidad === 'virtual' ? 'En línea' : 'Presencial'} · {cita.meet_preparacion_fallida ? 'No se pudo preparar Meet' : statusLabel(cita.estado)}</p>
+      <RescheduleRejectionNotice proposal={rejectedChange} original={cita} zone={zone} />
       <p className="border-t border-[#ECE4E7] pt-3">{paymentLabels[cita.estado_pago] || 'Pago sin información'}{cita.precio_centavos > 0 && ` · ${money(cita.precio_centavos)}`}</p>
       {cita.modalidad === 'presencial' && <p>{[cita.ubicacion, cita.direccion].filter(Boolean).join(' · ')}</p>}
       {cita.conferencia_lista && Date.parse(cita.fin_utc) > Date.now() && <OpenMeet cita={cita} token={token} className={primary} />}
@@ -607,7 +609,10 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
   function decideReschedule(item, decision) {
     return runAction(`decision-${item.id_reagenda}`, () => decideReagenda(token, item.id_reagenda, decision), result => result.estado === 'preparando'
       ? 'Cambio aceptado. El Meet nuevo está en preparación y la cita original sigue vigente.'
-      : decision === 'aceptar' ? 'Cambio aceptado.' : 'Cambio rechazado; la cita original se conserva.')
+            : decision === 'aceptar' ? 'Cambio aceptado.' : (() => {
+        const message = rescheduleRejectionMessage({ ...item, estado: 'rechazada' }, citas.find(cita => cita.id_cita === item.id_cita_original), zone)
+        return [message.title, message.description, message.payment].filter(Boolean).join(' ')
+      })())
   }
 
   async function openChange(franja, event) {
@@ -690,6 +695,11 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
 
   const agendaNow = Date.now()
   const visibleCitas = citas.filter(cita => isProfessionalAppointmentVisible(cita, agendaNow))
+  const rejectedChanges = latestRejectedReschedules(reagendas).filter(item => {
+    const original = citas.find(cita => cita.id_cita === item.id_cita_original)
+    return (original?.estado ?? item.estado_cita_original) === 'confirmada'
+      && Date.parse(original?.fin_utc ?? item.fin_cita_original) > agendaNow
+  })
   const visibleReagendas = reagendas.filter(item => isProfessionalRequestVisible(item, agendaNow))
   const counterproposalIds = new Set(counterproposals.map(item => item.id_cita_propuesta))
   const rescheduleProposalIds = new Set(reagendas.map(item => item.id_cita_propuesta))
@@ -850,6 +860,18 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
         </ul>}
       </section>}
 
+      {showingAppointments && rejectedChanges.length > 0 && <section className={card} aria-labelledby="rejected-changes-title">
+        <h2 id="rejected-changes-title" className="font-serif text-xl font-semibold text-[#581E4B]">Cambios de horario rechazados</h2>
+        <p className="mt-1 text-sm text-[#766C72]">Estas citas conservan su horario original. Revisa sus detalles antes de proponer otra fecha.</p>
+        {rejectedChanges.map(item => {
+          const original = citas.find(cita => cita.id_cita === item.id_cita_original)
+          return <article key={item.id_reagenda} className="mt-3 border-t border-[#ECE4E7] pt-2">
+            <p className="font-semibold">{original?.nombre_paciente || `Cita ${item.id_cita_original}`}</p>
+            <RescheduleRejectionNotice proposal={item} original={original} zone={zone} />
+            {original && <button type="button" className={secondary} onClick={() => setDetailsId(original.id_cita)}>Ver cita original</button>}
+          </article>
+        })}
+      </section>}
       <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <section className={card + ' min-w-0 !p-3 sm:!p-5'} aria-label={showingAppointments ? 'Calendario de citas y actividades' : 'Calendario de disponibilidad'}>
           <div className="agenda-month-heading">
@@ -1112,7 +1134,7 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
     </section>}
 
     {details && <AppointmentDetails key={details.id_cita} cita={details} token={token} zone={zone}
-      onClose={() => setDetailsId(null)} onRefresh={() => onRefresh(true)} onReschedule={askReschedule} actionError={actionError} onOpenRecord={onOpenRecord}
+      onClose={() => setDetailsId(null)} onRefresh={() => onRefresh(true)} onReschedule={askReschedule} actionError={actionError} onOpenRecord={onOpenRecord} rejectedChange={rejectedChanges.find(item => item.id_cita_original === details.id_cita)}
       canReschedule={canRequestReschedule(details, 'especialista') && !reagendas.some(item =>
         item.id_cita_original === details.id_cita && ['pendiente', 'preparando'].includes(item.estado))} />}
     <dialog ref={changeDialogRef} className="agenda-dialog" aria-labelledby="availability-change-title" onCancel={() => { setChangeForm(null); setDeleteCandidate(null); setActionError('') }}

@@ -26,6 +26,11 @@ class RevocationTests(unittest.IsolatedAsyncioTestCase):
         await verificar_revocacion(RevocationDB(now),7,{'iat':now.timestamp()+1})
 
 class AvisosTests(unittest.TestCase):
+    def test_propuesta_descartada_no_envia_cita_cancelada(self):
+        row = {'tipo':'cancelacion','estado_cita':'cancelada','reagendada':False,'propuesta_descartada':True}
+        self.assertFalse(avisos.vigente(row))
+        self.assertTrue(avisos.vigente({**row,'propuesta_descartada':False}))
+
     def test_correo_no_expone_enlaces_privados_ni_datos_clinicos(self):
         row={'fecha_inicio':datetime(2030,1,1,18,tzinfo=timezone.utc),'modalidad':'virtual','id_cita':11,'tipo':'recordatorio','enlace_virtual':'https://meet.google.com/privado','notas':'SECRETO'}
         result=avisos.mensaje(row,'paciente@example.com','America/Mazatlan','https://nura.example.com')

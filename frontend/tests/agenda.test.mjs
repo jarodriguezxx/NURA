@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  appointmentDate, appointmentEnd, bookingDateError, canCancelAppointment, canRequestReschedule,
+  latestRejectedReschedules, rescheduleRejectionMessage, appointmentDate, appointmentEnd, bookingDateError, canCancelAppointment, canRequestReschedule,
   isProfessionalAppointmentVisible, isProfessionalRequestVisible, isUpcoming,
   localDateTimeToUtc, sortedAppointments, todayKey,
 } from '../src/modules/paciente/agenda/agendaModel.js'
@@ -234,4 +234,31 @@ test('preferencias de avisos se consultan y guardan con Bearer y zona', async ()
     assert.equal(calls[1].options.method, 'PUT')
     assert.deepEqual(JSON.parse(calls[1].options.body), { correo: false, zona_horaria: 'America/Mazatlan' })
   } finally { globalThis.fetch = original }
+})
+
+
+test('rechazar un cambio distingue propuesta, cita y pago originales', () => {
+  const proposal = { id_reagenda: 9, id_cita_original: 71, estado: 'rechazada', inicio_utc: '2030-01-02T17:00:00Z' }
+  const original = { id_cita: 71, estado: 'confirmada', estado_pago: 'confirmado', inicio_utc: '2030-01-01T17:00:00Z' }
+  const message = rescheduleRejectionMessage(proposal, original, 'America/Mazatlan')
+  assert.equal(message.title, 'Cambio de horario rechazado')
+  assert.match(message.description, /1 de enero de 2030/)
+  assert.match(message.description, /10:00/)
+  assert.match(message.payment, /pago sigue confirmado/)
+  assert.doesNotMatch(message.description, /2 de enero/)
+  const archived = rescheduleRejectionMessage(proposal, { ...original, estado: 'cancelada' }, 'America/Mazatlan')
+  assert.match(archived.description, /cancelada/)
+  assert.equal(archived.payment, '')
+  const outsideList = rescheduleRejectionMessage({ ...proposal, estado_cita_original: 'confirmada', inicio_cita_original: original.inicio_utc, pago_cita_original: 'confirmado' }, null, 'America/Mazatlan')
+  assert.equal(outsideList.description, message.description)
+  assert.equal(outsideList.payment, message.payment)
+  assert.equal(rescheduleRejectionMessage({ ...proposal, estado: 'pendiente' }, original), null)
+})
+
+test('un cambio posterior pendiente o aceptado sustituye el aviso del rechazo anterior', () => {
+  const rejected = { id_reagenda: 8, id_cita_original: 71, estado: 'rechazada' }
+  assert.deepEqual(latestRejectedReschedules([rejected]), [rejected])
+  for (const estado of ['pendiente', 'aceptada', 'preparando']) {
+    assert.deepEqual(latestRejectedReschedules([{ ...rejected, id_reagenda: 9, estado }, rejected]), [])
+  }
 })

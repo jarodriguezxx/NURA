@@ -1,3 +1,4 @@
+import RescheduleRejectionNotice from '../../../components/RescheduleRejectionNotice.jsx'
 import { uploadLimitMB } from '../../../services/uploadLimits.js'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -8,7 +9,7 @@ import {
   appointmentDate, appointmentEnd, appointmentTime, bookingDateError, calendarDays,
   canCancelAppointment, canRequestReschedule, dateKey, displayDeadline, isUpcoming,
   parseDate, sortedAppointments, specialtyLabel, specialtyType,
-  statusLabel, todayKey,
+  statusLabel, todayKey, latestRejectedReschedules, rescheduleRejectionMessage,
 } from './agendaModel.js'
 import {
   getAppointmentNotices, saveAppointmentNotices, appointmentDetail, cancelAppointment, conference, createReagenda, decideCounterproposal,
@@ -356,6 +357,7 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
     && (!item.pago_vence || new Date(item.pago_vence).getTime() > Date.now()))
   const pendingChanges = counterproposals.filter(item => item.estado === 'pendiente' && !expiredRequest(item)).length
     + reagendas.filter(item => item.solicitante === 'especialista' && item.estado === 'pendiente' && !expiredRequest(item)).length
+  const rejectedChanges = latestRejectedReschedules(reagendas)
   const current = appointments.find(item => item.id_cita === dialog?.id)
   const selected = current || (detail?.id_cita === dialog?.id ? detail : null)
   const days = calendarDays(month.getFullYear(), month.getMonth())
@@ -432,7 +434,9 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
         : await decideReagenda(token, id, decision)
       setNotice(result.estado === 'preparando'
         ? 'Aceptaste el cambio. Estamos preparando una conferencia nueva; la cita anterior sigue vigente por ahora.'
-        : decision === 'aceptar' ? 'El cambio quedó aceptado.' : 'Rechazaste la propuesta. La cita original se conserva.')
+                : decision === 'aceptar' ? 'El cambio quedó aceptado.' : kind === 'reagenda'
+          ? (() => { const message = rescheduleRejectionMessage({ ...result, estado: 'rechazada' }, appointments.find(cita => cita.id_cita === result.id_cita_original), zone); return [message.title, message.description, message.payment].filter(Boolean).join(' ') })()
+          : 'Rechazaste la propuesta de cita.')
       await onRefresh()
       await reloadWorkflows()
     } catch (failure) { setActionError(failure.message) }
@@ -627,13 +631,15 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
           return <article className="agenda-workflow-item" key={`reagenda-${item.id_reagenda}`}>
             <div className="agenda-workflow-title"><div><h3>{incoming ? 'Cambio propuesto por tu especialista' : 'Tu propuesta de cambio'}</h3>
               <p>{workflowTime(item.inicio_utc, zone)} · {item.modalidad === 'virtual' ? 'En línea' : 'Presencial'}</p></div>
-              <Status status={expiredRequest(item) ? 'vencida' : item.estado} />
+              {item.estado === 'rechazada' ? <span className="agenda-status">Cambio rechazado</span> : <Status status={expiredRequest(item) ? 'vencida' : item.estado} />}
             </div>
             <p className="agenda-muted">{specialist?.nombre || 'Consulta'} · Cita original {item.id_cita_original}</p>
+            <RescheduleRejectionNotice proposal={item} original={original} zone={zone} />
+            {actionable && <p className="agenda-field-hint">Al rechazar este cambio, la cita original se mantiene confirmada.</p>}
             {item.estado === 'pendiente' && <p className="agenda-field-hint">{actionable ? `Vence ${displayDeadline(item.solicitud_vence)}.` : 'El plazo terminó o el horario propuesto ya comenzó; la agenda actualizará su estado al procesar la solicitud.'}</p>}
             {actionable && <div className="agenda-inline-actions">
               <button type="button" className="agenda-primary" disabled={Boolean(actionBusy)} onClick={() => decideProposal(item.id_reagenda, 'aceptar', 'reagenda')}>Aceptar cambio</button>
-              <button type="button" className="agenda-outline" disabled={Boolean(actionBusy)} onClick={() => decideProposal(item.id_reagenda, 'rechazar', 'reagenda')}>Rechazar</button>
+              <button type="button" className="agenda-outline" disabled={Boolean(actionBusy)} onClick={() => decideProposal(item.id_reagenda, 'rechazar', 'reagenda')}>Rechazar cambio</button>
             </div>}
           </article>
         })}
@@ -652,6 +658,7 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
     {dialog?.kind === 'details' && selected && <Modal title="Detalles de la cita" onClose={close}>
       <div className="agenda-detail-summary"><div className="agenda-appointment-title"><SpecialtyIcon specialty={category(selected, specialists)} /><div><h3>{titleOf(selected, specialists)}</h3><p>{specialistOf(selected, specialists)?.nombre || 'Especialista no disponible'}</p></div></div><Status status={selected.estado} /></div>
       <AppointmentFacts appointment={selected} />
+      <RescheduleRejectionNotice proposal={rejectedChanges.find(item => item.id_cita_original === selected.id_cita)} original={selected} zone={zone} />
       <PaymentPanel key={`${selected.id_cita}:${token}`} appointment={selected} token={token} onRefresh={onRefresh} />
       {selected.estado === 'preparando' && <p className="agenda-muted">Estamos preparando tu conferencia. El horario está reservado; todavía no hay enlace.</p>}
       {selected.modalidad === 'virtual' && selected.estado === 'confirmada' && isUpcoming(selected) && <div className="agenda-detail-actions">

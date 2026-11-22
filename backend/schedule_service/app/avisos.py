@@ -91,7 +91,7 @@ async def destinatario(patient_id):
 
 def vigente(row):
     if row['tipo']=='cancelacion':
-        return row['estado_cita']=='cancelada' and not row['reagendada']
+        return row['estado_cita']=='cancelada' and not row['reagendada'] and not row.get('propuesta_descartada', False)
     return row['estado_cita']=='confirmada' and row['inicio']==row['fecha_inicio']
 
 
@@ -113,7 +113,8 @@ async def procesar(*, limite=8):
             row=(await db.execute(text("""SELECT a.id_aviso,a.id_cita,a.tipo,a.inicio,
                 c.id_paciente,c.estado AS estado_cita,c.fecha_inicio,c.modalidad,
                 c.fecha_inicio>statement_timestamp() AS futura,
-                EXISTS(SELECT 1 FROM public.reagenda_cita r WHERE r.id_cita_original=c.id_cita AND r.estado='aceptada') AS reagendada
+                EXISTS(SELECT 1 FROM public.reagenda_cita r WHERE r.id_cita_original=c.id_cita AND r.estado='aceptada') AS reagendada,
+                EXISTS(SELECT 1 FROM public.reagenda_cita r WHERE r.id_cita_propuesta=c.id_cita AND r.estado<>'aceptada') AS propuesta_descartada
                 FROM public.aviso_cita a JOIN public.cita c USING(id_cita)
                 WHERE a.estado='pendiente' ORDER BY a.id_aviso FOR UPDATE OF a SKIP LOCKED LIMIT 1"""))).mappings().one_or_none()
             if row is None:

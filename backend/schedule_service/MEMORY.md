@@ -1,5 +1,7 @@
 # Memoria: agenda
 ## Estado actual
+- 22 nov: rechazo de reagenda se distingue de cancelacion: aviso compartido con fecha y pago original, historial paciente y ultimo rechazo profesional. API agrega estado/horario/pago original al listado autorizado. 166 Python, 10 Node y navegador ambos perfiles PASS; sin migraciones, publicacion por develop.
+- Avisos de cancelacion: omitir alternativas de reagenda no aceptadas (rechazada/vencida/cancelada/fallida); el rechazo conserva cita/pago originales. No confundir una alternativa descartada con cancelar la cita.
 - 21 nov: avisos.py, preferencias por usuario y cola transaccional (024), integrados al job existente. Confirmacion/cancelacion/cambio/recordatorio, sin datos clinicos ni Meet en correo. Recuperacion revoca tokens anteriores via auth_db; 165 pruebas PASS. Migracion local y Neon; publicacion por develop.
 - 21 nov: 162 pruebas Python PASS con PostgreSQL temporal y Google simulado; 7 frontend PASS, interfaz 320/390/600/1440 px y navegador publico comprobados. Meet real con token organizador: una prueba sin invitados lista y retirada; no se ejecutaron pagos ni cambios de citas reales.
 - Produccion en internet: Vercel Services + seis bases Neon; codigo 23e2090, dominio nura-phi-orcin.vercel.app. Acceso, permisos, consultas y archivos verificados con APIs y tuneles locales apagados. Schedules 30 min activo (Hobby, jitter 15 min). SCHEDULE_DB_NAME=schedule_db_prueba, TLS directo y NullPool para locks; token OAuth privado en variable.

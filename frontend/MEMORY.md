@@ -1,5 +1,6 @@
 # Memoria: frontend
 
+- 22 nov: rechazo de reagenda se distingue de cancelacion: aviso compartido con fecha y pago original, historial paciente y ultimo rechazo profesional. API agrega estado/horario/pago original al listado autorizado. 166 Python, 10 Node y navegador ambos perfiles PASS; sin migraciones, publicacion por develop.
 - 22 nov: revisados calendarios de Antonio (a6beb8b/9008d76). Modelos 6+7 y navegadores 8+9 grupos PASS, Agenda 8 y lint/build PASS; no nuevas migraciones. Agenda local apagada se inicio manualmente junto a Vite; APIs reales 200. Publicacion mediante revision propia del propietario, sin reescribir autores. Ver docs/revision-calendarios/operacion.md.
 - 21 nov: TallerForm ordena costo/fechas de pago antes de fechas de actividad; fechas en vista previa y al editar. PagoActividad muestra apertura y bloquea comprobante anticipado. Lint/build y formulario 390/1440 px PASS; publicacion por develop.
 - 21 nov: Olvidaste tu contrasena abre recuperacion real; pagina de nueva contrasena maneja enlaces por fragmento, confirmacion y reapertura en la misma pestaña. Agenda guarda preferencias de correo y acepta ?cita= al iniciar sesion. Lint/build y 8 pruebas PASS; publicacion por develop.

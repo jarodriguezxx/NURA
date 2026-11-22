@@ -95,3 +95,19 @@ def verificar_avisos(test,client,config,headers):
             test.assertEqual(c.execute("SELECT count(*) FROM aviso_cita WHERE id_cita=%s AND tipo='cancelacion'",(original,)).fetchone()[0],0)
         before=len(sent);asyncio.run(run_workers(once));test.assertEqual(len(sent),before+1)
         test.assertIn('cambió',sent[-1][0]['subject'])
+
+        # Rechazar una alternativa nunca envia "Tu cita fue cancelada".
+        original_rechazo=nueva(8)
+        asyncio.run(run_workers(once))
+        before=len(sent)
+        with db() as c:
+            propuesta_rechazo=c.execute("""INSERT INTO cita(id_paciente,id_especialista,fecha_inicio,fecha_fin,modalidad,estado,ubicacion,direccion,solicitud_vence)
+              VALUES(83,31,'2088-02-02T12:00Z','2088-02-02T13:00Z','presencial','pendiente','Prueba','Direccion',now()+interval '1 hour') RETURNING id_cita""").fetchone()[0]
+            c.execute("INSERT INTO reagenda_cita(id_cita_original,id_cita_propuesta,solicitante,estado,creada_en) VALUES(%s,%s,'especialista','pendiente',now())",(original_rechazo,propuesta_rechazo))
+            c.execute("UPDATE cita SET estado='cancelada',solicitud_vence=NULL WHERE id_cita=%s",(propuesta_rechazo,))
+            c.execute("UPDATE reagenda_cita SET estado='rechazada' WHERE id_cita_propuesta=%s",(propuesta_rechazo,))
+        asyncio.run(run_workers(once))
+        test.assertEqual(len(sent),before)
+        with db() as c:
+            test.assertEqual(c.execute('SELECT estado FROM cita WHERE id_cita=%s',(original_rechazo,)).fetchone()[0],'confirmada')
+            test.assertEqual(c.execute("SELECT estado FROM aviso_cita WHERE id_cita=%s AND tipo='cancelacion'",(propuesta_rechazo,)).fetchone()[0],'omitido')
