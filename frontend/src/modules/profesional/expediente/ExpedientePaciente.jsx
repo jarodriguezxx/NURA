@@ -283,7 +283,7 @@ export default function ExpedientePaciente({ token, userId, initialVisitId = nul
                 onCreateRecord={() => setTab('Información')} />
             )}
             {tab === 'Resumen con IA' && (
-              <SummaryPanel key={userId} token={token} userId={userId} enabled={data.resumen_ia_activo} provider={data.resumen_ia_proveedor}
+              <SummaryPanel key={userId} token={token} userId={userId} enabled={data.resumen_ia_activo}
                 card={card} input={input} />
             )}
             {tab === 'Diario' && (
