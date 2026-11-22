@@ -20,3 +20,6 @@ El plan gratuito tiene cuotas; al agotarlas se informa sin contratar pagos. La c
 - Prueba de Groq real con texto ficticio; no enviar un expediente real para comprobar la conexion.
 
 La respuesta del proveedor nunca se registra en logs de la aplicacion. 429 indica cuota, 503 conexion/configuracion y 504 espera agotada. Ninguno debe guardar una nota parcial.
+
+## Resultado de publicacion (22 nov 2026)
+Codigo 20e29bc publicado en Produccion de NURA. Pagina y APIs principal/Agenda responden 200. Expediente autenticado confirma resumen_ia_activo=true y proveedor groq; solicitud sin sesion bloqueada. Bundle publico sin clave. Navegador publicado con fixtures 390/1440px PASS. La llamada real a Groq uso un texto ficticio, no un expediente real. No se guardaron notas ni resmenes en pacientes reales durante la prueba.
