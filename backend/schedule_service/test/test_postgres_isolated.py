@@ -88,6 +88,7 @@ class PostgreSQLIntegration(unittest.TestCase):
                 conn.execute((ROOT / "backend/migrations/018_schedule_cambios_franja.sql").read_text(encoding="utf-8"))
                 conn.execute((ROOT / "backend/migrations/019_schedule_pagos.sql").read_text(encoding="utf-8"))
                 conn.execute((ROOT / "backend/migrations/020_schedule_meet_fallido.sql").read_text(encoding="utf-8"))
+                conn.execute((ROOT / "backend/migrations/024_schedule_avisos.sql").read_text(encoding="utf-8"))
                 conn.execute("INSERT INTO public.tarifa_especialista (id_especialista, precio_centavos) "
                              "VALUES (31,0),(32,0)")
                 test_rows = conn.execute("SELECT reservable FROM public.franja_disponibilidad "
@@ -103,7 +104,7 @@ class PostgreSQLIntegration(unittest.TestCase):
                                 "docker-init/16-schedule_franjas_reservables.sql", "docker-init/17-schedule_contrapropuestas.sql",
                                  "docker-init/18-schedule_retiros_meet.sql", "docker-init/19-schedule_reagendas.sql",
                                  "docker-init/20-schedule_reagenda_virtual.sql", "docker-init/21-schedule_cambios_franja.sql",
-                                 "docker-init/22-schedule_pagos.sql", "docker-init/23-schedule_meet_fallido.sql"):
+                                 "docker-init/22-schedule_pagos.sql", "docker-init/23-schedule_meet_fallido.sql", "docker-init/27-schedule-avisos.sql"):
                     schema = (ROOT / archivo).read_text(encoding="utf-8")
                     conn.execute("\n".join(line for line in schema.splitlines() if not line.startswith("\\connect")))
                 self.assertIsNotNone(conn.execute(
@@ -376,6 +377,9 @@ class PostgreSQLIntegration(unittest.TestCase):
 
                 from test.pruebas_franjas_postgres import verificar_eliminacion_franjas
                 verificar_eliminacion_franjas(self, client, config, headers)
+
+                from test.pruebas_avisos_postgres import verificar_avisos
+                verificar_avisos(self, client, config, headers)
 
                 from test.pruebas_citas_postgres import verificar_visibilidad_profesional
                 verificar_visibilidad_profesional(self, client, config, headers)

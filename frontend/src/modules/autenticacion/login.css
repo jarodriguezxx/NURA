@@ -72,3 +72,7 @@
   position: relative;
   isolation: isolate;
 }
+.recovery-main { display: flex; justify-content: center; padding: 32px 20px 64px; }
+.recovery-main .login-card { width: min(100%, 560px); min-width: 0; }
+.recovery-link { text-decoration: none; margin-top: 24px; }
+@media (max-width: 680px) { .recovery-main { padding: 20px 12px 40px; } }

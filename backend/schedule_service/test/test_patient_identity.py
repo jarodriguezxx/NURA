@@ -50,7 +50,7 @@ class PatientIdentityTests(unittest.TestCase):
         response = self.request(token(sub="7", role="Paciente"))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"user_id": 7, "patient_id": 83})
-        self.assertEqual(self.auth.calls, [{"user_id": 7}])
+        self.assertEqual([call for call in self.auth.calls if call is not None], [{"user_id": 7}])
         self.assertEqual(self.patients.calls, [{"user_id": 7}])
 
     def test_missing_and_duplicate_links_fail_closed(self):

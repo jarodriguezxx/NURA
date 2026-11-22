@@ -11,7 +11,7 @@ import {
   statusLabel, todayKey,
 } from './agendaModel.js'
 import {
-  appointmentDetail, cancelAppointment, conference, createReagenda, decideCounterproposal,
+  getAppointmentNotices, saveAppointmentNotices, appointmentDetail, cancelAppointment, conference, createReagenda, decideCounterproposal,
   decideReagenda, getAppointmentPayment, getMeetRetirement, getReagendaSlots,
   listCounterproposals, listReagendas, listSlots, uploadAppointmentReceipt, virtualAccess,
 } from '../../../services/agenda.js'
@@ -309,7 +309,30 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
   const [availableDays, setAvailableDays] = useState(null)
   const [selectedDate, setSelectedDate] = useState(today)
   const [notice, setNotice] = useState('')
-  const [reminder, setReminder] = useState(true)
+  const [reminder, setReminder] = useState(null)
+  const [preferenceError, setPreferenceError] = useState('')
+  const [preferenceBusy, setPreferenceBusy] = useState(false)
+  useEffect(() => {
+    if (dialog?.kind !== 'preferences') return
+    let active = true
+    setReminder(null)
+    setPreferenceError('')
+    getAppointmentNotices(token).then(data => { if (active) setReminder(data.correo) })
+      .catch(failure => { if (active) setPreferenceError(failure.message) })
+    return () => { active = false }
+  }, [dialog?.kind, token])
+
+  async function guardarAvisos() {
+    if (preferenceBusy || reminder === null) return
+    setPreferenceBusy(true)
+    setPreferenceError('')
+    try {
+      await saveAppointmentNotices(token, reminder, zone || 'America/Mazatlan')
+      setNotice('Tus preferencias de avisos se guardaron.')
+      onDialog(null)
+    } catch (failure) { setPreferenceError(failure.message) }
+    finally { setPreferenceBusy(false) }
+  }
   const [detail, setDetail] = useState(null)
   const [detailError, setDetailError] = useState('')
   const [joinUrl, setJoinUrl] = useState('')
@@ -618,7 +641,7 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
       </div>}
     </section></>}
 
-    <div className="agenda-reminders"><span><IconBell size={22} stroke={1.5} aria-hidden="true" />Avisos: vista de ejemplo, sin envío de recordatorios.</span><button onClick={() => onDialog({ kind: 'preferences' })}>Preferencias de avisos <IconArrowRight size={17} aria-hidden="true" /></button></div>
+    <div className="agenda-reminders"><span><IconBell size={22} stroke={1.5} aria-hidden="true" />Confirmaciones, cambios y recordatorios de citas por correo.</span><button onClick={() => onDialog({ kind: 'preferences' })}>Preferencias de avisos <IconArrowRight size={17} aria-hidden="true" /></button></div>
 
     {dialog?.kind === 'book' && <Modal title="Agendar una cita" onClose={close}>
       {!zone || error ? <p className="agenda-form-error" role="alert">{error || 'Configura una zona horaria IANA para agendar.'}</p>
@@ -660,9 +683,11 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
       <div className="agenda-detail-footer"><button type="button" className="agenda-text-button" onClick={close}>Cerrar</button></div>
     </Modal>}
     {dialog?.kind === 'preferences' && <Modal title="Preferencias de avisos" onClose={close}>
-      <p className="agenda-muted">Vista de ejemplo: todavía no se envían recordatorios.</p>
-      <label className="agenda-checkbox"><input type="checkbox" checked={reminder} onChange={event => setReminder(event.target.checked)} />Recordarme mis próximas citas (solo en esta vista)</label>
-      <button className="agenda-primary agenda-full" onClick={close}>Listo</button>
+      <p className="agenda-muted">Recibe confirmaciones, cambios, cancelaciones y un recordatorio durante las 24 horas anteriores a tu cita. Los avisos se revisan cada 30 minutos y pueden tardar en llegar.</p>
+      {preferenceError && <p role="alert" className="agenda-form-error">{preferenceError}</p>}
+      {reminder === null && !preferenceError && <p role="status">Cargando tus preferencias…</p>}
+      <label className="agenda-checkbox"><input type="checkbox" checked={reminder ?? false} disabled={reminder === null || preferenceBusy} onChange={event => setReminder(event.target.checked)} />Recibir avisos de mis citas por correo</label>
+      <button className="agenda-primary agenda-full" onClick={guardarAvisos} disabled={reminder === null || preferenceBusy}>{preferenceBusy ? 'Guardando…' : 'Guardar preferencias'}</button>
     </Modal>}
   </div>
 }

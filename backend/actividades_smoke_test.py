@@ -36,7 +36,7 @@ def run():
                               "011_talleres_solicitudes.sql", "012_talleres_fichas.sql",
                               "013_talleres_comentarios.sql", "014_talleres_orden.sql", "017_actividades_tipo_cupos.sql",
                               "018_actividades_costo_acceso.sql", "019_actividades_reserva_pago.sql", "020_actividades_comprobantes.sql",
-                              "021_taller_dossier.sql"):
+                              "021_taller_dossier.sql", "025_actividades_fechas_pago.sql"):
                 conn.execute((BASE / "migrations" / migration).read_text(encoding="utf-8"))
             for activity_id, state, shift, capacity in ((10, "Publicado", 2, 5), (11, "Borrador", 2, 5),
                                                         (12, "Cerrado", 2, 5), (13, "Publicado", -2, 5),
@@ -67,7 +67,7 @@ def run():
                 assert set(catalog["actividades"][0]) == {"id", "nombre", "descripcion", "fecha_inicio",
                     "fecha_fin", "modalidad", "cupo_maximo", "palabras_clave", "lugares_disponibles", "inscrita", "solicitud",
                     "tipo_programa", "hora_inicio", "ponente", "numero_sesiones", "calendario", "precio_centavos", "sede",
-                    "reserva_pago_hasta", "precio_reservado_centavos"}
+                    "reserva_pago_hasta", "precio_reservado_centavos", "fecha_pago_inicio", "fecha_pago_fin"}
                 assert client.get(endpoint + "/proximas?q=Actividad%2010", headers=headers(1)).json()["total"] == 1
                 assert len(client.get(endpoint + "/proximas?limit=1&offset=1", headers=headers(1)).json()["actividades"]) == 1
                 assert client.get(endpoint + "/proximas?limit=0", headers=headers(1)).status_code == 422
@@ -252,6 +252,9 @@ def run():
                 assert free_approval.status_code == 200 and free_approval.json()["solicitud"] == "Aceptada"
                 enrolled = client.get(f"{workshops}/{free_id}", headers=headers(1))
                 assert enrolled.status_code == 200 and enrolled.json()["enlace"] == meeting
+
+                from pruebas_fechas_pago import verificar_fechas_pago
+                verificar_fechas_pago(client, headers, specialist, workshops, endpoint, config, name)
 
                 updated = client.patch(f"{workshops}/{id_mixed}", headers=specialist,
                                        json={"calendario": [{**schedule[1], "modalidad": "En línea"},

@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.cloud_jobs import router as cloud_jobs_router
+from app.avisos import router as avisos_router
 from app.database import get_db
 
 from fastapi import HTTPException
@@ -41,6 +42,7 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 app.include_router(cloud_jobs_router)
+app.include_router(avisos_router)
 app.include_router(franjas_router)
 app.include_router(horarios_router)
 app.include_router(especialistas_router)

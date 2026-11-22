@@ -1,5 +1,7 @@
 # Memoria: frontend
 
+- 21 nov: TallerForm ordena costo/fechas de pago antes de fechas de actividad; fechas en vista previa y al editar. PagoActividad muestra apertura y bloquea comprobante anticipado. Lint/build y formulario 390/1440 px PASS; publicacion por develop.
+- 21 nov: Olvidaste tu contrasena abre recuperacion real; pagina de nueva contrasena maneja enlaces por fragmento, confirmacion y reapertura en la misma pestaña. Agenda guarda preferencias de correo y acepta ?cita= al iniciar sesion. Lint/build y 8 pruebas PASS; publicacion por develop.
 ## Estado actual
 - Agenda paciente movil: pendientes accionables, proxima cita con detalles, calendario y dia seleccionado compacto. Escritorio conserva columnas; verificacion sintetica a 320/390/600/1440 px, acciones y permisos existentes conservados.
 - Diario: formulario de registro y confirmacion sin bloque introductorio; inicio sin bloque introductorio, dos tarjetas compactas completamente pulsables para registro e historial; contador conservado. Layout 320-1280 px y navegacion verificados con datos simulados; lint/build PASS.

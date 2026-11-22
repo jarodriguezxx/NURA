@@ -24,7 +24,7 @@ No restaurar Docker sobre Neon ni volver a desplegar una version que apunte a tu
 
 - Archivos en la nube: hasta 4 MiB; el limite se valida en navegador y servidor.
 - Los planes gratuitos tienen cuotas de uso; no se contrataron planes de pago.
-- Drive no tiene autorizacion real configurada: subida de materiales a Google Drive pendiente.
+- Drive real configurado y verificado: subida y descarga privadas de materiales comprobadas.
 - El resumen IA dependia de Ollama local y esta deshabilitado en la nube.
 - La configuracion y preparacion del acceso Google responden; el usuario debe completar un inicio Google interactivo para verificar su cuenta y consentimiento.
-- Los procesadores de recordatorios/Meet fueron invocados correctamente sin pendientes; la entrega de un nuevo correo y la creacion de un nuevo enlace se comprueban con una sesion real posterior.
+- Correo desde Vercel y Meet real comprobados con pruebas autorizadas. Los avisos de citas y la recuperacion reutilizan Gmail; migraciones 023/024/025 aplicadas antes de su publicacion.

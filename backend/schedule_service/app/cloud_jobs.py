@@ -4,8 +4,10 @@ import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.database import AsyncSessionLocal
+from app.avisos import procesar as procesar_avisos
 from app.google_calendar_auth import GoogleSetupError
 from app.google_meet import GoogleMeetClient, GoogleMeetError
 from app.meet_queue import ejecutar_pasada as preparar_meet
@@ -31,6 +33,10 @@ async def procesar_agenda(simular: bool = False):
             pendientes = (await db.execute(text("SELECT count(*) FROM public.cita WHERE estado='preparando'"))).scalar_one()
         return {"meet_pendientes": pendientes, "simulacion": True}
     try:
+        avisos = await procesar_avisos()
+    except (ValueError, SQLAlchemyError, OSError):
+        avisos = {'no_disponible': True}
+    try:
         cliente = GoogleMeetClient.desde_entorno()
     except (GoogleSetupError, GoogleMeetError):
         raise HTTPException(503, "Revisa la autorizacion privada de Calendar.") from None
@@ -43,4 +49,4 @@ async def procesar_agenda(simular: bool = False):
             retiros = await retirar_meet(AsyncSessionLocal, cliente)
     except (GoogleSetupError, GoogleMeetError):
         raise HTTPException(503, "Google no confirmo el procesamiento; se conserva la cola para revisar.") from None
-    return {"solicitudes_vencidas": len(vencidas), "pagos_vencidos": len(pagos), "cambios": cambios, "meet": meet, "retiros": retiros}
+    return {"avisos": avisos, "solicitudes_vencidas": len(vencidas), "pagos_vencidos": len(pagos), "cambios": cambios, "meet": meet, "retiros": retiros}

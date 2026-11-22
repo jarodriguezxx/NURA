@@ -27,7 +27,7 @@ COMENTARIO_MAX = 2000
 EXTENSIONES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".pdf": "application/pdf"}
 logger = logging.getLogger("nura.talleres")
 CAMPOS_PROGRAMA = ("tipo_programa", "numero_sesiones", "hora_inicio", "ponente", "calendario",
-                   "precio_centavos", "sede")
+                   "precio_centavos", "sede", "fecha_pago_inicio", "fecha_pago_fin")
 CAMPOS_PROGRAMA_PRIVADOS = ("enlace",)
 CAMPOS_TALLER = ("nombre", "descripcion", "palabras_clave", "fecha_inicio", "fecha_fin", "modalidad",
                  "cupo_maximo", "estado") + CAMPOS_PROGRAMA + CAMPOS_PROGRAMA_PRIVADOS
@@ -272,6 +272,18 @@ def _preparar_programa(campos, actual=None):
         inicio, fin = datos["fecha_inicio"], datos["fecha_fin"]
         if inicio and fin and fin < inicio:
             raise HTTPException(422, "La fecha de cierre debe ser igual o posterior a la de inicio.")
+    apertura, cierre = datos.get('fecha_pago_inicio'), datos.get('fecha_pago_fin')
+    if (datos.get('precio_centavos') or 0) <= 0:
+        if apertura or cierre or (actual and (actual.get('fecha_pago_inicio') or actual.get('fecha_pago_fin'))):
+            campos['fecha_pago_inicio'] = campos['fecha_pago_fin'] = None
+    else:
+        if bool(apertura) != bool(cierre):
+            raise HTTPException(422, 'Completa el inicio y la fecha límite de pago.')
+        if apertura and cierre < apertura:
+            raise HTTPException(422, 'La fecha límite de pago debe ser igual o posterior al inicio de pagos.')
+        primera = campos.get('fecha_inicio', datos.get('fecha_inicio'))
+        if cierre and primera and cierre > primera:
+            raise HTTPException(422, 'La fecha límite de pago no puede ser posterior al inicio de la actividad.')
     if "calendario" in campos:
         sesiones = []
         for sesion in calendario:
@@ -720,6 +732,10 @@ def _generar_dossier_pdf(taller, fichas, recursos, inscritas, solicitudes, evide
         linea_si("Ponente", taller["ponente"])
     linea_si("Modalidad", taller["modalidad"])
     linea_si("Cupo total", taller["cupo_maximo"])
+    linea("Costo por persona", _moneda(taller["precio_centavos"]))
+    if (taller['precio_centavos'] or 0) > 0:
+        linea_si('Inicio de pagos', taller.get('fecha_pago_inicio'), _fecha)
+        linea_si('Fecha límite de pago', taller.get('fecha_pago_fin'), _fecha)
     if not mixta:
         linea_si("Fecha de inicio" if varias_sesiones else "Fecha", taller["fecha_inicio"], _fecha)
         if varias_sesiones:
@@ -730,7 +746,7 @@ def _generar_dossier_pdf(taller, fichas, recursos, inscritas, solicitudes, evide
             linea_si("Sede o dirección", taller["sede"])
         else:
             linea_si("Enlace para inscritas", taller["enlace"])
-    linea("Costo por persona", _moneda(taller["precio_centavos"]))
+
     linea_si("Estado", taller["estado"])
 
     if mixta:
@@ -1140,6 +1156,19 @@ def _cupos_ocupados(conn, id_taller):
     ).fetchone()["n"]
 
 
+def _plazo_pago(conn, taller):
+    if taller.get('fecha_pago_fin'):
+        row = conn.execute("SELECT (%s::date::timestamp AT TIME ZONE 'America/Mazatlan') AS desde, "
+            "((%s::date+1)::timestamp AT TIME ZONE 'America/Mazatlan') AS hasta, "
+            "((%s::date+1)::timestamp AT TIME ZONE 'America/Mazatlan') > statement_timestamp() AS vigente",
+            (taller['fecha_pago_inicio'], taller['fecha_pago_fin'], taller['fecha_pago_fin'])).fetchone()
+        if not row['vigente']:
+            raise HTTPException(409, 'El periodo de pago de esta actividad ya terminó.')
+        return row['desde'], row['hasta']
+    row = conn.execute("SELECT statement_timestamp() + %s * interval '1 hour' AS hasta", (HORAS_RESERVA_PAGO,)).fetchone()
+    return None, row['hasta']
+
+
 def request_join(credentials, id_taller, *, upcoming_only=False):
     """A patient asks to enter a published course; the specialist decides later."""
     paciente = _paciente(credentials)
@@ -1167,6 +1196,8 @@ def request_join(credentials, id_taller, *, upcoming_only=False):
             if actual["estado"] == "Pendiente":
                 # Idempotent: the request is already waiting for a decision.
                 return {"solicitud": "Pendiente", "id": id_taller, "solicitada_en": actual["inscrita_en"]}
+        if (taller['precio_centavos'] or 0) > 0 and taller.get('fecha_pago_fin'):
+            _plazo_pago(conn, taller)
         if upcoming_only:
             today = conn.execute("SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mazatlan')::date AS hoy").fetchone()["hoy"]
             if taller["fecha_inicio"] is not None and taller["fecha_inicio"] < today:
@@ -1179,7 +1210,7 @@ def request_join(credentials, id_taller, *, upcoming_only=False):
                VALUES (%s, %s, 'Pendiente')
                ON CONFLICT (id_taller, id_paciente) DO UPDATE
                SET estado = 'Pendiente', inscrita_en = now(), inscrita_por = NULL,
-                   reserva_pago_hasta = NULL, precio_reservado_centavos = NULL,
+                   reserva_pago_hasta = NULL, pago_desde = NULL, precio_reservado_centavos = NULL,
                    comprobante_estado = NULL, comprobante_motivo = NULL, comprobante_nombre = NULL,
                    comprobante_mime = NULL, comprobante_archivo = NULL, comprobante_en = NULL
                RETURNING inscrita_en""",
@@ -1198,14 +1229,14 @@ def decide_request(credentials, id_taller, id_paciente, datos: SolicitudDecision
         if taller is None:
             raise HTTPException(404, "El taller ya no existe.")
         solicitud = conn.execute(
-            f"SELECT id_inscripcion, {ESTADO_SOLICITUD} AS estado, reserva_pago_hasta, precio_reservado_centavos "
+            f"SELECT id_inscripcion, {ESTADO_SOLICITUD} AS estado, reserva_pago_hasta, pago_desde, precio_reservado_centavos "
             "FROM public.taller_inscripcion i "
             "WHERE id_taller = %s AND id_paciente = %s",
             (id_taller, id_paciente),
         ).fetchone()
         if solicitud and solicitud["estado"] == "Pendiente de pago" and datos.accion == "aceptar":
             return {"solicitud": solicitud["estado"], "id": id_paciente,
-                    "reserva_pago_hasta": solicitud["reserva_pago_hasta"],
+                    "reserva_pago_hasta": solicitud["reserva_pago_hasta"], "pago_desde": solicitud["pago_desde"],
                     "precio_reservado_centavos": solicitud["precio_reservado_centavos"]}
         if solicitud is None or solicitud["estado"] != "Pendiente":
             raise HTTPException(404, "No hay una solicitud pendiente de esa paciente.")
@@ -1213,11 +1244,12 @@ def decide_request(credentials, id_taller, id_paciente, datos: SolicitudDecision
             if _cupos_ocupados(conn, id_taller) >= taller["cupo_maximo"]:
                 raise HTTPException(409, "Todos los lugares de esta actividad están confirmados o reservados.")
             if (taller["precio_centavos"] or 0) > 0:
+                desde, hasta = _plazo_pago(conn, taller)
                 reserva = conn.execute(
-                    "UPDATE public.taller_inscripcion SET reserva_pago_hasta = "
-                    "statement_timestamp() + %s * interval '1 hour', precio_reservado_centavos = %s, inscrita_por = %s "
-                    "WHERE id_inscripcion = %s RETURNING reserva_pago_hasta, precio_reservado_centavos",
-                    (HORAS_RESERVA_PAGO, taller["precio_centavos"], especialista["id_usuario"], solicitud["id_inscripcion"]),
+                    "UPDATE public.taller_inscripcion SET reserva_pago_hasta = %s, pago_desde = %s, "
+                    "precio_reservado_centavos = %s, inscrita_por = %s "
+                    "WHERE id_inscripcion = %s RETURNING reserva_pago_hasta, pago_desde, precio_reservado_centavos",
+                    (hasta, desde, taller["precio_centavos"], especialista["id_usuario"], solicitud["id_inscripcion"]),
                 ).fetchone()
                 return {"solicitud": "Pendiente de pago", "id": id_paciente, **reserva}
             inscritas = conn.execute(
