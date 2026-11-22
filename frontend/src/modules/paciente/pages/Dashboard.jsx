@@ -20,6 +20,7 @@ import PatientProfile from '../perfil/PatientProfile.jsx'
 import { updateProfile } from '../../../services/perfil.js'
 import MisTalleres from '../talleres/MisTalleres.jsx'
 import UpcomingActivities from '../actividades/UpcomingActivities.jsx'
+import CalendarioInicio from '../inicio/CalendarioInicio.jsx'
 import { agendaZone, bookAppointment, listAppointments, listSpecialists } from '../../../services/agenda.js'
 import ChatAssistant from '../../chatbot/ChatAssistant.jsx'
 
@@ -181,6 +182,18 @@ export default function Dashboard({ profile, onLogout, token }) {
               Agendar cita
             </button>
           </div>
+
+          <CalendarioInicio
+            token={token}
+            zone={zone}
+            appointments={appointments}
+            specialists={specialists}
+            loading={agendaLoading}
+            error={agendaError}
+            onRefresh={() => refreshAgenda()}
+            onGoAgenda={() => setSection('Agenda')}
+            onGoDiary={() => setSection('Diario')}
+          />
         </>
       )}
 

@@ -20,6 +20,7 @@ import PatientsSection from '../expediente/PatientsSection.jsx'
 import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
 import TalleresAdmin from '../talleres/TalleresAdmin.jsx'
 import ComunidadProfesional from '../gestion/ComunidadProfesional.jsx'
+import CalendarioProfesional from '../inicio/CalendarioProfesional.jsx'
 import { fetchWorkshops } from '../../../services/talleres.js'
 import { moderationSummary } from '../../../services/moderacion.js'
 import { agendaZone, listAppointments } from '../../../services/agenda.js'
@@ -209,6 +210,17 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
             </div>
             <IconSchool className="hidden h-24 w-24 shrink-0 text-[#7A426E]/50 lg:block" aria-hidden />
           </section>
+          <CalendarioProfesional
+            token={token}
+            zone={zone}
+            appointments={citas}
+            talleres={talleres}
+            loading={agendaLoading}
+            error={agendaError}
+            onRefresh={() => refreshAgenda()}
+            onGoAgenda={() => setSection('Agenda y Citas')}
+            onGoActividades={() => setSection('Actividades')}
+          />
           <p className={demoNoteClass}>Los cursos se guardan en PostgreSQL y las evidencias viven en Google Drive.</p>
         </>
       )}

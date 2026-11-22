@@ -21,6 +21,7 @@ import {
   submitActivity,
   updateEvidence,
 } from '../../../services/talleres.js'
+import { dateKey } from '../agenda/agendaModel.js'
 import ImagenArchivo from '../../../components/ImagenArchivo.jsx'
 import { chipConteo, chipDuracion, chipModalidad, chipPalabra } from '../../../components/chips.js'
 import SelectorArchivo from '../../../components/SelectorArchivo.jsx'
@@ -53,6 +54,13 @@ function Fecha(iso) {
   return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(anio, mes - 1, dia))
 }
 
+function FechaCorta(iso) {
+  if (!iso) return ''
+  const [anio, mes, dia] = String(iso).slice(0, 10).split('-').map(Number)
+  if (!anio) return ''
+  return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short' }).format(new Date(anio, mes - 1, dia))
+}
+
 function Cuándo(valor) {
   if (!valor) return ''
   const fecha = new Date(valor)
@@ -66,6 +74,9 @@ function textoBusqueda(valor = '') {
 
 function TarjetaActividad({ tallerItem, onAbrir }) {
   const terminado = tallerItem.estado === 'Cerrado'
+  const sesiones = [...(tallerItem.calendario || [])]
+    .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))
+  const proxima = sesiones.find(sesion => sesion.fecha >= dateKey(new Date()))
   return (
     <article className={card}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -88,6 +99,12 @@ function TarjetaActividad({ tallerItem, onAbrir }) {
           {Fecha(tallerItem.fecha_inicio)}{tallerItem.fecha_fin ? ` → ${Fecha(tallerItem.fecha_fin)}` : ''}
         </li>
         <li className={chipModalidad}>{tallerItem.modalidad}</li>
+        {sesiones.length > 0 && (
+          <li className={chipConteo}>
+            {sesiones.length} {sesiones.length === 1 ? 'sesión' : 'sesiones'}
+            {proxima ? ` · próxima ${FechaCorta(proxima.fecha)} · ${proxima.modalidad}` : ''}
+          </li>
+        )}
         <li className={chipConteo}>
           {tallerItem.actividades} fichas
         </li>

@@ -52,10 +52,10 @@ export function useActivitySessions(token, start, end) {
     day.push(session)
     byDate.set(session.fecha, day)
   }
-  return { byDate, error: current?.error }
+  return { byDate, error: current?.error, loading: !current }
 }
 
-function safeLink(value) {
+export function safeLink(value) {
   if (!value) return null
   try {
     const link = new URL(value)
