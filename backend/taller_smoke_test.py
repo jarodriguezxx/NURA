@@ -1259,5 +1259,85 @@ class TallerTests(unittest.TestCase):
         self.assertIsNone(fila["carpeta_drive_id"])
 
 
+    def test_delete_course_permissions_and_content(self):
+        specialist = self.especialista()
+        course = self.crear_taller(specialist)
+        activity = self.crear_actividad(specialist, course['id'])
+        patient = self.paciente()
+        path = f"/api/v1/workshops/{course['id']}"
+        self.assertEqual(self.client.delete(path).status_code, 401)
+        self.assertEqual(self.client.delete(path, headers=self.auth(patient)).status_code, 403)
+        resource = self.client.post(f"/api/v1/activities/{activity['id_actividad']}/resources/link",
+            json={'nombre':'Guia','url':'https://example.com/guia'}, headers=self.auth(specialist))
+        self.assertEqual(resource.status_code, 201, resource.text)
+        before_drive = list(self.drive.borrados)
+        deleted = self.client.delete(path, headers=self.auth(specialist))
+        self.assertEqual(deleted.status_code, 200, deleted.text)
+        self.assertEqual(deleted.json(), {'eliminado':True,'id':course['id']})
+        self.assertEqual(self.client.get(path, headers=self.auth(specialist)).status_code, 404)
+        self.assertEqual(self.client.delete(path, headers=self.auth(specialist)).status_code, 404)
+        self.assertEqual(self.drive.borrados, before_drive)
+        with connection() as conn:
+            self.assertEqual(conn.execute('SELECT count(*) AS n FROM taller_actividad WHERE id_taller=%s', (course['id'],)).fetchone()['n'],0)
+            self.assertEqual(conn.execute('SELECT count(*) AS n FROM taller_recurso WHERE id_actividad=%s', (activity['id_actividad'],)).fetchone()['n'],0)
+
+    def test_delete_course_preserves_requests_payment_and_evidence(self):
+        specialist, course, activity, patient = self.flujo()
+        path = f"/api/v1/workshops/{course['id']}"
+        for state in ['Pendiente','Aceptada','Rechazada']:
+            with connection() as conn:
+                conn.execute('UPDATE taller_inscripcion SET estado=%s, precio_reservado_centavos=10000 WHERE id_taller=%s', (state,course['id']))
+            response = self.client.delete(path, headers=self.auth(specialist))
+            self.assertEqual(response.status_code, 409, response.text)
+        with connection() as conn:
+            conn.execute("UPDATE taller_inscripcion SET estado='Aceptada' WHERE id_taller=%s", (course['id'],))
+        self.assertEqual(self.enviar(patient, activity['id_actividad']).status_code, 200)
+        self.assertEqual(self.client.delete(path+f"/participants/{self.id_paciente()}", headers=self.auth(specialist)).status_code,200)
+        response = self.client.delete(path, headers=self.auth(specialist))
+        self.assertEqual(response.status_code,409,response.text)
+        self.assertEqual(self.client.get(path, headers=self.auth(specialist)).status_code,200)
+
+    def test_delete_course_preserves_reminder_history(self):
+        specialist = self.especialista()
+        course = self.crear_taller(specialist)
+        self.paciente()
+        with connection() as conn:
+            conn.execute("CREATE TABLE IF NOT EXISTS taller_recordatorio (id_taller bigint REFERENCES taller(id_taller) ON DELETE CASCADE, id_paciente bigint REFERENCES usuario(id_usuario), inicio timestamptz NOT NULL, enviado_en timestamptz DEFAULT now(), estado text DEFAULT 'enviado', PRIMARY KEY(id_taller,id_paciente,inicio))")
+            conn.execute('INSERT INTO taller_recordatorio(id_taller,id_paciente,inicio) VALUES(%s,%s,now())',(course['id'],self.id_paciente()))
+        response = self.client.delete(f"/api/v1/workshops/{course['id']}",headers=self.auth(specialist))
+        self.assertEqual(response.status_code,409,response.text)
+        with connection() as conn:
+            self.assertEqual(conn.execute('SELECT count(*) AS n FROM taller_recordatorio WHERE id_taller=%s',(course['id'],)).fetchone()['n'],1)
+
+    def test_delete_course_waits_for_concurrent_history(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+        specialist = self.especialista()
+        self.paciente()
+        patient_id = self.id_paciente()
+        original = talleres_service._buscar_taller
+        for kind in ['solicitud','comentario']:
+            course = self.crear_taller(specialist)
+            activity = self.crear_actividad(specialist, course['id'],tipo='Chat',permite_archivo=False)
+            started = Event()
+            def signal(*args, **kwargs):
+                started.set()
+                return original(*args, **kwargs)
+            with connection() as conn:
+                if kind == 'solicitud':
+                    conn.execute("INSERT INTO taller_inscripcion(id_taller,id_paciente,estado) VALUES(%s,%s,'Pendiente')",(course['id'],patient_id))
+                else:
+                    conn.execute('INSERT INTO taller_comentario(id_actividad,id_autor,texto) VALUES(%s,%s,%s)',(activity['id_actividad'],patient_id,'Comentario ficticio'))
+                with patch.object(talleres_service, '_buscar_taller', side_effect=signal), ThreadPoolExecutor(max_workers=1) as pool:
+                    future = pool.submit(self.client.delete,f"/api/v1/workshops/{course['id']}",headers=self.auth(specialist))
+                    try:
+                        self.assertTrue(started.wait(10))
+                        self.assertFalse(future.done())
+                    finally:
+                        conn.commit()
+                    response = future.result(timeout=15)
+                self.assertEqual(response.status_code,409,response.text)
+
+
 if __name__ == "__main__":
     unittest.main()

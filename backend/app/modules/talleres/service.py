@@ -495,6 +495,37 @@ def preview_workshop(credentials, id_taller):
     })
 
 
+def delete_workshop(credentials, id_taller):
+    """Delete unused course content; retain Drive files reused by other editions."""
+    _especialista(credentials)
+    with connection() as conn:
+        taller = _buscar_taller(id_taller, conn, lock=True)
+        if taller is None:
+            raise HTTPException(404, "El curso ya no existe. Actualiza la lista de actividades.")
+        # Block FK inserts into activities while checking participant history.
+        conn.execute("SELECT id_actividad FROM public.taller_actividad "
+                     "WHERE id_taller = %s ORDER BY id_actividad FOR UPDATE", (id_taller,)).fetchall()
+        historial = conn.execute(
+            "SELECT EXISTS (SELECT 1 FROM public.taller_inscripcion WHERE id_taller = %s) "
+            "OR EXISTS (SELECT 1 FROM public.taller_evidencia e JOIN public.taller_actividad a "
+            "ON a.id_actividad = e.id_actividad WHERE a.id_taller = %s) "
+            "OR EXISTS (SELECT 1 FROM public.taller_comentario c JOIN public.taller_actividad a "
+            "ON a.id_actividad = c.id_actividad WHERE a.id_taller = %s) AS existe",
+            (id_taller, id_taller, id_taller),
+        ).fetchone()['existe']
+        # Legacy installations may not yet have reminders enabled.
+        if conn.execute("SELECT to_regclass('public.taller_recordatorio') AS tabla").fetchone()['tabla']:
+            historial = historial or conn.execute(
+                "SELECT EXISTS (SELECT 1 FROM public.taller_recordatorio WHERE id_taller = %s) AS existe",
+                (id_taller,),
+            ).fetchone()['existe']
+        if historial:
+            raise HTTPException(409, "Este curso tiene solicitudes o historial de participantes y no se puede eliminar. "
+                                     "Consérvalo cerrado para mantener su información.")
+        conn.execute("DELETE FROM public.taller WHERE id_taller = %s", (id_taller,))
+    return {"eliminado": True, "id": id_taller}
+
+
 def update_workshop(credentials, id_taller, datos: TallerUpdate):
     _especialista(credentials)
     campos = {nombre: valor for nombre, valor in datos.model_dump(exclude_unset=True).items()

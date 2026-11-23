@@ -1,5 +1,6 @@
 # Memoria: frontend
 
+- 22 nov: eliminar cursos sin historial mediante DELETE transaccional y confirmacion en tarjetas; bloquea solicitudes, pagos, evidencias, chat y recordatorios. Drive se conserva por archivos compartidos. Sin migraciones; 29 pruebas de cursos, smoke, lint/build y navegador 390/1440px PASS. Ver docs/eliminar-cursos/operacion.md.
 - 22 nov: por peticion del usuario retirado el recuadro de Groq del formulario; funcionamiento y revision previa conservados.
 - 22 nov: resumen IA preparado con Groq (GPT OSS 20B verificado en catalogo real), clave solo servidor, borrador revisable y sin guardado automatico; Ollama local conservado. 9 pruebas cloud, smoke/diary aislados, lint/build y navegador 390/1440px PASS. Sin migraciones; ver docs/resumen-ia-groq/operacion.md.
 - 22 nov: rechazo de reagenda se distingue de cancelacion: aviso compartido con fecha y pago original, historial paciente y ultimo rechazo profesional. API agrega estado/horario/pago original al listado autorizado. 166 Python, 10 Node y navegador ambos perfiles PASS; sin migraciones, publicacion por develop.

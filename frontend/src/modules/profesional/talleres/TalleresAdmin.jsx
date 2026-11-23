@@ -5,12 +5,14 @@ import {
   IconPlus,
   IconSchool,
   IconSearch,
+  IconTrash,
   IconUsersGroup,
 } from '@tabler/icons-react'
 import { fetchWorkshops } from '../../../services/talleres.js'
 import { chipConteo, chipDuracion, chipModalidad, chipPalabra } from '../../../components/chips.js'
 import { precioActividad } from '../../../components/precioActividad.js'
 import TallerDetalle from './TallerDetalle.jsx'
+import EliminarCursoDialog from './EliminarCursoDialog.jsx'
 import TallerForm, { TIPOS_PROGRAMA } from './TallerForm.jsx'
 
 const banner = 'rounded-[30px] bg-[#F1ECEF] p-6 sm:p-8'
@@ -40,6 +42,8 @@ function Fecha(iso) {
 export default function TalleresAdmin({ token }) {
   const [talleres, setTalleres] = useState(null)
   const [error, setError] = useState('')
+  const [eliminar, setEliminar] = useState(null)
+  const [aviso, setAviso] = useState('')
   const [q, setQ] = useState('')
   const [estado, setEstado] = useState('')
   const [tipo, setTipo] = useState('')
@@ -127,6 +131,14 @@ export default function TalleresAdmin({ token }) {
 
       {error && <p role="alert" className={errorClass}>{error}</p>}
 
+      {aviso && <p role="status" className="rounded-xl bg-[#F3F7E8] p-3 text-sm text-[#4C5C1B]">{aviso}</p>}
+      {eliminar && <EliminarCursoDialog token={token} taller={eliminar} onCancel={() => setEliminar(null)}
+        onDeleted={id => {
+          setTalleres(actuales => actuales?.filter(taller => taller.id !== id) ?? [])
+          setEliminar(null)
+          setAviso('Actividad eliminada correctamente.')
+          setRecargar(valor => valor + 1)
+        }} />}
       {talleres === null && <p className="text-sm text-[#766C72]">Cargando actividades…</p>}
 
       {!error && talleres !== null && resultados.length === 0 && (
@@ -189,6 +201,10 @@ export default function TalleresAdmin({ token }) {
                   <button type="button" className={actionLink + ' min-h-11'}
                     aria-label={'Editar datos de ' + taller.nombre} onClick={() => setForm({ taller })}>
                     <IconPencil size={15} aria-hidden /> Editar datos
+                  </button>
+                  <button type="button" className="inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-[#8B2C41] hover:underline"
+                    aria-label={'Eliminar ' + taller.nombre} onClick={() => { setAviso(''); setEliminar(taller) }}>
+                    <IconTrash size={15} aria-hidden /> Eliminar {taller.tipo_programa?.toLowerCase() || 'curso'}
                   </button>
                 </div>
               </article>

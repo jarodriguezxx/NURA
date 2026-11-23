@@ -28,6 +28,10 @@ export function updateWorkshop(token, id, datos) {
   return request(`/api/v1/workshops/${id}`, { method: 'PATCH', token, body: JSON.stringify(datos) })
 }
 
+export function deleteWorkshop(token, id) {
+  return request(`/api/v1/workshops/${id}`, { method: 'DELETE', token })
+}
+
 export function createActivity(token, idTaller, datos) {
   return request(`/api/v1/workshops/${idTaller}/activities`, { method: 'POST', token, body: JSON.stringify(datos) })
 }
