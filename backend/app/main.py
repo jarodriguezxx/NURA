@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 from app.cloud_jobs import router as cloud_jobs_router
+from app.modules.calendario.routes import router as calendar_router
 from app.modules.autenticacion.routes import router as auth_router
 from app.modules.diario.routes import router as diary_router
 from app.modules.diario.sharing import router as diary_sharing_router
@@ -31,6 +32,7 @@ app.add_middleware(CORSMiddleware, allow_origins=[
                    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
                    allow_headers=["Authorization", "Content-Type"])
 app.include_router(auth_router)
+app.include_router(calendar_router)
 app.include_router(cloud_jobs_router)
 app.include_router(diary_sharing_router)
 app.include_router(diary_router)

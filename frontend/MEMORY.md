@@ -1,5 +1,6 @@
 # Memoria: frontend
 
+- 22 nov: calendario personal por suscripcion privada iCalendar en perfil paciente (sin OAuth); firma revocable, citas confirmadas/cancelaciones, identidad auth->patients y datos minimos. 026 aplicada local/Neon tras respaldos; 9 pruebas aisladas, smoke/diary, lint/build y navegador 390/1440px PASS. Ver docs/calendario-personal/operacion.md.
 - 22 nov: eliminar cursos sin historial mediante DELETE transaccional y confirmacion en tarjetas; bloquea solicitudes, pagos, evidencias, chat y recordatorios. Drive se conserva por archivos compartidos. Sin migraciones; 29 pruebas de cursos, smoke, lint/build y navegador 390/1440px PASS. Ver docs/eliminar-cursos/operacion.md.
 - 22 nov: por peticion del usuario retirado el recuadro de Groq del formulario; funcionamiento y revision previa conservados.
 - 22 nov: resumen IA preparado con Groq (GPT OSS 20B verificado en catalogo real), clave solo servidor, borrador revisable y sin guardado automatico; Ollama local conservado. 9 pruebas cloud, smoke/diary aislados, lint/build y navegador 390/1440px PASS. Sin migraciones; ver docs/resumen-ia-groq/operacion.md.
