@@ -555,17 +555,6 @@ function RecordEditor({ token, userId, record, onSaved, onCancel, onReload }) {
           </label>
         </div>
       </details>
-      <details
-        className="mt-3 rounded-xl border border-[#ECE4E7] bg-[#FAF5F7] p-4"
-        onInvalid={(event) => { event.currentTarget.open = true }}
-      >
-        <summary className="cursor-pointer text-sm font-semibold text-[#581E4B]">
-          Mediciones adicionales
-        </summary>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {additionalMeasurements.map(renderMeasurement)}
-        </div>
-      </details>
       {error && (
         <div className="mt-4">
           <p role="alert" className="text-sm text-[#A02C41]">
