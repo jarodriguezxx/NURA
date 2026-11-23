@@ -5,9 +5,9 @@ const bubbles = [
   'left-[22%] bottom-[-180px] h-[480px] w-[480px] bubble-d',
 ]
 
-export default function FloatingBubbles() {
+export default function FloatingBubbles({ className = '' }) {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+    <div aria-hidden="true" className={`pointer-events-none absolute inset-0 -z-10 overflow-hidden ${className}`}>
       {bubbles.map((classes) => (
         <span
           key={classes}

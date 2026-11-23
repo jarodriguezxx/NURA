@@ -11,7 +11,6 @@ export default function LoginPage({ onLogin, onNavigate, onGoogleSession }) {
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const errorRef = useRef(null)
-  const [recoveryNotice, setRecoveryNotice] = useState(false)
 
   useEffect(() => {
     if (error) errorRef.current?.focus()
@@ -51,7 +50,7 @@ export default function LoginPage({ onLogin, onNavigate, onGoogleSession }) {
   }
 
   return <div className="login-page">
-    <FloatingBubbles />
+    <FloatingBubbles className="login-bubbles" />
     <header className="login-header">
       <a className="login-brand" href="/" onClick={onNavigate} aria-label="NURA, inicio"><BrandLogo decorative /><span>NURA</span></a>
       <a className="login-back" href="/" onClick={onNavigate}><IconArrowLeft size={17} aria-hidden="true" /> Volver al inicio</a>
@@ -60,7 +59,7 @@ export default function LoginPage({ onLogin, onNavigate, onGoogleSession }) {
     <main id="main-content" tabIndex={-1} className="login-main">
       <section className="login-welcome" aria-labelledby="login-welcome-title">
         <span className="login-eyebrow"><IconLeaf size={18} aria-hidden="true" /> TU ESPACIO, SIEMPRE CONTIGO</span>
-        <h1 id="login-welcome-title" tabIndex={-1}>De vuelta<br />a tu<br /><em>espacio seguro.</em></h1>
+        <h2 id="login-welcome-title">De vuelta<br />a tu<br /><em>espacio seguro.</em></h2>
         <p>Tu bienestar no expira: aquí te esperan tus citas, tu registro de bienestar y un acompañamiento humano, sin juicios.</p>
         <div className="login-promise">
           <span><IconHeartHandshake size={30} stroke={1.5} aria-hidden="true" /></span>
@@ -75,7 +74,7 @@ export default function LoginPage({ onLogin, onNavigate, onGoogleSession }) {
 
       <section className="login-card" aria-labelledby="login-title">
         <p className="login-card-eyebrow">TU BIENESTAR TE ESPERA</p>
-        <h2 id="login-title">Inicia sesión</h2>
+        <h1 id="login-title" tabIndex={-1}>Inicia sesión</h1>
         <p className="login-description">Nos alegra verte de nuevo. Retoma tu espacio cuando quieras.</p>
         <p className="login-demo-note">Usa el correo y la contraseña de tu cuenta NURA.</p>
 
@@ -161,10 +160,9 @@ export default function LoginPage({ onLogin, onNavigate, onGoogleSession }) {
               </span>
               Recordar mi correo
             </label>
-            <button className="login-forgot" type="button" aria-expanded={recoveryNotice} aria-controls="login-recovery-help" onClick={() => setRecoveryNotice(previous => !previous)}>¿Olvidaste tu contraseña?</button>
+            <a className="login-forgot" href="/recuperar-contrasena" onClick={onNavigate}>¿Olvidaste tu contraseña?</a>
           </div>
 
-          {recoveryNotice && <p id="login-recovery-help" className="login-hint" role="status">La recuperación de contraseña todavía no está disponible. Si creaste tu cuenta con Google, utiliza Continuar con Google.</p>}
 
           <button className="login-submit" type="submit" disabled={busy}>
             {busy ? 'Verificando…' : <>Iniciar sesión <IconArrowRight size={19} aria-hidden="true" /></>}

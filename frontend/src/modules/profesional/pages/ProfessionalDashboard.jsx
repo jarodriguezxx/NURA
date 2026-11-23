@@ -21,6 +21,7 @@ import PatientsSection from '../expediente/PatientsSection.jsx'
 import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
 import TalleresAdmin from '../talleres/TalleresAdmin.jsx'
 import ComunidadProfesional from '../gestion/ComunidadProfesional.jsx'
+import CalendarioProfesional from '../inicio/CalendarioProfesional.jsx'
 import { fetchWorkshops } from '../../../services/talleres.js'
 import { moderationSummary } from '../../../services/moderacion.js'
 import { agendaZone, listAppointments } from '../../../services/agenda.js'
@@ -48,7 +49,19 @@ const noteLabelClass = 'text-[10px] font-semibold tracking-[0.12em] text-[#61722
 export default function ProfessionalDashboard({ profile, onLogout, token }) {
   const { requestLeave } = useUnsavedChanges()
   const [section, setSectionDirect] = useState('Inicio')
-  function setSection(next) { if (next !== section) requestLeave(() => setSectionDirect(next)) }
+  const [appointmentRecord, setAppointmentRecord] = useState(null)
+  function setSection(next) {
+    if (next !== section) requestLeave(() => {
+      setAppointmentRecord(null)
+      setSectionDirect(next)
+    })
+  }
+  function openAppointmentRecord(cita) {
+    requestLeave(() => {
+      setAppointmentRecord({ userId: cita.id_usuario_paciente, visitId: cita.id_cita })
+      setSectionDirect('Pacientes')
+    })
+  }
   const [citas, setCitas] = useState([])
   const [chatMessages, setChatMessages] = useState([])
   const [agendaLoading, setAgendaLoading] = useState(true)
@@ -65,13 +78,18 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
   const [sobreOcupado, setSobreOcupado] = useState(false)
   const name = profile.nombre.split(' ')[0]
 
-  const refreshAgenda = useCallback(async () => {
+  const refreshAgenda = useCallback(async (quiet = false) => {
     if (!zone) { setAgendaError('El navegador no informó una zona horaria IANA.'); setAgendaLoading(false); return }
-    setAgendaLoading(true)
-    setAgendaError('')
-    try { setCitas((await listAppointments(token, zone)).citas) }
-    catch (failure) { setAgendaError(failure.message) }
-    finally { setAgendaLoading(false) }
+    if (quiet !== true) {
+      setAgendaLoading(true)
+      setAgendaError('')
+    }
+    try {
+      setCitas((await listAppointments(token, zone)).citas)
+      setAgendaError('')
+    } catch (failure) {
+      if (quiet !== true) setAgendaError(failure.message)
+    } finally { if (quiet !== true) setAgendaLoading(false) }
   }, [token, zone])
 
   useEffect(() => {
@@ -196,13 +214,27 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
             </div>
             <IconSchool className="hidden h-24 w-24 shrink-0 text-[#7A426E]/50 lg:block" aria-hidden />
           </section>
+          <CalendarioProfesional
+            token={token}
+            zone={zone}
+            appointments={citas}
+            talleres={talleres}
+            loading={agendaLoading}
+            error={agendaError}
+            onRefresh={() => refreshAgenda()}
+            onGoAgenda={() => setSection('Agenda y Citas')}
+            onGoActividades={() => setSection('Actividades')}
+          />
           <p className={demoNoteClass}>Los cursos se guardan en PostgreSQL y las evidencias viven en Google Drive.</p>
         </>
       )}
       {section === 'Agenda y Citas' && (
-        <ProfessionalAgenda citas={citas} token={token} zone={zone} loading={agendaLoading} error={agendaError} onRefresh={refreshAgenda} />
+        <ProfessionalAgenda citas={citas} token={token} zone={zone} loading={agendaLoading} error={agendaError} onRefresh={refreshAgenda}
+          onOpenRecord={profile.rol === 'Nutrióloga' ? openAppointmentRecord : undefined} />
       )}
-      {section === 'Pacientes' && <PatientsSection key={token} token={token} />}
+      {section === 'Pacientes' && <PatientsSection key={token} token={token} appointmentRecord={appointmentRecord} onBackToAgenda={() => {
+        setAppointmentRecord(null); setSectionDirect('Agenda y Citas')
+      }} />}
       {section === 'Actividades' && (
         <TalleresAdmin token={token} />
       )}

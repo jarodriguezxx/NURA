@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 from uuid import UUID
 
+import certifi
 import psycopg
 from psycopg.rows import dict_row
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -80,7 +81,9 @@ def database(name, error_message='No se pudo acceder al diario. Revisa PostgreSQ
     try:
         with psycopg.connect(host=os.getenv('DB_HOST', '127.0.0.1'), port=os.getenv('DB_PORT', '5433'),
                               user=os.getenv('DB_USER', 'admin'), password=os.getenv('DB_PASSWORD', ''),
-                              dbname=name, connect_timeout=5, row_factory=dict_row) as conn:
+                              dbname=name, connect_timeout=10, row_factory=dict_row,
+                              sslmode=os.getenv("DB_SSLMODE", "prefer"),
+                              sslrootcert=certifi.where() if os.getenv("DB_SSLMODE") in ("verify-ca", "verify-full") else None) as conn:
             yield conn
     except (psycopg.OperationalError, psycopg.ProgrammingError):
         raise HTTPException(503, error_message) from None

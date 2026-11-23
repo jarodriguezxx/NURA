@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useUnsavedChanges } from './components/UnsavedChanges.jsx'
 import HomePage from './modules/inicio/pages/HomePage.jsx'
 import LoginPage from './modules/autenticacion/pages/LoginPage.jsx'
+import RecoveryPage from './modules/autenticacion/pages/RecoveryPage.jsx'
 import RegisterPage from './modules/autenticacion/pages/RegisterPage.jsx'
 import Dashboard from './modules/paciente/pages/Dashboard.jsx'
 import ProfessionalDashboard from './modules/profesional/pages/ProfessionalDashboard.jsx'
@@ -26,7 +27,7 @@ export default function App() {
   }, [requestLeave])
 
   useEffect(() => {
-    document.title = path === '/' ? 'NURA · Nutrir mente y cuerpo' : path === '/registro' ? 'NURA · Crear cuenta' : path === '/mi-espacio' && session ? 'NURA · Mi espacio' : 'NURA · Iniciar sesión'
+    document.title = path === '/recuperar-contrasena' ? 'NURA · Recuperar acceso' : path === '/restablecer-contrasena' ? 'NURA · Nueva contraseña' : path === '/' ? 'NURA · Nutrir mente y cuerpo' : path === '/registro' ? 'NURA · Crear cuenta' : path === '/mi-espacio' && session ? 'NURA · Mi espacio' : 'NURA · Iniciar sesión'
   }, [path, session])
 
   useEffect(() => {
@@ -47,8 +48,9 @@ export default function App() {
 
   function navigate(next, replace = false) {
     window.history[replace ? 'replaceState' : 'pushState']({}, '', next)
-    pathRef.current = next
-    setPath(next)
+    const pathname = new URL(next, window.location.origin).pathname
+    pathRef.current = pathname
+    setPath(pathname)
     window.scrollTo(0, 0)
   }
 
@@ -68,7 +70,11 @@ export default function App() {
       request('/perfil', { token: result.access_token }), request('/health'),
     ])
     setSession({ profile, health, token: result.access_token, expiresAt: Date.now() + result.expires_in * 1000 })
-    navigate('/mi-espacio', true)
+    const activity = new URLSearchParams(window.location.search).get('actividad')
+    const activityId = Number(activity)
+    const citaId = Number(new URLSearchParams(window.location.search).get('cita'))
+    navigate(Number.isSafeInteger(citaId) && citaId > 0 ? '/mi-espacio?cita=' + citaId : Number.isSafeInteger(activityId) && activityId > 0
+      ? '/mi-espacio?actividad=' + activityId : '/mi-espacio', true)
   }
 
   function logout() {
@@ -80,6 +86,7 @@ export default function App() {
 
   let page
   if (path === '/') page = <HomePage onNavigate={onNavigate} />
+  else if (path === '/recuperar-contrasena' || path === '/restablecer-contrasena') page = <RecoveryPage key={path} reset={path === '/restablecer-contrasena'} onNavigate={onNavigate} />
   else if (path === '/registro') page = <RegisterPage onNavigate={onNavigate} onGoogleSession={completeSession} />
   else if (path === '/mi-espacio' && session) {
     const professional = session.profile.rol === 'Nutrióloga' || session.profile.rol === 'Psicóloga'

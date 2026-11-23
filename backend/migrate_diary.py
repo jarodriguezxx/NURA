@@ -14,6 +14,7 @@ def run():
                            (os.getenv('PATIENTS_DB_NAME', 'patients_db'), '008_expediente_paciente.sql'),
                            (os.getenv('PATIENTS_DB_NAME', 'patients_db'), '009_datos_generales.sql'),
                            (os.getenv('PATIENTS_DB_NAME', 'patients_db'), '010_valoracion_nutricional.sql'),
+                           (os.getenv('PATIENTS_DB_NAME', 'patients_db'), '021_expediente_agenda_origen.sql'),
                            (os.getenv('DIARY_DB_NAME', 'diary_db'), '004_diario.sql'),
                            (os.getenv('DIARY_DB_NAME', 'diary_db'), '006_diario_permisos.sql')]:
         with psycopg.connect(host=os.getenv('DB_HOST', '127.0.0.1'), port=os.getenv('DB_PORT', '5433'),

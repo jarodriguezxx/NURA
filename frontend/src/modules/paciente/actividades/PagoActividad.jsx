@@ -1,3 +1,4 @@
+import { uploadLimitMB } from '../../../services/uploadLimits.js'
 import { useEffect, useState } from 'react'
 import SelectorArchivo from '../../../components/SelectorArchivo.jsx'
 import { precioActividad } from '../../../components/precioActividad.js'
@@ -51,6 +52,7 @@ export default function PagoActividad({ token, actividad, onActualizado, onMyAct
   const esDemo = Boolean(transferencia && import.meta.env.DEV
     && transferencia.banco === 'Banco de prueba' && transferencia.titular === 'NURA Demostración')
   const puedeSubir = ['Pendiente de pago', 'Requiere otro comprobante'].includes(solicitud)
+  const pagoAbierto = pago.pago_abierto !== false
   return (
     <section className="grid items-start gap-4 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" aria-label="Pago de la actividad">
       <div className={card + ' space-y-4'}>
@@ -60,10 +62,11 @@ export default function PagoActividad({ token, actividad, onActualizado, onMyAct
         {pago.motivo && solicitud === 'Requiere otro comprobante' && (
           <p className="whitespace-pre-wrap break-words rounded-xl bg-lila-100 p-3 text-sm text-[#581E4B]">Motivo · {pago.motivo}</p>
         )}
-        {puedeSubir && (
+        {puedeSubir && !pagoAbierto && <p role="status" className="text-sm text-muted">El periodo de pago comienza el {new Date(pago.pago_desde).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Mazatlan' })} (hora de Mazatlán).</p>}
+        {puedeSubir && pagoAbierto && (
           <form onSubmit={enviar} className="space-y-3">
             <SelectorArchivo id="comprobante-actividad" archivo={archivo} onCambio={setArchivo}
-              etiqueta="Comprobante de transferencia" ayuda="PDF, JPG o PNG de hasta 10 MB."
+              etiqueta="Comprobante de transferencia" ayuda={`PDF, JPG o PNG de hasta ${uploadLimitMB()} MB.`}
               cargando={enviando} disabled={cargando} />
             <p className="text-sm text-muted">Si lo envías a tiempo, tu lugar sigue reservado durante la revisión.</p>
             <button type="submit" className={primary} disabled={!archivo || enviando || cargando}>

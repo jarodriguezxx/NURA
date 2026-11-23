@@ -1,4 +1,10 @@
+import { uploadLimitMB, uploadLimitBytes } from './uploadLimits.js'
 import { request } from './api.js'
+
+export function activityCalendar(token, desde, hasta) {
+  const params = new URLSearchParams({ desde, hasta })
+  return request('/api/v1/actividades/calendario?' + params, { token })
+}
 
 export function upcomingActivities(token, { q = '', offset = 0 } = {}) {
   const params = new URLSearchParams({ q, offset: String(offset) })
@@ -15,6 +21,7 @@ export function estadoPago(token, id) {
 }
 
 export function subirComprobante(token, id, archivo) {
+  if (archivo.size > uploadLimitBytes()) return Promise.reject(new Error(`El comprobante supera ${uploadLimitMB()} MB.`))
   const body = new FormData()
   body.append('archivo', archivo)
   return request('/api/v1/actividades/' + id + '/pago/comprobante', { token, body, method: 'POST', timeoutMs: 30000 })

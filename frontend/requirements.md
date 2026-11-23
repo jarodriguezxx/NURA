@@ -53,3 +53,61 @@ operativos ni modifica autenticación, dashboard u otros módulos.
 - `npm --prefix frontend run test:agenda`, `npm --prefix frontend run build` y
   `npm --prefix frontend run lint`.
 - Revisar el diff para no sobrescribir cambios paralelos. No hacer commit.
+
+## Detalles y seguimiento de citas profesionales
+
+- Mostrar los pendientes en una línea cuando la lista esté vacía, y distinguir solicitudes, reagendas y comprobantes cuando haya trabajo.
+- Mostrar la fecha en español y permitir consultar el pago, la modalidad y la reagenda desde el detalle.
+- Abrir Meet solo para citas virtuales confirmadas de la especialista asignada. Distinguir preparación, demora y fallo confirmado, e indicar el siguiente paso.
+
+## Disponibilidad reservable
+
+- La especialista y la paciente consultan el mismo cálculo de horas reservables de la API.
+
+## Citas y notas del expediente
+
+- La cita y sus notas comparten el detalle en el expediente. El formulario aparece dentro de Notas de esta cita y admite notas de seguimiento vinculadas antes de confirmar el pago.
+- Agenda abre el expediente de la paciente en la cita seleccionada. Las notas generales y de agendas anteriores permanecen disponibles.
+- La API principal y Agenda consultan la misma base de citas. Las notas distinguen su base de origen.
+
+## Sesiones de actividades en Agenda
+
+- Agenda muestra las sesiones programadas de la especialista que organiza y de la paciente con una inscripción confirmada. Los enlaces se entregan solo a estas cuentas.
+- La paciente puede identificar días con disponibilidad. Las agendas vuelven a consultar los estados en la pestaña activa sin cerrar los formularios de cita.
+
+## Secciones de la agenda profesional
+
+- Citas es la vista inicial y reúne pendientes, citas y sesiones de actividades.
+- Mi disponibilidad muestra las franjas guardadas y horas libres del día, con acceso desde Citas conservando la fecha.
+- Definir disponibilidad concentra la creación de franjas por fecha o semana, la tarifa y el consultorio.
+
+## Publicación en Vercel
+
+- El frontend Vite se despliega desde frontend y sus rutas de acceso y actividades cargan index.html al abrir enlaces directos.
+- Las direcciones públicas de las APIs se configuran con VITE_API_URL y VITE_AGENDA_URL.
+- Las credenciales de Gmail, PostgreSQL, Facebook y Google se guardan únicamente en el entorno del backend.
+- La publicación funcional depende de verificar acceso desde internet a las APIs y de estas a PostgreSQL.
+
+- La prueba publicada usa dos túneles HTTPS autorizados para las APIs locales. PostgreSQL y los procesos de Meet y correo siguen en el equipo.
+- Las APIs aceptan solo los orígenes exactos configurados y conservan los permisos por JWT.
+- Los túneles rápidos cambian de hostname cuando se reinician y requieren actualizar las URLs y volver a desplegar.
+
+## Cabecera de inicio en movil
+
+- Hasta 900 px, mostrar la marca y un boton de menu; desplegar enlaces y acceso sin desbordamiento horizontal.
+- Conservar navegacion de escritorio, cerrar al elegir un enlace y permitir Escape con retorno de foco.
+
+## Acceso compacto en movil
+
+- Hasta 680 px, mostrar directamente el formulario, ocultar la introduccion decorativa y conservar logo y regreso al inicio.
+- Mantener el diseno de escritorio, las opciones de acceso, validaciones y campos legibles sin desbordamientos.
+
+## Navegacion inferior movil
+
+- Mantener todas las secciones con botones de ancho fijo y etiquetas completas de hasta dos lineas, sin encimarlas.
+- Permitir desplazamiento horizontal visible y conservar seleccion, iconos y navegacion de escritorio.
+
+## Inicio compacto del diario
+
+- Retirar el bloque introductorio grande y presentar Registrar un momento y Mi historial como accesos compactos completos.
+- Conservar contador y estado del registro de hoy, apertura del formulario e historial y comportamiento de guardado.

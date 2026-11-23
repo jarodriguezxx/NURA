@@ -90,3 +90,16 @@
 .patient-profile select:focus { border-color: #7a426e; }
 @media (max-width: 1150px) { .profile-columns { grid-template-columns: minmax(0, 1fr); } .profile-identity { padding: 26px; } .profile-identity .profile-primary { width: auto; min-width: 190px; } .profile-identity-divider { width: min(100%, 360px); } }
 @media (max-width: 600px) { .profile-card { padding: 22px; } .profile-data, .profile-fields { grid-template-columns: minmax(0, 1fr); gap: 18px; } .profile-section-heading h2 { font-size: 21px; } .profile-save-bar > div { width: 100%; } .profile-save-bar button { flex: 1; } .profile-notice { align-items: start; } }
+
+/* Private calendar subscription: readable in narrow profile columns. */
+.profile-calendar { min-width: 0; border: 1px solid #ece4e7; border-radius: 15px; overflow: hidden; }
+.profile-calendar .profile-linked-account { border: 0; border-radius: 0; flex-wrap: wrap; }
+.profile-calendar-body { display: grid; min-width: 0; gap: 12px; padding: 0 16px 16px; font-size: 12px; line-height: 1.7; color: #766c72; }
+.profile-calendar-body label { font-weight: 600; color: #40373c; }
+.profile-calendar-body input { width: 100%; min-width: 0; padding: 10px; border: 1px solid #d6cdd3; border-radius: 10px; font-size: 12px; }
+.profile-calendar-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.profile-calendar-button { min-height: 44px; width: fit-content; max-width: 100%; padding: 10px 14px; border: 1px solid #581e4b; border-radius: 10px; color: #581e4b; font-size: 12px; cursor: pointer; }
+.profile-calendar-button:disabled { opacity: .6; cursor: wait; }
+.profile-calendar-error { color: #8b2c41; }
+.profile-calendar-body summary { cursor: pointer; color: #581e4b; font-weight: 600; }
+.profile-calendar-body details p { margin-top: 10px; }

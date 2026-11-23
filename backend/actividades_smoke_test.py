@@ -36,7 +36,7 @@ def run():
                               "011_talleres_solicitudes.sql", "012_talleres_fichas.sql",
                               "013_talleres_comentarios.sql", "014_talleres_orden.sql", "017_actividades_tipo_cupos.sql",
                               "018_actividades_costo_acceso.sql", "019_actividades_reserva_pago.sql", "020_actividades_comprobantes.sql",
-                              "021_taller_dossier.sql"):
+                              "021_taller_dossier.sql", "025_actividades_fechas_pago.sql"):
                 conn.execute((BASE / "migrations" / migration).read_text(encoding="utf-8"))
             for activity_id, state, shift, capacity in ((10, "Publicado", 2, 5), (11, "Borrador", 2, 5),
                                                         (12, "Cerrado", 2, 5), (13, "Publicado", -2, 5),
@@ -67,7 +67,7 @@ def run():
                 assert set(catalog["actividades"][0]) == {"id", "nombre", "descripcion", "fecha_inicio",
                     "fecha_fin", "modalidad", "cupo_maximo", "palabras_clave", "lugares_disponibles", "inscrita", "solicitud",
                     "tipo_programa", "hora_inicio", "ponente", "numero_sesiones", "calendario", "precio_centavos", "sede",
-                    "reserva_pago_hasta", "precio_reservado_centavos"}
+                    "reserva_pago_hasta", "precio_reservado_centavos", "fecha_pago_inicio", "fecha_pago_fin"}
                 assert client.get(endpoint + "/proximas?q=Actividad%2010", headers=headers(1)).json()["total"] == 1
                 assert len(client.get(endpoint + "/proximas?limit=1&offset=1", headers=headers(1)).json()["actividades"]) == 1
                 assert client.get(endpoint + "/proximas?limit=0", headers=headers(1)).status_code == 422
@@ -122,6 +122,20 @@ def run():
                 assert (workshop["fecha_inicio"], workshop["fecha_fin"]) == (first, second)
                 assert workshop["tipo_programa"] == "Taller"
                 id_mixed = workshop["id"]
+                calendar_path = f"{endpoint}/calendario?desde={first}&hasta={second}"
+
+                def activity_sessions(session):
+                    response = client.get(calendar_path, headers=session)
+                    assert response.status_code == 200, response.text
+                    return [row for row in response.json()["sesiones"] if row["id_actividad"] == id_mixed]
+
+                assert client.get(calendar_path).status_code == 401
+                assert client.get(endpoint + "/calendario?desde=2030-01-01&hasta=2030-03-01",
+                                  headers=specialist).status_code == 422
+                assert [row["fecha"] for row in activity_sessions(specialist)] == [first, second]
+                assert activity_sessions(specialist)[0]["enlace"] == meeting
+                assert not activity_sessions(headers(1))
+                assert not activity_sessions(headers(2))
                 published = client.get(endpoint + "/proximas", headers=headers(1)).json()["actividades"]
                 listing = next(item for item in published if item["id"] == id_mixed)
                 assert listing["calendario"] == public_schedule and listing["precio_centavos"] == 15050
@@ -140,6 +154,8 @@ def run():
                 assert sorted(result.status_code for result in approvals.values()) == [200, 409]
                 reserved = next(user for user, result in approvals.items() if result.status_code == 200)
                 waiting = 3 - reserved
+                assert not activity_sessions(headers(reserved))
+                assert not activity_sessions(headers(waiting))
                 reservation = approvals[reserved].json()
                 assert reservation["solicitud"] == "Pendiente de pago" and reservation["precio_reservado_centavos"] == 15050
                 assert approve(reserved).json() == reservation
@@ -217,6 +233,9 @@ def run():
                 assert [row["id"] for row in specialist_detail["participantes"]] == [waiting]
                 patient_activities = client.get(workshops, headers=headers(waiting)).json()
                 assert next(row for row in patient_activities if row["id"] == id_mixed)["inscrito"]
+                assert [row["fecha"] for row in activity_sessions(headers(waiting))] == [first, second]
+                assert activity_sessions(headers(waiting))[0]["enlace"] == meeting
+                assert not activity_sessions(headers(reserved))
 
                 free = client.post(workshops, headers=specialist, json={
                     "nombre": "Charla virtual", "tipo_programa": "Conferencia", "modalidad": "En línea",
@@ -233,6 +252,9 @@ def run():
                 assert free_approval.status_code == 200 and free_approval.json()["solicitud"] == "Aceptada"
                 enrolled = client.get(f"{workshops}/{free_id}", headers=headers(1))
                 assert enrolled.status_code == 200 and enrolled.json()["enlace"] == meeting
+
+                from pruebas_fechas_pago import verificar_fechas_pago
+                verificar_fechas_pago(client, headers, specialist, workshops, endpoint, config, name)
 
                 updated = client.patch(f"{workshops}/{id_mixed}", headers=specialist,
                                        json={"calendario": [{**schedule[1], "modalidad": "En línea"},

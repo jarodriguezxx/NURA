@@ -88,6 +88,30 @@ def verificar_pagos(test, client, config, headers, test_app):
     test.assertEqual(confirmed.status_code, 200, confirmed.text)
     test.assertEqual(confirmed.json()["estado"], "confirmada")
 
+    # La especialista propone cambiar una cita ya pagada; el paciente rechaza.
+    rejected = client.post(f'/api/agenda/citas/{cita}/reagendas', headers=especialista,
+                          json={'inicio_utc':'2050-01-11T09:00:00Z'})
+    test.assertEqual(rejected.status_code,201,rejected.text)
+    rejected_id = rejected.json()['id_reagenda']
+    discarded_id = rejected.json()['id_cita_propuesta']
+    decision = client.post(f'/api/agenda/reagendas/{rejected_id}/rechazar',headers=paciente)
+    test.assertEqual(decision.status_code,200,decision.text)
+    for identity in (paciente,especialista):
+        detail = client.get(f'/api/agenda/citas/{cita}?zona_horaria=UTC',headers=identity)
+        test.assertEqual(detail.status_code,200,detail.text)
+        test.assertEqual(detail.json()['estado'],'confirmada')
+        test.assertEqual(detail.json()['estado_pago'],'confirmado')
+        history = client.get('/api/agenda/reagendas',headers=identity).json()['reagendas']
+        change = next(item for item in history if item['id_reagenda']==rejected_id)
+        test.assertEqual(change['estado'],'rechazada')
+        test.assertEqual(change['estado_cita_original'],'confirmada')
+        test.assertEqual(change['pago_cita_original'],'confirmado')
+        test.assertIn('2050-01-10',change['inicio_cita_original'])
+    with psycopg.connect(dbname='nura_schedule_test_isolated', **config) as conn:
+        row = conn.execute('SELECT estado,estado_pago,precio_centavos,comprobante_version,comprobante_archivo FROM cita WHERE id_cita=%s',(cita,)).fetchone()
+        test.assertEqual(row,('confirmada','confirmado',15050,2,image))
+        test.assertEqual(conn.execute('SELECT estado,estado_pago FROM cita WHERE id_cita=%s',(discarded_id,)).fetchone(),('cancelada','no_requerido'))
+
     rescheduled = client.post(f"/api/agenda/citas/{cita}/reagendas", headers=paciente,
                               json={"inicio_utc": "2050-01-11T09:00:00Z"})
     test.assertEqual(rescheduled.status_code, 201, rescheduled.text)

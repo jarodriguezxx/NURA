@@ -14,10 +14,12 @@ const visitDate = (value) =>
       }).format(new Date(value))
 const states = { confirmada: 'Confirmada', pendiente: 'Pendiente', registrada: 'Registrada' }
 
-export default function PatientsSection({ token }) {
+export default function PatientsSection({ token, appointmentRecord, onBackToAgenda }) {
   const [selected, setSelected] = useState(null)
   const [search, setSearch] = useState('')
   const [order, setOrder] = useState('proxima')
+  if (appointmentRecord) return <ExpedientePaciente token={token} userId={appointmentRecord.userId}
+    initialVisitId={appointmentRecord.visitId} onBack={onBackToAgenda} backLabel="Volver a Agenda y Citas" />
   if (selected !== null)
     return (
       <ExpedientePaciente key={selected} token={token} userId={selected} onBack={() => setSelected(null)} />

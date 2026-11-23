@@ -100,3 +100,38 @@ export function displayDeadline(value) {
   if (Number.isNaN(date.getTime())) return ''
   return new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
+
+// Solo el ultimo cambio de cada cita, aunque la lista llegue sin ordenar.
+export function latestRejectedReschedules(items) {
+  const latest = new Map()
+  for (const item of items) {
+    const previous = latest.get(item.id_cita_original)
+    if (!previous || item.id_reagenda > previous.id_reagenda) latest.set(item.id_cita_original, item)
+  }
+  return [...latest.values()].filter(item => item.estado === 'rechazada')
+}
+
+export function rescheduleRejectionMessage(item, original, zone) {
+  if (!item || item.estado !== 'rechazada') return null
+  const matching = original?.id_cita === item.id_cita_original ? original : null
+  const state = matching?.estado ?? item.estado_cita_original
+  const start = matching?.inicio_utc ?? item.inicio_cita_original
+  const payment = matching?.estado_pago ?? item.pago_cita_original
+  let description = 'La propuesta fue rechazada. Consulta los detalles de tu cita original.'
+  if (state === 'confirmada') {
+    const date = new Date(start)
+    description = 'La cita original sigue confirmada.'
+    if (start && !Number.isNaN(date.getTime())) {
+      const label = new Intl.DateTimeFormat('es-MX', {
+        dateStyle: 'long', timeStyle: 'short', ...(zone ? { timeZone: zone } : {}),
+      }).format(date)
+      description = `La cita original sigue confirmada para el ${label} (${zone || 'hora local'}).`
+    }
+  } else if (state === 'cancelada' || state === 'completada') {
+    description = `La propuesta fue rechazada. La cita original ahora figura como ${statusLabel(state).toLowerCase()}.`
+  }
+  return {
+    title: 'Cambio de horario rechazado', description,
+    payment: state === 'confirmada' && payment === 'confirmado' ? 'El pago sigue confirmado en la cita original.' : '',
+  }
+}

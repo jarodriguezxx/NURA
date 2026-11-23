@@ -13,7 +13,6 @@ import {
 } from '@tabler/icons-react'
 import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
-import { pill as pillClass } from '../../../components/ui.js'
 import PatientAgenda from '../agenda/PatientAgenda.jsx'
 import CommunityFeed from '../comunidad/CommunityFeed.jsx'
 import { crearPublicacionesEjemplo } from '../comunidad/comunidadModel.js'
@@ -22,6 +21,7 @@ import PatientProfile from '../perfil/PatientProfile.jsx'
 import { updateProfile } from '../../../services/perfil.js'
 import MisTalleres from '../talleres/MisTalleres.jsx'
 import UpcomingActivities from '../actividades/UpcomingActivities.jsx'
+import CalendarioInicio from '../inicio/CalendarioInicio.jsx'
 import { agendaZone, bookAppointment, listAppointments, listSpecialists } from '../../../services/agenda.js'
 import ChatAssistant from '../../chatbot/ChatAssistant.jsx'
 
@@ -35,10 +35,6 @@ const sections = [
   { name: 'Asistente', icon: IconSparkles },
 ]
 
-const cardClass = 'nura-card p-6'
-const cardIconClass = 'flex size-11 items-center justify-center rounded-[14px] bg-lila-100 text-lila-700 dark:bg-[#3a2f4d] dark:text-[#e6d9f7]'
-const cardTitleClass = 'mt-5 text-[19px] font-medium leading-[1.25] text-ink'
-const actionClass = 'inline-flex items-center gap-2 pt-3 text-[13px] font-medium text-lila-500 hover:underline'
 const footerClass = 'mt-10 text-center text-xs text-muted'
 
 function DiaryHome({ entries, total, onRegister, onHistory }) {
@@ -46,46 +42,43 @@ function DiaryHome({ entries, total, onRegister, onHistory }) {
   const keyOf = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
   const registroHoy = entries.some(entry => entry.fecha.startsWith(keyOf(hoy)))
   return (
-    <>
-      <section className="relative overflow-hidden rounded-[30px] bg-[#F1ECEF] p-6 sm:p-8">
-        <div className="relative z-10 max-w-2xl">
-          <span className={pillClass}>Mi diario</span>
-          <h2 className="mt-4 font-serif text-3xl font-semibold leading-tight text-[#581E4B] sm:text-4xl">Escuchar mi día, un momento a la vez.</h2>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-[#6F636B]">
-            Registra cómo te sientes antes, durante y después de comer. Sin conteos, sin juicios: solo la amabilidad de observarte.
-          </p>
-        </div>
-        <IconHeart size={160} stroke={1} className="pointer-events-none absolute -bottom-6 -right-6 text-[#7A426E]/10" aria-hidden />
-      </section>
-      <div className="mt-5 grid gap-5 md:grid-cols-2">
-        <article className={cardClass}>
-          <span className={cardIconClass} aria-hidden="true"><IconHeart size={20} stroke={1.5} /></span>
-          <h3 className={cardTitleClass}>Registrar un momento</h3>
-          <p className="mt-2 text-sm leading-relaxed text-[#766C72]">
-            Un registro amable en 3 pasos: contexto, cómo llegaste y cómo te sentiste después.
-          </p>
-          <button className={actionClass} onClick={onRegister}>
-            Comenzar mi registro <IconArrowRight size={16} aria-hidden="true" />
-          </button>
-        </article>
-        <article className={cardClass}>
-          <span className={cardIconClass} aria-hidden="true"><IconChartLine size={20} stroke={1.5} /></span>
-          <h3 className={cardTitleClass}>Mi historial</h3>
-          <p className="mt-2 text-sm leading-relaxed text-[#766C72]">{total} {total === 1 ? 'registro' : 'registros'} en tu historial. {registroHoy ? 'Ya registraste hoy; tómate el día con calma.' : 'Hoy puede ser un buen momento para escribir.'}</p>
-
-          <button className={actionClass} onClick={onHistory}>
-            Ver mi historial <IconArrowRight size={16} aria-hidden="true" />
-          </button>
-        </article>
-      </div>
-
-    </>
+    <section aria-label="Opciones del diario" className="grid gap-3 sm:grid-cols-2 sm:gap-5">
+      <button type="button" onClick={onRegister} aria-labelledby="diary-register-option"
+        className="nura-card flex w-full items-center gap-4 p-5 text-left transition-colors hover:border-lila-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-lila-500">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-lila-100 text-lila-700 dark:bg-[#3a2f4d] dark:text-[#e6d9f7]" aria-hidden="true">
+          <IconHeart size={22} stroke={1.5} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span id="diary-register-option" className="block text-base font-semibold leading-snug text-ink">Registrar un momento</span>
+          <span className="mt-1 block text-sm leading-relaxed text-muted">Cómo te sientes antes y después de comer.</span>
+          <span className="mt-2 block text-sm font-medium text-lila-500">Comenzar mi registro</span>
+        </span>
+        <IconArrowRight className="shrink-0 text-lila-500" size={19} aria-hidden="true" />
+      </button>
+      <button type="button" onClick={onHistory} aria-labelledby="diary-history-option"
+        className="nura-card flex w-full items-center gap-4 p-5 text-left transition-colors hover:border-lila-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-lila-500">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-lila-100 text-lila-700 dark:bg-[#3a2f4d] dark:text-[#e6d9f7]" aria-hidden="true">
+          <IconChartLine size={22} stroke={1.5} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span id="diary-history-option" className="block text-base font-semibold leading-snug text-ink">Mi historial</span>
+          <span className="mt-1 block text-sm leading-relaxed text-muted">{total} {total === 1 ? 'registro guardado' : 'registros guardados'}{registroHoy ? ' · Ya registraste hoy.' : '.'}</span>
+          <span className="mt-2 block text-sm font-medium text-lila-500">Ver mi historial</span>
+        </span>
+        <IconArrowRight className="shrink-0 text-lila-500" size={19} aria-hidden="true" />
+      </button>
+    </section>
   )
 }
 
 export default function Dashboard({ profile, onLogout, token }) {
   const { requestLeave } = useUnsavedChanges()
-  const [section, setSectionDirect] = useState('Inicio')
+  const [actividadInicial, setActividadInicial] = useState(() => {
+    const id = Number(new URLSearchParams(window.location.search).get('actividad'))
+    return Number.isSafeInteger(id) && id > 0 ? id : null
+  })
+  const [citaInicial] = useState(() => { const id = Number(new URLSearchParams(window.location.search).get('cita')); return Number.isSafeInteger(id) && id > 0 ? id : null })
+  const [section, setSectionDirect] = useState(citaInicial ? 'Agenda' : actividadInicial ? 'Mis actividades' : 'Inicio')
   function setSection(next) { requestLeave(() => setSectionDirect(next)) }
   const [appointments, setAppointments] = useState([])
   const [specialists, setSpecialists] = useState([])
@@ -93,7 +86,7 @@ export default function Dashboard({ profile, onLogout, token }) {
   const [agendaLoading, setAgendaLoading] = useState(true)
   const [agendaError, setAgendaError] = useState('')
   const zone = agendaZone()
-  const [agendaDialog, setAgendaDialog] = useState(null)
+  const [agendaDialog, setAgendaDialog] = useState(() => citaInicial ? { kind: 'details', id: citaInicial } : null)
   const [publicaciones, setPublicaciones] = useState(crearPublicacionesEjemplo)
   const [patientDetails, setPatientDetails] = useState(() => ({
     nombre: profile.nombre, pseudonym: profile.pseudonimo || '', usePseudonym: profile.usar_pseudonimo ?? true,
@@ -103,18 +96,21 @@ export default function Dashboard({ profile, onLogout, token }) {
   const displayedProfile = { ...profile, nombre: patientDetails.nombre }
   const name = patientDetails.nombre.split(' ')[0]
 
-  const refreshAgenda = useCallback(async () => {
+  const refreshAgenda = useCallback(async (quiet = false) => {
     if (!zone) { setAgendaError('Tu navegador no informó una zona horaria IANA.'); return }
-    setAgendaLoading(true)
-    setAgendaError('')
+    if (quiet !== true) {
+      setAgendaLoading(true)
+      setAgendaError('')
+    }
     try {
       const [catalog, data] = await Promise.all([listSpecialists(token), listAppointments(token, zone)])
       setSpecialists(catalog.especialistas)
       setAppointments(data.citas)
+      setAgendaError('')
       return data.citas
     } catch (failure) {
-      setAgendaError(failure.message)
-    } finally { setAgendaLoading(false) }
+      if (quiet !== true) setAgendaError(failure.message)
+    } finally { if (quiet !== true) setAgendaLoading(false) }
   }, [token, zone])
 
   useEffect(() => {
@@ -157,7 +153,7 @@ export default function Dashboard({ profile, onLogout, token }) {
       )}
       title={section === 'Inicio' ? <>Hola, <em className="font-normal not-italic text-[#7A426E]">{name}.</em></> : section}
       description={
-        section === 'Inicio'
+        section === 'Diario' ? 'Elige qué quieres hacer.' : section === 'Inicio'
           ? ''
           : section === 'Mi perfil' ? 'Tu espacio, tus metas y tu manera de cuidarte.'
             : section === 'Mis actividades' ? 'Consulta tus inscripciones, materiales y evidencias.'
@@ -189,6 +185,18 @@ export default function Dashboard({ profile, onLogout, token }) {
               Agendar cita
             </button>
           </div>
+
+          <CalendarioInicio
+            token={token}
+            zone={zone}
+            appointments={appointments}
+            specialists={specialists}
+            loading={agendaLoading}
+            error={agendaError}
+            onRefresh={() => refreshAgenda()}
+            onGoAgenda={() => setSection('Agenda')}
+            onGoDiary={() => setSection('Diario')}
+          />
         </>
       )}
 
@@ -200,7 +208,14 @@ export default function Dashboard({ profile, onLogout, token }) {
         <UpcomingActivities token={token} profile={displayedProfile} onMyActivities={() => setSection('Mis actividades')} />
       )}
       {section === 'Mis actividades' && (
-        <MisTalleres token={token} onExplore={() => setSection('Actividades próximas')} />
+        <MisTalleres token={token} actividadInicial={actividadInicial}
+          onExplore={() => setSection('Actividades próximas')}
+          onAbrirListado={() => {
+            setActividadInicial(null)
+            const url = new URL(window.location.href)
+            url.searchParams.delete('actividad')
+            window.history.replaceState({}, '', url.pathname + url.search + url.hash)
+          }} />
       )}
       {section === 'Comunidad' && (
         <CommunityFeed

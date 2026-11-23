@@ -84,8 +84,11 @@ def comprobar_credencial(credentials):
 
 
 def cargar_token(path):
-    data = leer_json_privado(path)
-    if data.get("token_uri") != TOKEN_URI:
+    return credenciales_desde_datos(leer_json_privado(path))
+
+
+def credenciales_desde_datos(data):
+    if not isinstance(data, dict) or data.get("token_uri") != TOKEN_URI:
         raise GoogleSetupError("El token no corresponde al endpoint esperado de Google.")
     try:
         credentials = Credentials.from_authorized_user_info(data)

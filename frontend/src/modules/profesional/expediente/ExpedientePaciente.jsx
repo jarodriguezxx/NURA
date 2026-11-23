@@ -43,15 +43,18 @@ const measurementFields = [...basicMeasurements, ...additionalMeasurements]
 
 const states = {
   confirmada: 'Confirmada',
+  preparando: 'Preparando Meet',
+  pendiente_pago: 'Pendiente de pago',
   pendiente: 'Pendiente',
   cancelada: 'Cancelada',
   completada: 'Completada',
   registrada: 'Registrada'
 }
 
-export default function ExpedientePaciente({ token, userId, onBack }) {
+export default function ExpedientePaciente({ token, userId, initialVisitId = null, onBack, backLabel = 'Volver a pacientes' }) {
   const [data, setData] = useState(null)
-  const [tab, setTab] = useState('Información')
+  const [tab, setTab] = useState(initialVisitId ? 'Citas y notas' : 'Información')
+  const [visitToOpen, setVisitToOpen] = useState(initialVisitId)
   const [editing, setEditing] = useState(false)
   const [editingGeneral, setEditingGeneral] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -83,6 +86,7 @@ export default function ExpedientePaciente({ token, userId, onBack }) {
   function saved(result) {
     setData(result)
     setEditing(false)
+    if (visitToOpen && result.expediente) setTab('Citas y notas')
     requestAnimationFrame(() => document.getElementById('patient-record-title')?.focus())
     setMessage(
       result.ya_existia
@@ -97,7 +101,7 @@ export default function ExpedientePaciente({ token, userId, onBack }) {
         onClick={() => requestLeave(onBack)}
         className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#581E4B]"
       >
-        <IconArrowLeft size={18} aria-hidden /> Volver a pacientes
+        <IconArrowLeft size={18} aria-hidden /> {backLabel}
       </button>
       {loading ? (
         <p role="status">Consultando expediente…</p>
@@ -126,12 +130,11 @@ export default function ExpedientePaciente({ token, userId, onBack }) {
                 {!data.expediente && ' · Nuevo expediente'}
               </p>
             </header>
-            {data.expediente && (
               <nav
                 aria-label="Secciones del expediente"
                 className="flex flex-wrap gap-6 border-b border-[#ECE4E7]"
               >
-                {['Información', 'Consultas', 'Notas', 'Diario', 'Resumen con IA'].map((name) => (
+                {['Información', 'Citas y notas', ...(data.expediente ? ['Diario', 'Resumen con IA'] : [])].map((name) => (
                   <button
                     key={name}
                     type="button"
@@ -156,7 +159,6 @@ export default function ExpedientePaciente({ token, userId, onBack }) {
                   </button>
                 ))}
               </nav>
-            )}
             {message && (
               <p role="status" className="text-sm text-[#617223]">
                 {message}
@@ -275,10 +277,11 @@ export default function ExpedientePaciente({ token, userId, onBack }) {
                   ))}
               </>
             )}
-            {tab === 'Consultas' && (
-              <Consultations key={userId} token={token} userId={userId} patientName={data.paciente.nombre} />
+            {tab === 'Citas y notas' && (
+              <Consultations key={userId} token={token} userId={userId} patientName={data.paciente.nombre}
+                visitId={visitToOpen} onSelectVisit={setVisitToOpen} hasRecord={Boolean(data.expediente)}
+                onCreateRecord={() => setTab('Información')} />
             )}
-            {tab === 'Notas' && <Notes key={userId} token={token} userId={userId} />}
             {tab === 'Resumen con IA' && (
               <SummaryPanel key={userId} token={token} userId={userId} enabled={data.resumen_ia_activo}
                 card={card} input={input} />
@@ -600,11 +603,10 @@ const visitModality = {
   presencial: 'Presencial'
 }
 
-function Consultations({ token, userId, patientName }) {
-  const [selected, setSelected] = useState(null)
+function Consultations({ token, userId, patientName, visitId, onSelectVisit, hasRecord, onCreateRecord }) {
   const detailTrigger = useRef(null)
   function backToList() {
-    setSelected(null)
+    onSelectVisit(null)
     requestAnimationFrame(() => document.getElementById(`consultation-${detailTrigger.current}`)?.focus())
   }
   const [rows, setRows] = useState([])
@@ -629,6 +631,7 @@ function Consultations({ token, userId, patientName }) {
       active = false
     }
   }, [token, userId, retry])
+  const selected = rows.find((row) => row.id_cita === visitId)
   if (selected) {
     return (
       <ConsultationDetail
@@ -636,13 +639,17 @@ function Consultations({ token, userId, patientName }) {
         userId={userId}
         patientName={patientName}
         visit={selected}
+        hasRecord={hasRecord}
+        onCreateRecord={onCreateRecord}
         onBack={backToList}
       />
     )
   }
   return (
     <section className="space-y-4">
-      {loading && <p role="status">Consultando citas y consultas…</p>}
+      <h2 className="font-serif text-2xl font-semibold text-[#581E4B]">Citas y notas</h2>
+      {loading && <p role="status">Consultando citas…</p>}
+      {!loading && !error && visitId != null && <p role="status" className="text-sm">No encontramos esa cita en el expediente de esta paciente.</p>}
       {error && (
         <div>
           <p role="alert" className="text-sm text-[#A02C41]">
@@ -675,30 +682,33 @@ function Consultations({ token, userId, patientName }) {
             type="button"
             onClick={() => {
               detailTrigger.current = row.id_cita
-              setSelected(row)
+              onSelectVisit(row.id_cita)
             }}
             className="mt-3 min-h-11 rounded-xl border border-[#D6CDD3] px-4 text-sm font-semibold text-[#581E4B]"
           >
-            Ver detalle
+            Ver cita y notas
           </button>
         </article>
       ))}
+      {hasRecord && <details className={card}>
+        <summary className="cursor-pointer font-semibold text-[#581E4B]">Notas generales y de agendas anteriores</summary>
+        <IndependentNotes token={token} userId={userId} />
+      </details>}
     </section>
   )
 }
 
 const followUpLabels = ['Qué se revisó', 'Acuerdos con la paciente', 'Qué retomar en la próxima cita']
 
-function ConsultationDetail({ token, userId, patientName, visit, onBack }) {
+function ConsultationDetail({ token, userId, patientName, visit, hasRecord, onCreateRecord, onBack }) {
   const title = useRef(null)
-  const [editing, setEditing] = useState(false)
   const [saved, setSaved] = useState(false)
   const [history, setHistory] = useState({ notas: [], total: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   const { requestLeave } = useUnsavedChanges()
-  const canRecord = visit.estado === 'completada' || Boolean(visit.consulta_registrada)
+  const canRecord = visit.estado !== 'cancelada'
 
   useEffect(() => { title.current?.focus() }, [])
   useEffect(() => {
@@ -732,11 +742,11 @@ function ConsultationDetail({ token, userId, patientName, visit, onBack }) {
   return (
     <section className="space-y-5">
       <button type="button" onClick={() => requestLeave(onBack)} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#581E4B]">
-        <IconArrowLeft size={18} aria-hidden /> Volver a consultas
+        <IconArrowLeft size={18} aria-hidden /> Volver a citas y notas
       </button>
       <header>
         <h2 ref={title} tabIndex={-1} className="font-serif text-3xl font-semibold text-[#581E4B]">
-          Detalle de la consulta
+          Detalle de la cita
         </h2>
         <p className="mt-2 text-sm font-semibold">{patientName}</p>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#ECE4E7] bg-white px-4 py-3 text-sm">
@@ -746,33 +756,22 @@ function ConsultationDetail({ token, userId, patientName, visit, onBack }) {
           </span>
         </div>
       </header>
-      {editing ? (
-        <FollowUpForm
+      <section className="space-y-3" aria-labelledby="appointment-notes-title">
+        <h3 id="appointment-notes-title" className="font-serif text-xl font-semibold text-[#581E4B]">Notas de esta cita</h3>
+        {hasRecord && canRecord && <FollowUpForm
           token={token}
           userId={userId}
           visitId={visit.id_cita}
-          onCancel={() => {
-            setEditing(false)
-            requestAnimationFrame(() => document.getElementById('register-follow-up')?.focus())
-          }}
           onSaved={() => {
-            setEditing(false)
             setSaved(true)
             setRetry((value) => value + 1)
-            title.current?.focus()
           }}
-        />
-      ) : canRecord && (
-        <button id="register-follow-up" type="button" className="agenda-primary" onClick={() => {
-          setSaved(false)
-          setEditing(true)
-        }}>
-          Registrar seguimiento
-        </button>
-      )}
-      {saved && <p role="status" className="text-sm text-[#617223]">Seguimiento guardado.</p>}
-      <section className="space-y-3" aria-label="Notas de la consulta">
-        <h3 className="font-serif text-xl font-semibold text-[#581E4B]">Notas de la consulta</h3>
+        />}
+        {!hasRecord && canRecord && <div className="text-sm">
+          <p>Crea el expediente para guardar notas de esta cita.</p>
+          <button type="button" onClick={onCreateRecord} className="mt-2 font-semibold text-[#581E4B] underline">Crear expediente</button>
+        </div>}
+        {saved && <p role="status" className="text-sm text-[#617223]">Nota guardada en esta cita.</p>}
         {loading && <p role="status" className="text-sm">Consultando notas…</p>}
         {error && (
           <div>
@@ -783,7 +782,7 @@ function ConsultationDetail({ token, userId, patientName, visit, onBack }) {
           </div>
         )}
         {!loading && !error && !history.notas.length && (
-          <p className="text-sm text-[#766C72]">Esta consulta todavía no tiene notas.</p>
+          <p className="text-sm text-[#766C72]">Esta cita todavía no tiene notas.</p>
         )}
         {history.notas.map((note) => <NoteCard key={note.id_nota} note={note} />)}
         {history.notas.length < history.total && (
@@ -796,12 +795,12 @@ function ConsultationDetail({ token, userId, patientName, visit, onBack }) {
   )
 }
 
-function FollowUpForm({ token, userId, visitId, onCancel, onSaved }) {
+function FollowUpForm({ token, userId, visitId, onSaved }) {
   const [fields, setFields] = useState(['', '', ''])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const requestId = useRef(null)
-  const { requestLeave, setDirty } = usePendingChanges(fields.some(Boolean), busy)
+  const { setDirty } = usePendingChanges(fields.some(Boolean), busy)
 
   async function save(event) {
     event.preventDefault()
@@ -818,6 +817,8 @@ function FollowUpForm({ token, userId, visitId, onCancel, onSaved }) {
         id_cita: visitId,
         solicitud: requestId.current
       })
+      setFields(['', '', ''])
+      requestId.current = null
       setDirty(false)
       onSaved()
     } catch (failure) {
@@ -829,9 +830,8 @@ function FollowUpForm({ token, userId, visitId, onCancel, onSaved }) {
 
   return (
     <form onSubmit={save} className={card}>
-      <h3 className="font-serif text-xl font-semibold text-[#581E4B]">Registrar seguimiento</h3>
       {followUpLabels.map((label, index) => (
-        <div key={label} className="mt-4">
+        <div key={label} className="mt-4 first:mt-0">
           <label htmlFor={`follow-up-${index}`} className="text-sm font-semibold">
             {label}
           </label>
@@ -840,7 +840,6 @@ function FollowUpForm({ token, userId, visitId, onCancel, onSaved }) {
             rows={3}
             maxLength={1500}
             required={index === 0}
-            autoFocus={index === 0}
             disabled={busy}
             value={fields[index]}
             onChange={(event) => setFields(fields.map((value, position) =>
@@ -850,62 +849,51 @@ function FollowUpForm({ token, userId, visitId, onCancel, onSaved }) {
         </div>
       ))}
       {error && <p role="alert" className="mt-4 text-sm text-[#A02C41]">{error}</p>}
-      <div className="mt-6 flex flex-wrap justify-end gap-3">
-        <button type="button" disabled={busy} onClick={() => requestLeave(onCancel)} className="rounded-xl border border-[#D6CDD3] px-4 py-3 text-sm">
-          Cancelar
-        </button>
+      <div className="mt-4 flex justify-end">
         <button disabled={busy || !fields[0].trim()} className="agenda-primary">
-          {busy ? 'Guardando…' : 'Guardar seguimiento'}
+          {busy ? 'Guardando…' : 'Guardar nota'}
         </button>
       </div>
     </form>
   )
 }
 
-function NoteCard({ note }) {
+function NoteCard({ note, historical = false }) {
   return (
     <article className={card}>
       <p className="whitespace-pre-wrap text-sm">{note.texto}</p>
       <p className="mt-3 text-xs text-[#766C72]">
         {note.autor_nombre} · {dateLabel(note.creada_en)}
-        {note.id_cita && ` · Cita ${note.id_cita}`}
+        {note.id_cita && ` · Cita ${note.id_cita}${historical ? ' de una agenda anterior' : ''}`}
       </p>
     </article>
   )
 }
 
-function Notes({ token, userId }) {
+function IndependentNotes({ token, userId }) {
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
   const [loaded, setLoaded] = useState(false)
-  const [visits, setVisits] = useState([])
   const [text, setText] = useState('')
-  const [visitId, setVisitId] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [warning, setWarning] = useState('')
   const [retry, setRetry] = useState(0)
   const requestId = useRef(crypto.randomUUID())
-  const { setDirty } = usePendingChanges(Boolean(text || visitId), busy)
+  const { setDirty } = usePendingChanges(Boolean(text), busy)
   useEffect(() => {
     let active = true
     setLoading(true)
     setError('')
-    setWarning('')
-    Promise.allSettled([patientNotes(token, userId), patientAppointments(token, userId)]).then(
-      ([notes, appointments]) => {
+    patientNotes(token, userId, 0, null, true)
+      .then((result) => {
         if (!active) return
-        if (notes.status === 'fulfilled') {
-          setRows(notes.value.notas)
-          setTotal(notes.value.total)
-          setLoaded(true)
-        } else setError(notes.reason.message)
-        if (appointments.status === 'fulfilled') setVisits(appointments.value.citas)
-        else setWarning('La agenda no está disponible. Puedes guardar una nota general.')
-        setLoading(false)
-      }
-    )
+        setRows(result.notas)
+        setTotal(result.total)
+        setLoaded(true)
+      })
+      .catch((failure) => { if (active) setError(failure.message) })
+      .finally(() => { if (active) setLoading(false) })
     return () => {
       active = false
     }
@@ -918,13 +906,11 @@ function Notes({ token, userId }) {
     try {
       const note = await addPatientNote(token, userId, {
         texto: text,
-        id_cita: visitId ? Number(visitId) : null,
         solicitud: requestId.current
       })
       setRows((previous) => [note, ...previous.filter((row) => row.id_nota !== note.id_nota)])
       if (!rows.some((row) => row.id_nota === note.id_nota)) setTotal((value) => value + 1)
       setText('')
-      setVisitId('')
       setDirty(false)
       requestId.current = crypto.randomUUID()
     } catch (failure) {
@@ -937,7 +923,7 @@ function Notes({ token, userId }) {
     setBusy(true)
     setError('')
     try {
-      const data = await patientNotes(token, userId, rows.length)
+      const data = await patientNotes(token, userId, rows.length, null, true)
       setRows((previous) => [
         ...previous,
         ...data.notas.filter((note) => !previous.some((old) => old.id_nota === note.id_nota))
@@ -952,25 +938,7 @@ function Notes({ token, userId }) {
   return (
     <section className="space-y-5">
       <form onSubmit={save} className={card}>
-        <h2 className="font-serif text-xl font-semibold text-[#581E4B]">Agregar nota</h2>
-        <div className="mt-4">
-          <label htmlFor="record-note-visit" className="text-sm">
-            Consulta relacionada
-          </label>
-          <select
-            id="record-note-visit"
-            value={visitId}
-            onChange={(event) => setVisitId(event.target.value)}
-            className={input}
-          >
-            <option value="">Nota general</option>
-            {visits.map((visit) => (
-              <option key={visit.id_cita} value={visit.id_cita}>
-                {dateLabel(visit.fecha_inicio)}
-              </option>
-            ))}
-          </select>
-        </div>
+        <h3 className="font-serif text-xl font-semibold text-[#581E4B]">Agregar nota general</h3>
         <div className="mt-4">
           <label htmlFor="record-note" className="text-sm">
             Observaciones
@@ -989,11 +957,6 @@ function Notes({ token, userId }) {
           {busy ? 'Guardando…' : 'Guardar nota'}
         </button>
       </form>
-      {warning && (
-        <p role="status" className="text-sm text-[#766C72]">
-          {warning}
-        </p>
-      )}
       {error && (
         <div>
           <p role="alert" className="text-sm text-[#A02C41]">
@@ -1013,7 +976,7 @@ function Notes({ token, userId }) {
       {!loading && !error && !rows.length && (
         <p className="text-sm text-[#766C72]">Todavía no hay notas en este expediente.</p>
       )}
-      {rows.map((note) => <NoteCard key={note.id_nota} note={note} />)}
+      {rows.map((note) => <NoteCard key={note.id_nota} note={note} historical />)}
       {rows.length < total && (
         <button type="button" disabled={busy} onClick={more} className="agenda-primary">
           Cargar más notas

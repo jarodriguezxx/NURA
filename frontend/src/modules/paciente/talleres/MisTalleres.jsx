@@ -1,6 +1,7 @@
+import { uploadLimitMB } from '../../../services/uploadLimits.js'
 import CalendarioActividad from '../../../components/CalendarioActividad.jsx'
 import { precioActividad } from '../../../components/precioActividad.js'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   IconArrowLeft,
   IconEdit,
@@ -20,6 +21,7 @@ import {
   submitActivity,
   updateEvidence,
 } from '../../../services/talleres.js'
+import { dateKey } from '../agenda/agendaModel.js'
 import ImagenArchivo from '../../../components/ImagenArchivo.jsx'
 import { chipConteo, chipDuracion, chipModalidad, chipPalabra } from '../../../components/chips.js'
 import SelectorArchivo from '../../../components/SelectorArchivo.jsx'
@@ -52,6 +54,13 @@ function Fecha(iso) {
   return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(anio, mes - 1, dia))
 }
 
+function FechaCorta(iso) {
+  if (!iso) return ''
+  const [anio, mes, dia] = String(iso).slice(0, 10).split('-').map(Number)
+  if (!anio) return ''
+  return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short' }).format(new Date(anio, mes - 1, dia))
+}
+
 function Cuándo(valor) {
   if (!valor) return ''
   const fecha = new Date(valor)
@@ -65,6 +74,9 @@ function textoBusqueda(valor = '') {
 
 function TarjetaActividad({ tallerItem, onAbrir }) {
   const terminado = tallerItem.estado === 'Cerrado'
+  const sesiones = [...(tallerItem.calendario || [])]
+    .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))
+  const proxima = sesiones.find(sesion => sesion.fecha >= dateKey(new Date()))
   return (
     <article className={card}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -87,6 +99,12 @@ function TarjetaActividad({ tallerItem, onAbrir }) {
           {Fecha(tallerItem.fecha_inicio)}{tallerItem.fecha_fin ? ` → ${Fecha(tallerItem.fecha_fin)}` : ''}
         </li>
         <li className={chipModalidad}>{tallerItem.modalidad}</li>
+        {sesiones.length > 0 && (
+          <li className={chipConteo}>
+            {sesiones.length} {sesiones.length === 1 ? 'sesión' : 'sesiones'}
+            {proxima ? ` · próxima ${FechaCorta(proxima.fecha)} · ${proxima.modalidad}` : ''}
+          </li>
+        )}
         <li className={chipConteo}>
           {tallerItem.actividades} fichas
         </li>
@@ -201,17 +219,20 @@ function FilaEnvio({ token, envio, onCambio, cerrado = false }) {
   )
 }
 
-export default function MisTalleres({ token, onExplore }) {
+export default function MisTalleres({ token, onExplore, actividadInicial, onAbrirListado }) {
   const [talleres, setTalleres] = useState(null)
   const [vista, setVista] = useState('Vigentes')
   const [busqueda, setBusqueda] = useState('')
   const [tipo, setTipo] = useState('')
   const [error, setError] = useState('')
   const [exito, setExito] = useState('')
-  const [tallerId, setTallerId] = useState(null)
+  const [tallerId, setTallerId] = useState(actividadInicial ?? null)
   const [taller, setTaller] = useState(null)
   const [formulario, setFormulario] = useState(null) // { id_actividad, comentario, archivo }
   const [enviando, setEnviando] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const [actualizando, setActualizando] = useState(false)
+  const detalleVersion = useRef(0)
 
   useEffect(() => {
     let vigente = true
@@ -222,18 +243,40 @@ export default function MisTalleres({ token, onExplore }) {
   }, [token])
 
   useEffect(() => {
-    if (tallerId === null) { setTaller(null); return }
+    const version = ++detalleVersion.current
+    if (tallerId === null) { setTaller(null); setActualizando(false); return }
     let vigente = true
-    setTaller(null)
+    setTaller(actual => actual?.id === tallerId ? actual : null)
+    setActualizando(true)
     fetchWorkshop(token, tallerId)
-      .then(detalle => { if (vigente) { setTaller(detalle); setError('') } })
-      .catch(failure => { if (vigente) setError(failure.message) })
+      .then(detalle => { if (vigente && version === detalleVersion.current) { setTaller(detalle); setError('') } })
+      .catch(failure => { if (vigente && version === detalleVersion.current) setError(failure.message) })
+      .finally(() => { if (vigente && version === detalleVersion.current) setActualizando(false) })
     return () => { vigente = false }
-  }, [token, tallerId])
+  }, [token, tallerId, revision])
+
+  useEffect(() => {
+    if (tallerId === null || formulario || enviando || actualizando) return
+    function actualizarAlVolver() {
+      if (document.visibilityState === 'visible') setRevision(valor => valor + 1)
+    }
+    window.addEventListener('focus', actualizarAlVolver)
+    document.addEventListener('visibilitychange', actualizarAlVolver)
+    return () => {
+      window.removeEventListener('focus', actualizarAlVolver)
+      document.removeEventListener('visibilitychange', actualizarAlVolver)
+    }
+  }, [tallerId, formulario, enviando, actualizando])
 
   async function recargar() {
-    const detalle = await fetchWorkshop(token, tallerId)
-    setTaller(detalle)
+    const version = ++detalleVersion.current
+    setActualizando(true)
+    try {
+      const detalle = await fetchWorkshop(token, tallerId)
+      if (version === detalleVersion.current) setTaller(detalle)
+    } finally {
+      if (version === detalleVersion.current) setActualizando(false)
+    }
   }
 
   async function enviar(event, actividad) {
@@ -256,14 +299,31 @@ export default function MisTalleres({ token, onExplore }) {
     }
   }
 
+  function volverAlListado() {
+    setTallerId(null)
+    setError('')
+    setExito('')
+    onAbrirListado?.()
+  }
+
   if (tallerId !== null) {
-    if (!taller) return <p className="text-sm text-[#766C72]">{error || 'Cargando el curso…'}</p>
+    if (!taller) return <div className="space-y-3">
+      <button type="button" className={actionLink} onClick={volverAlListado}>Volver a mis actividades</button>
+      <p role={error ? 'alert' : 'status'} className="text-sm text-[#766C72]">{error || 'Cargando el curso…'}</p>
+      {error && <button type="button" className={ghost} disabled={actualizando} onClick={() => setRevision(valor => valor + 1)}>Actualizar contenido</button>}
+    </div>
     const cerrado = taller.estado === 'Cerrado'
     return (
       <div className="space-y-5">
-        <button type="button" onClick={() => { setTallerId(null); setError(''); setExito('') }} className={actionLink}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+        <button type="button" onClick={volverAlListado} className={actionLink}>
           <IconArrowLeft size={18} aria-hidden /> Volver a mis actividades
         </button>
+          <button type="button" className={ghost} disabled={actualizando || enviando || Boolean(formulario)}
+            onClick={() => setRevision(valor => valor + 1)}>
+            {actualizando ? 'Actualizando…' : 'Actualizar contenido'}
+          </button>
+        </div>
 
         <section className={banner}>
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -341,7 +401,7 @@ export default function MisTalleres({ token, onExplore }) {
                     <form onSubmit={event => enviar(event, actividad)} className="mt-4 grid gap-4 rounded-[16px] bg-[#FCFAF2] p-4">
                       <SelectorArchivo
                         id={`archivo-${actividad.id_actividad}`}
-                        etiqueta="Archivo (imagen PNG/JPG o PDF, hasta 10 MB)"
+                        etiqueta={`Archivo (imagen PNG/JPG o PDF, hasta ${uploadLimitMB()} MB)`}
                         archivo={formulario.archivo}
                         onCambio={archivo => setFormulario(previo => ({ ...previo, archivo }))}
                       />

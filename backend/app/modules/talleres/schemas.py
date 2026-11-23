@@ -27,6 +27,8 @@ class FechaPrograma(BaseModel):
 
 
 class DatosPrograma(BaseModel):
+    fecha_pago_inicio: date | None = None
+    fecha_pago_fin: date | None = None
     tipo_programa: TipoPrograma = "Curso"
     precio_centavos: int | None = Field(default=None, strict=True, ge=0, le=99_999_999)
     sede: str | None = Field(default=None, max_length=250)

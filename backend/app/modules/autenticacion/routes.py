@@ -150,3 +150,19 @@ def google_link_status(response: Response, credentials: HTTPAuthorizationCredent
 def google_link(datos: GoogleLinkRequest, request: Request, response: Response, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
     from .google_service import google_session
     return google_session(request, response, datos.credential, credentials, datos.password)
+
+
+from fastapi import BackgroundTasks
+from .schemas import RecoveryRequest, RecoveryReset
+
+@router.post('/auth/recuperar', status_code=202)
+def solicitar_recuperacion(datos: RecoveryRequest, background: BackgroundTasks, response: Response):
+    from .recovery import solicitar
+    response.headers['Cache-Control'] = 'no-store'
+    return solicitar(datos.correo, background)
+
+@router.post('/auth/restablecer')
+def restablecer_contrasena(datos: RecoveryReset, response: Response):
+    from .recovery import restablecer
+    response.headers['Cache-Control'] = 'no-store'
+    return restablecer(datos.token, datos.password)

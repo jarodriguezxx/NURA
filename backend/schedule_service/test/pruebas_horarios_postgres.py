@@ -51,6 +51,16 @@ def verificar_horarios(test, client, config, headers, test_app):
         test.assertEqual(response.status_code, 200, response.text)
         return response.json()["horarios"]
 
+    propios = "/api/agenda/horarios/propios"
+    period = {**params, "fecha_fin": "2030-07-14", "id_especialista": 32}
+    response = client.get(propios, params=period, headers=especialista)
+    test.assertEqual(response.status_code, 200, response.text)
+    test.assertEqual(response.json()["id_especialista"], 31)
+    test.assertEqual([datetime.fromisoformat(row["inicio_local"]).hour
+                      for row in response.json()["horarios"]], [12, 15, 16])
+    test.assertEqual(client.get(propios, params=params, headers=paciente).status_code, 403)
+    test.assertEqual(client.get(propios, params={**period, "fecha_fin": "2030-07-15"},
+                                headers=especialista).status_code, 422)
     rows = get()
     test.assertEqual([datetime.fromisoformat(row["inicio_local"]).hour for row in rows], [12, 16])
     test.assertTrue(all(set(row) == {"id_franja", "duracion_minutos", "modalidades", "ubicacion",

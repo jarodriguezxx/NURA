@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import HomeReviews from './HomeReviews.jsx'
 import BrandLogo from '../../../components/BrandLogo.jsx'
-import { IconArrowDown, IconArrowRight, IconChevronLeft, IconChevronRight, IconClock, IconHeartHandshake, IconPhone, IconPlant2, IconSparkles } from '@tabler/icons-react'
+import { IconArrowDown, IconArrowRight, IconChevronLeft, IconChevronRight, IconClock, IconHeartHandshake, IconMenu2, IconPhone, IconPlant2, IconSparkles, IconX } from '@tabler/icons-react'
 import '../home.css'
 
 const activities = [
@@ -87,6 +87,27 @@ function HomeGallery() {
 }
 
 export default function HomePage({ onNavigate }) {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuButton = useRef(null)
+
+  useEffect(() => {
+    if (!menuOpen) return
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') {
+        setMenuOpen(false)
+        menuButton.current?.focus()
+      }
+    }
+    const desktop = window.matchMedia('(min-width: 901px)')
+    const closeOnDesktop = () => { if (desktop.matches) setMenuOpen(false) }
+    document.addEventListener('keydown', closeOnEscape)
+    desktop.addEventListener('change', closeOnDesktop)
+    return () => {
+      document.removeEventListener('keydown', closeOnEscape)
+      desktop.removeEventListener('change', closeOnDesktop)
+    }
+  }, [menuOpen])
+
   return (
     <div className="nura-home">
       <header className="home-header home-shell">
@@ -94,6 +115,14 @@ export default function HomePage({ onNavigate }) {
           <BrandLogo className="home-brand-logo" decorative />
           <span>NURA<small>Nutrir mente y cuerpo</small></span>
         </a>
+        <button ref={menuButton} type="button" className="home-menu-toggle"
+          aria-expanded={menuOpen} aria-controls="home-navigation"
+          aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'} onClick={() => setMenuOpen(!menuOpen)}>
+          {menuOpen ? <IconX size={22} aria-hidden="true" /> : <IconMenu2 size={22} aria-hidden="true" />}
+          <span>Menú</span>
+        </button>
+        <div id="home-navigation" className={`home-menu${menuOpen ? ' is-open' : ''}`}
+          onClick={(event) => { if (event.target.closest('a')) setMenuOpen(false) }}>
         <nav aria-label="Secciones de la portada" className="home-nav">
           <a href="#actividades">Cursos y talleres</a>
           <a href="#nutriologa">Nutrición</a>
@@ -104,6 +133,7 @@ export default function HomePage({ onNavigate }) {
         <div className="home-account">
           <a className="home-button home-button-outline" href="/iniciar-sesion" onClick={onNavigate}>Iniciar sesión</a>
           <a className="home-button" href="/registro" onClick={onNavigate}>Crear cuenta</a>
+        </div>
         </div>
       </header>
 

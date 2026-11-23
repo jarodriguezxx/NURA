@@ -1,3 +1,5 @@
+\connect auth_db
+
 -- Existing nutritionist accounts already have the professional role.
 -- Complete missing profiles without reactivating profiles that were disabled.
 BEGIN;

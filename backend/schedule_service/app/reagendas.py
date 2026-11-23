@@ -242,6 +242,10 @@ async def listar_reagendas(identity: AgendaIdentity = Depends(agenda_identity),
     try:
         filas = (await db.execute(text(f"""
             SELECT r.id_reagenda,r.id_cita_original,r.id_cita_propuesta,r.solicitante,r.estado,r.creada_en,
+                   original.estado AS estado_cita_original,
+                   original.fecha_inicio AS inicio_cita_original,
+                   original.fecha_fin AS fin_cita_original,
+                   original.estado_pago AS pago_cita_original,
                    a.id_cambio,original.id_especialista,propuesta.modalidad,
                    propuesta.fecha_inicio AS inicio_utc,propuesta.fecha_fin AS fin_utc,
                    propuesta.solicitud_vence,propuesta.ubicacion,propuesta.direccion

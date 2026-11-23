@@ -9,6 +9,8 @@ from fastapi.middleware.cors import CORSMiddleware
 # importarse (p. ej. JWT_SECRET en app/modules/autenticacion/service.py).
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
+from app.cloud_jobs import router as cloud_jobs_router
+from app.modules.calendario.routes import router as calendar_router
 from app.modules.autenticacion.routes import router as auth_router
 from app.modules.diario.routes import router as diary_router
 from app.modules.diario.sharing import router as diary_sharing_router
@@ -24,10 +26,16 @@ from app.modules.chatbot.routes import router as chatbot_router
 
 
 app = FastAPI(title="NURA API", version="0.2.0")
-app.add_middleware(CORSMiddleware, allow_origins=[os.getenv("FRONTEND_ORIGIN", "http://localhost:5173").rstrip("/")], allow_credentials=True,
+app.add_middleware(CORSMiddleware, allow_origins=[
+                       origin.strip().rstrip("/")
+                       for origin in os.getenv("FRONTEND_ORIGINS", os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")).split(",")
+                       if origin.strip()
+                   ], allow_credentials=True,
                    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
                    allow_headers=["Authorization", "Content-Type"])
 app.include_router(auth_router)
+app.include_router(calendar_router)
+app.include_router(cloud_jobs_router)
 app.include_router(diary_sharing_router)
 app.include_router(diary_router)
 app.include_router(patients_router)

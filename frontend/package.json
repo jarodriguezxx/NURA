@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "oxlint src vite.config.js",
-    "test:agenda": "node --test tests/agenda.test.mjs"
+    "test:agenda": "node --test tests/agenda.test.mjs",
+    "test:inicio": "node --test tests/calendarioInicio.test.mjs",
+    "test:pro": "node --test tests/calendarioProfesional.test.mjs"
   },
   "engines": {
     "node": ">=22.22.0"

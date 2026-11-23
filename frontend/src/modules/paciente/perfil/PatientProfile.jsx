@@ -7,6 +7,7 @@ import ProfileAboutFields from '../../autenticacion/components/ProfileAboutField
 import PasswordChange from '../../autenticacion/components/PasswordChange.jsx'
 import AccountDelete from '../../autenticacion/components/AccountDelete.jsx'
 import GoogleAccountLink from '../../autenticacion/components/GoogleAccountLink.jsx'
+import CalendarSubscription from './CalendarSubscription.jsx'
 
 const suggestedGoals = ['Comer con más calma', 'Cuidar mi descanso', 'Conocer mis emociones']
 
@@ -156,11 +157,7 @@ export default function PatientProfile({ account, details, onSave, token, onAcco
             <p className="profile-muted">Conecta Google para entrar con el mismo correo de tu cuenta NURA.</p>
             <div className="profile-linked-accounts">
               <GoogleAccountLink token={token} email={account.correo} />
-              <div className="profile-linked-account">
-                <span className="profile-linked-logo" aria-hidden="true"><IconMail size={19} /></span>
-                <div><strong>Correo y calendario</strong><small>Sincronizar tus citas con tu calendario personal.</small></div>
-                <span className="profile-linked-status">Próximamente</span>
-              </div>
+              <CalendarSubscription key={account.correo} token={token} />
             </div>
           </section>
 

@@ -1,3 +1,5 @@
+\connect auth_db
+
 -- Specialist profiles, mandatory password change flag and dedicated admin account.
 BEGIN;
 CREATE TABLE IF NOT EXISTS public.especialistas (

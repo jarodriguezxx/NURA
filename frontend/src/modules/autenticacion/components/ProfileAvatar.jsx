@@ -1,10 +1,11 @@
+import { uploadLimitMB, uploadLimitBytes } from '../../../services/uploadLimits.js'
 import { useEffect, useId, useRef, useState } from 'react'
 import { IconPhoto, IconTrash, IconUser } from '@tabler/icons-react'
 import { fetchAvatarUrl, removeAvatar, uploadAvatar } from '../../../services/perfil.js'
 import './account.css'
 
 const TYPES = ['image/png', 'image/jpeg', 'image/webp']
-const MAX_BYTES = 6 * 1024 * 1024
+const MAX_BYTES = uploadLimitBytes(6)
 
 export default function ProfileAvatar({ token, nombre, hasAvatar, actions = false, onChanged }) {
   const [url, setUrl] = useState(null)
@@ -36,7 +37,7 @@ export default function ProfileAvatar({ token, nombre, hasAvatar, actions = fals
   async function subir(archivo) {
     setError('')
     if (!TYPES.includes(archivo.type)) { setError('Elige una imagen PNG, JPG o WebP.'); return }
-    if (archivo.size > MAX_BYTES) { setError('La imagen no debe superar 6 MB. Reduce su tamaño e intenta de nuevo.'); return }
+    if (archivo.size > MAX_BYTES) { setError(`La imagen no debe superar ${uploadLimitMB(6)} MB. Reduce su tamaño e intenta de nuevo.`); return }
     setBusy(true)
     try {
       const data = await uploadAvatar(token, archivo)

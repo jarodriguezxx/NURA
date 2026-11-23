@@ -1,10 +1,13 @@
 """Published activity catalogue and patient applications."""
-from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
+from datetime import date
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 
 from app.modules.autenticacion.service import security
 from app.modules.talleres.database import connection
 from app.modules.talleres.service import (
-    ESTADO_SOLICITUD, OCUPA_CUPO, RESERVA_PAGO_VIGENTE, _paciente, calendario_publico, request_join,
+    ESTADO_SOLICITUD, OCUPA_CUPO, RESERVA_PAGO_VIGENTE, SPECIALIST_TIPOS,
+    _cuenta, _paciente, calendario_publico, request_join,
 )
 from . import pagos
 
@@ -16,6 +19,44 @@ UPCOMING = """t.estado = 'Publicado'
 
 def patient_account(credentials=Depends(security)):
     return _paciente(credentials)
+
+
+@router.get("/calendario")
+def activity_calendar(response: Response, desde: date, hasta: date, credentials=Depends(security)):
+    response.headers["Cache-Control"] = "no-store"
+    if not 0 <= (hasta - desde).days < 42:
+        raise HTTPException(422, "Selecciona un período de hasta 42 días.")
+    account = _cuenta(credentials)
+    role = str(account["tipo"]).strip().lower()
+    if role not in SPECIALIST_TIPOS and role != "paciente":
+        raise HTTPException(403, "Esta cuenta no tiene un calendario de actividades.")
+    visibility = ("t.creada_por = %s" if role in SPECIALIST_TIPOS else """
+        EXISTS (SELECT 1 FROM public.taller_inscripcion i
+                WHERE i.id_taller = t.id_taller AND i.id_paciente = %s AND i.estado = 'Aceptada')
+    """)
+    with connection() as conn:
+        rows = conn.execute(f"""
+            SELECT t.id_taller AS id_actividad, t.nombre, t.tipo_programa,
+                   s.fecha, s.hora, s.modalidad, s.sede, s.enlace
+            FROM public.taller t
+            CROSS JOIN LATERAL (
+                SELECT item.fecha, item.hora, item.modalidad, item.sede, item.enlace
+                FROM jsonb_to_recordset(t.calendario)
+                    AS item(fecha date, hora time, modalidad text, sede text, enlace text)
+                UNION ALL
+                SELECT t.fecha_inicio, t.hora_inicio, t.modalidad, t.sede, t.enlace
+                WHERE t.calendario = '[]'::jsonb
+                  AND t.modalidad IN ('Presencial', 'En línea')
+                  AND coalesce(t.numero_sesiones, 1) = 1
+                  AND (t.fecha_fin IS NULL OR t.fecha_fin = t.fecha_inicio)
+            ) AS s
+            WHERE ({visibility})
+              AND s.fecha BETWEEN %s AND %s
+              AND (t.estado = 'Publicado' OR (t.estado = 'Cerrado'
+                   AND s.fecha < (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mazatlan')::date))
+            ORDER BY s.fecha, s.hora NULLS LAST, t.id_taller
+        """, (account["id_usuario"], desde, hasta)).fetchall()
+    return {"sesiones": rows}
 
 
 @router.get("/proximas")
@@ -34,7 +75,7 @@ def upcoming(response: Response, q: str = Query("", max_length=120),
         rows = conn.execute(
             f"""SELECT t.id_taller AS id, t.nombre, t.descripcion, t.fecha_inicio, t.fecha_fin,
                       t.modalidad, t.cupo_maximo, t.palabras_clave, t.tipo_programa,
-                      t.hora_inicio, t.ponente, t.numero_sesiones, t.calendario, t.precio_centavos, t.sede,
+                      t.hora_inicio, t.ponente, t.numero_sesiones, t.calendario, t.precio_centavos, t.sede, t.fecha_pago_inicio, t.fecha_pago_fin,
                       greatest(t.cupo_maximo - (SELECT count(*) FROM public.taller_inscripcion i
                         WHERE i.id_taller = t.id_taller AND {OCUPA_CUPO}), 0) AS lugares_disponibles,
                       coalesce(i.estado = 'Aceptada', false) AS inscrita,

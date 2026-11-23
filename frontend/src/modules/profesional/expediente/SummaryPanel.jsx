@@ -74,7 +74,7 @@ export default function SummaryPanel({ token, userId, enabled, card, input }) {
       </p>
       {!enabled ? (
         <p className="mt-4 rounded-xl bg-[#F1ECEF] p-3 text-sm">
-          Para usar esta función, activa el resumen con IA en la configuración local de NURA y abre Ollama.
+          El resumen con IA no está disponible por el momento. Puedes continuar registrando las notas de tus consultas.
         </p>
       ) : (
         <form className="mt-5" onSubmit={(event) => {

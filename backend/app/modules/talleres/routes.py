@@ -55,6 +55,11 @@ def vista_previa_taller(id_taller: int, credentials: HTTPAuthorizationCredential
     return service.preview_workshop(credentials, id_taller)
 
 
+@router.delete("/workshops/{id_taller}")
+def eliminar_taller(id_taller: int, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    return service.delete_workshop(credentials, id_taller)
+
+
 @router.patch("/workshops/{id_taller}")
 def editar_taller(id_taller: int, datos: TallerUpdate,
                   credentials: HTTPAuthorizationCredentials | None = Depends(security)):

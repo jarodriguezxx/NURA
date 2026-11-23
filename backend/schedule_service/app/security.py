@@ -56,11 +56,25 @@ def decode_user_token(credentials: HTTPAuthorizationCredentials | None) -> tuple
     return user_id, payload
 
 
+async def verificar_revocacion(db, user_id, payload):
+    try:
+        result = await db.execute(text("SELECT to_regclass('public.revocacion_sesion') IS NOT NULL AS present"))
+        row = result.mappings().one_or_none()
+        if row and row.get('present') is True:
+            result = await db.execute(text("SELECT desde FROM public.revocacion_sesion WHERE cuenta_tipo='usuario' AND cuenta_id=:id"), {'id':user_id})
+            revoked = result.mappings().one_or_none()
+            if revoked and (not isinstance(payload.get('iat'),(int,float)) or payload['iat'] <= revoked['desde'].timestamp()):
+                raise HTTPException(401, 'Sesión inválida o expirada', headers={'WWW-Authenticate':'Bearer'})
+    except (SQLAlchemyError, OSError):
+        raise HTTPException(503, 'No se pudo verificar la sesión.') from None
+
+
 async def specialist_identity(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
     db: AsyncSession = Depends(get_auth_db),
 ) -> Specialist:
     user_id, payload = decode_user_token(credentials)
+    await verificar_revocacion(db, user_id, payload)
 
     try:
         result = await db.execute(text("""
@@ -89,6 +103,7 @@ async def patient_identity(
 ) -> Patient:
     """Resuelve solo vínculos existentes e inequívocos; nunca crea pacientes."""
     user_id, payload = decode_user_token(credentials)
+    await verificar_revocacion(auth_db, user_id, payload)
     try:
         result = await auth_db.execute(text(
             "SELECT tipo FROM public.usuario WHERE id_usuario = :user_id"
@@ -121,6 +136,7 @@ async def agenda_identity(
 ) -> AgendaIdentity:
     """Resuelve paciente o especialista desde su registro; no confía en IDs enviados."""
     user_id, payload = decode_user_token(credentials)
+    await verificar_revocacion(auth_db, user_id, payload)
     try:
         result = await auth_db.execute(text("""
             SELECT u.tipo, e.id_especialista, e.estado

@@ -102,6 +102,7 @@ def run():
             legacy_record = conn.execute("INSERT INTO expediente(peso,razon_existir) VALUES (70,'Valor legado conservado') RETURNING id_expediente").fetchone()[0]
             conn.execute("INSERT INTO paciente(id_usuario,nombre,correo,id_expediente) VALUES (202,'Paciente B','b@example.invalid',%s)", (legacy_record,))
             conn.execute((base/'migrations/008_expediente_paciente.sql').read_text(encoding='utf-8'))
+            conn.execute((base/'migrations/021_expediente_agenda_origen.sql').read_text(encoding='utf-8'))
             conn.execute((base/'migrations/009_datos_generales.sql').read_text(encoding='utf-8'))
             conn.execute((base/'migrations/010_valoracion_nutricional.sql').read_text(encoding='utf-8'))
         with psycopg.connect(**config, dbname=names[2]) as conn:
@@ -288,6 +289,14 @@ def run():
         assert matching['total'] == 1 and matching['notas'][0]['id_nota'] == notes[0][1]['id_nota']
         assert call(note_query + str(visit_ids[2]), bearer=professional)[1]['total'] == 0
         assert call(note_query + str(visit_ids[0]), bearer=a)[0] == 403
+        with psycopg.connect(**config, dbname=names[1]) as conn:
+            conn.execute("""INSERT INTO public.expediente_nota
+                (id_expediente,id_autor,autor_nombre,id_cita,texto,solicitud)
+                SELECT id_expediente,id_autor,autor_nombre,id_cita,'Nota de la agenda anterior',%s
+                FROM public.expediente_nota WHERE id_nota=%s""", (uuid4(), notes[0][1]['id_nota']))
+        assert call(note_query + str(visit_ids[0]), bearer=professional)[1]['total'] == 1
+        legacy_notes = call('/pacientes/101/notas?independientes=true', bearer=professional)[1]
+        assert legacy_notes['total'] == 1 and legacy_notes['notas'][0]['texto'] == 'Nota de la agenda anterior'
         summary_url = '/pacientes/101/resumen-ia'
         day = (datetime.now(timezone.utc) - timedelta(hours=7)).date()
         period = {'desde': day.isoformat(), 'hasta': day.isoformat()}
@@ -309,7 +318,7 @@ def run():
         sources = json.loads(request['messages'][1]['content'])['registros']
         assert len(sources) == 1 and 'horarios de prueba' in sources[0]['texto']
         assert 'Paciente A' not in sources[0]['texto'] and 'a@example.invalid' not in sources[0]['texto']
-        assert call('/pacientes/101/notas', bearer=professional)[1]['total'] == 2
+        assert call('/pacientes/101/notas', bearer=professional)[1]['total'] == 3
         assert call('/pacientes/202/resumen-ia', period, professional)[0] == 422
         assert len(ollama_requests) == 1
         print('OK: borrador local, permisos, periodo, exclusión de otras notas y enmascaramiento.')

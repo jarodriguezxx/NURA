@@ -24,3 +24,58 @@ servicio de agenda; preservar los cambios de diseño existentes.
 - [x] Revisar accesibilidad de controles, mensajes y flujos de decisión; mantener
   estilos y navegación existentes.
 - [x] Actualizar `MEMORY.md` y revisar el diff. No commit.
+
+## Detalles y seguimiento de citas profesionales
+
+- [x] Compactar los pendientes y mostrar contadores por tipo.
+- [x] Añadir detalles de próxima cita con acciones según estado.
+- [x] Conectar Meet y mostrar el resultado de la preparación.
+- [x] Verificar compilacion, lint, pruebas de Agenda y el listado profesional en PostgreSQL.
+
+## Agenda profesional unificada
+
+- [x] Compartir el cálculo de horas libres con la agenda de pacientes y restringir la consulta profesional a la especialista autenticada.
+- [x] Unir calendario, detalle y edición de disponibilidad. Verificar la interfaz y el contrato de Agenda.
+
+## Citas y notas del expediente
+
+- [x] Unificar historial, detalle y notas del expediente.
+- [x] Conectar la cita profesional con el expediente y comprobar el guardado vinculado.
+
+## Sesiones de actividades en Agenda
+
+- [x] Consultar sesiones autorizadas y mostrarlas junto a las citas.
+- [x] Mostrar disponibilidad de la especialista seleccionada para la paciente y actualizar estados de Agenda.
+- [x] Comprobar visibilidad, transiciones de cita y pagos en PostgreSQL temporal.
+
+## Secciones de la agenda profesional
+
+- [x] Recuperar los tres accesos reutilizando el calendario y las acciones existentes.
+- [x] Conservar la fecha en los atajos entre citas, disponibilidad y alta de horarios.
+
+## Preparación para Vercel
+
+- [x] Agregar compilación Vite, resolución de rutas directas y cabeceras para ventanas de Google.
+- [ ] Definir y verificar la conexión entre la publicación y la base local.
+- [ ] Configurar URLs públicas de APIs y las autorizaciones de Google.
+- [ ] Publicar y probar acceso, actividades, citas y recordatorios desde el sitio público.
+
+## Cabecera de inicio en movil
+
+- [x] Agregar menu desplegable accesible para pantallas pequenas.
+- [x] Comprobar enlaces, teclado y ausencia de desbordamiento en movil y escritorio; ejecutar lint y build.
+
+## Acceso compacto en movil
+
+- [x] Adaptar el acceso para mostrar el formulario primero en telefono.
+- [x] Comprobar movil, escritorio, validacion, visibilidad de contrasena y navegacion; ejecutar lint/build.
+
+## Navegacion inferior movil
+
+- [x] Separar etiquetas y botones y permitir desplazamiento horizontal.
+- [x] Verificar tamanos de telefono, secciones largas y escritorio; ejecutar lint/build.
+
+## Inicio compacto del diario
+
+- [x] Retirar introduccion y reorganizar las opciones en tarjetas compactas accesibles.
+- [x] Comprobar movil/escritorio, registro e historial con datos simulados; ejecutar lint/build.
