@@ -1,0 +1,9 @@
+# Borrado de notas
+
+Citas y notas -> Ver cita y notas -> Borrar nota. Tambien aparece en Notas generales y de agendas anteriores. Solo se ofrece para notas de la nutriologa activa que es autora. La confirmacion muestra fecha/texto, Cancelar/Escape no escriben, un fallo conserva la tarjeta y no reintenta automaticamente. Despues de confirmar se actualizan filas y conteo sin perder una nota nueva sin enviar.
+
+DELETE /pacientes/{user_id}/notas/{note_id} requiere professional y limita la escritura por id_expediente e id_autor. Ausente o ajena 404, paciente/otra profesional 403, sin sesion 401. El marcador eliminada_en evita borrar fisicamente el contenido y conserva la clave de idempotencia. Repetir DELETE propio es idempotente; reenviar el POST con el UUID de una nota borrada devuelve 409 y no la resucita. Los listados, totales y summary_follow_ups excluyen notas marcadas. Los resumenes aprobados anteriormente no se reescriben.
+
+Instalacion: aplicar backend/migrations/027_expediente_notas_borrado.sql en patients_db. Docker nuevo ejecuta 30-expediente-notas-borrado.sql. Migracion aditiva aplicada local/Neon tras pg_dump y verificacion pg_restore --list el 23 nov 2026. Respaldos en carpeta privada NURA-secretos/backups/borrar-notas-*; registro privado borrar-notas-migracion.json. No se eliminaron ni marcaron notas reales para probar.
+
+Verificacion: diary_smoke_test.py con cuatro bases temporales (cita/general, autoria y paciente cruzados, contadores, repeticion de DELETE, rechazo de POST antiguo y exclusion del resumen IA). smoke_test.py, lint/build. borrarNota.browser.cjs intercepta todas las APIs con datos ficticios y prueba 390/1440px, cancelacion/Escape, fallo, exito, autora y conservacion de borrador. No usar notas reales para pruebas destructivas. Docker Desktop se inicio para estas pruebas; no se reactivaron workers de Meet/correo.

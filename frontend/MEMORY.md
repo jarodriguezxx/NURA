@@ -1,5 +1,6 @@
 # Memoria: frontend
 
+- 23 nov: Borrar nota con confirmacion en citas/generales para la autora activa. Borrado logico excluye listados/IA y bloquea reenvio UUID; DELETE propio idempotente. 027 aplicada local/Neon con respaldo, diary/smoke, lint/build y navegador 390/1440px PASS. Ver docs/borrar-notas/operacion.md.
 - 23 nov: retirado el bloque Mediciones adicionales del formulario de expediente por solicitud del usuario; peso, estatura, fecha e historial existente conservados.
 - 22 nov: calendario personal por suscripcion privada iCalendar en perfil paciente (sin OAuth); firma revocable, citas confirmadas/cancelaciones, identidad auth->patients y datos minimos. 026 aplicada local/Neon tras respaldos; 9 pruebas aisladas, smoke/diary, lint/build y navegador 390/1440px PASS. Ver docs/calendario-personal/operacion.md.
 - 22 nov: eliminar cursos permite rechazos sin rastros de pago/reserva/comprobante ni inscrita_por; cualquier otro historial protege. Mis actividades actualiza fichas Activa (incluida vista previa) por boton/foco sin perder envio abierto. 32 pruebas cursos, smoke, lint/build y navegador PASS. Sin migraciones; ver docs/actualizacion-fichas/operacion.md.

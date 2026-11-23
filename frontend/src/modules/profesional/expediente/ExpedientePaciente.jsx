@@ -11,6 +11,7 @@ import {
 } from '../../../services/pacientes.js'
 import SharedDiary from './SharedDiary.jsx'
 import SummaryPanel from './SummaryPanel.jsx'
+import DeleteNoteButton from './DeleteNoteButton.jsx'
 
 const card = 'rounded-2xl border border-[#ECE4E7] bg-white p-5 sm:p-7'
 const input = 'mt-2 block w-full rounded-xl border border-[#D6CDD3] bg-white p-3 text-sm text-[#40373C]'
@@ -692,6 +693,7 @@ const followUpLabels = ['Qué se revisó', 'Acuerdos con la paciente', 'Qué ret
 function ConsultationDetail({ token, userId, patientName, visit, hasRecord, onCreateRecord, onBack }) {
   const title = useRef(null)
   const [saved, setSaved] = useState(false)
+  const [noteNotice, setNoteNotice] = useState('')
   const [history, setHistory] = useState({ notas: [], total: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -753,6 +755,7 @@ function ConsultationDetail({ token, userId, patientName, visit, hasRecord, onCr
           visitId={visit.id_cita}
           onSaved={() => {
             setSaved(true)
+            setNoteNotice('')
             setRetry((value) => value + 1)
           }}
         />}
@@ -773,7 +776,14 @@ function ConsultationDetail({ token, userId, patientName, visit, hasRecord, onCr
         {!loading && !error && !history.notas.length && (
           <p className="text-sm text-[#766C72]">Esta cita todavía no tiene notas.</p>
         )}
-        {history.notas.map((note) => <NoteCard key={note.id_nota} note={note} />)}
+        {noteNotice && <p role="status" className="text-sm text-[#617223]">{noteNotice}</p>}
+        {history.notas.map((note) => <NoteCard key={note.id_nota} token={token} userId={userId} note={note}
+          onDeleted={id => {
+            setHistory(previous => ({notas: previous.notas.filter(item => item.id_nota !== id), total: Math.max(0, previous.total-1)}))
+            setSaved(false)
+            setNoteNotice('Nota borrada.')
+            setRetry(value => value+1)
+          }} />)}
         {history.notas.length < history.total && (
           <button type="button" disabled={loading} onClick={more} className="agenda-primary">
             Cargar más notas
@@ -847,7 +857,7 @@ function FollowUpForm({ token, userId, visitId, onSaved }) {
   )
 }
 
-function NoteCard({ note, historical = false }) {
+function NoteCard({ token, userId, note, onDeleted, historical = false }) {
   return (
     <article className={card}>
       <p className="whitespace-pre-wrap text-sm">{note.texto}</p>
@@ -855,12 +865,15 @@ function NoteCard({ note, historical = false }) {
         {note.autor_nombre} · {dateLabel(note.creada_en)}
         {note.id_cita && ` · Cita ${note.id_cita}${historical ? ' de una agenda anterior' : ''}`}
       </p>
+      {note.puede_eliminar && onDeleted && <DeleteNoteButton token={token} userId={userId} note={note}
+        fecha={dateLabel(note.creada_en)} onDeleted={onDeleted} />}
     </article>
   )
 }
 
 function IndependentNotes({ token, userId }) {
   const [rows, setRows] = useState([])
+  const [noteNotice, setNoteNotice] = useState('')
   const [total, setTotal] = useState(0)
   const [loaded, setLoaded] = useState(false)
   const [text, setText] = useState('')
@@ -965,7 +978,14 @@ function IndependentNotes({ token, userId }) {
       {!loading && !error && !rows.length && (
         <p className="text-sm text-[#766C72]">Todavía no hay notas en este expediente.</p>
       )}
-      {rows.map((note) => <NoteCard key={note.id_nota} note={note} historical />)}
+      {noteNotice && <p role="status" className="text-sm text-[#617223]">{noteNotice}</p>}
+      {rows.map((note) => <NoteCard key={note.id_nota} token={token} userId={userId} note={note} historical
+        onDeleted={id => {
+          setRows(previous => previous.filter(item => item.id_nota !== id))
+          setTotal(value => Math.max(0,value-1))
+          setNoteNotice('Nota borrada.')
+          setRetry(value => value+1)
+        }} />)}
       {rows.length < total && (
         <button type="button" disabled={busy} onClick={more} className="agenda-primary">
           Cargar más notas

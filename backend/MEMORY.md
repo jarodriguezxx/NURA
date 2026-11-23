@@ -1,5 +1,6 @@
 # Memoria: backend principal
 ## Estado actual
+- 23 nov: Borrar nota con confirmacion en citas/generales para la autora activa. Borrado logico excluye listados/IA y bloquea reenvio UUID; DELETE propio idempotente. 027 aplicada local/Neon con respaldo, diary/smoke, lint/build y navegador 390/1440px PASS. Ver docs/borrar-notas/operacion.md.
 - 22 nov: calendario personal por suscripcion privada iCalendar en perfil paciente (sin OAuth); firma revocable, citas confirmadas/cancelaciones, identidad auth->patients y datos minimos. 026 aplicada local/Neon tras respaldos; 9 pruebas aisladas, smoke/diary, lint/build y navegador 390/1440px PASS. Ver docs/calendario-personal/operacion.md.
 - 22 nov: resumen IA preparado con Groq (GPT OSS 20B verificado en catalogo real), clave solo servidor, borrador revisable y sin guardado automatico; Ollama local conservado. 9 pruebas cloud, smoke/diary aislados, lint/build y navegador 390/1440px PASS. Sin migraciones; ver docs/resumen-ia-groq/operacion.md.
 - 22 nov: revisados calendarios de Antonio (a6beb8b/9008d76). Modelos 6+7 y navegadores 8+9 grupos PASS, Agenda 8 y lint/build PASS; no nuevas migraciones. Agenda local apagada se inicio manualmente junto a Vite; APIs reales 200. Publicacion mediante revision propia del propietario, sin reescribir autores. Ver docs/revision-calendarios/operacion.md.

@@ -41,3 +41,7 @@ export function generatePatientSummary(token, id, period) {
     token, method: 'POST', body: JSON.stringify(period), timeoutMs: 165000
   })
 }
+
+export function deletePatientNote(token, id, noteId) {
+  return request(`/pacientes/${id}/notas/${noteId}`, {token, method: 'DELETE'})
+}

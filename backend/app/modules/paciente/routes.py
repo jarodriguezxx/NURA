@@ -280,7 +280,7 @@ def notes(user_id: int, limit: int = Query(50, ge=1, le=100), offset: int = Quer
           id_cita: int | None = Query(None, gt=0), independientes: bool = False,
           specialist=Depends(professional)):
     patient = patient_record(user_id)
-    scope = sql.SQL(' FROM public.expediente_nota WHERE id_expediente=%s')
+    scope = sql.SQL(' FROM public.expediente_nota WHERE id_expediente=%s AND eliminada_en IS NULL')
     params = (patient['id_expediente'],)
     if id_cita is not None:
         scope += sql.SQL(" AND id_cita=%s AND COALESCE(agenda_origen,'schedule_db')=%s")
@@ -291,9 +291,9 @@ def notes(user_id: int, limit: int = Query(50, ge=1, le=100), offset: int = Quer
     with patients_db() as conn:
         total = conn.execute(sql.SQL('SELECT count(*) AS n') + scope, params).fetchone()['n']
         rows = conn.execute(
-            sql.SQL('SELECT id_nota,texto,autor_nombre,id_cita,creada_en') + scope
+            sql.SQL('SELECT id_nota,texto,autor_nombre,id_cita,creada_en,(id_autor=%s) AS puede_eliminar') + scope
             + sql.SQL(' ORDER BY creada_en DESC,id_nota DESC LIMIT %s OFFSET %s'),
-            (*params, limit, offset),
+            (specialist, *params, limit, offset),
         ).fetchall()
     return {'notas': rows, 'total': total}
 
@@ -322,7 +322,7 @@ def summary_follow_ups(record_id, period, limit):
             '''SELECT (creada_en AT TIME ZONE 'America/Mazatlan')::date AS fecha,
                       left(texto, %s) AS texto, length(texto) > %s AS recortada
                FROM public.expediente_nota
-               WHERE id_expediente=%s AND id_cita IS NOT NULL
+               WHERE id_expediente=%s AND id_cita IS NOT NULL AND eliminada_en IS NULL
                  AND starts_with(texto, %s)
                  AND creada_en >= (%s::date::timestamp AT TIME ZONE 'America/Mazatlan')
                  AND creada_en < ((%s::date + 1)::timestamp AT TIME ZONE 'America/Mazatlan')
@@ -375,12 +375,28 @@ def add_note(user_id: int, data: NoteInput, specialist=Depends(professional)):
     with auth_connection() as conn:
         author = conn.execute('SELECT nombre FROM public.usuario WHERE id_usuario=%s', (specialist,)).fetchone()['nombre']
     with patients_db() as conn:
-        row = conn.execute('INSERT INTO public.expediente_nota(id_expediente,id_autor,autor_nombre,id_cita,agenda_origen,texto,solicitud) VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(id_expediente,solicitud) DO NOTHING RETURNING id_nota,texto,autor_nombre,id_cita,creada_en', (patient['id_expediente'],specialist,author,data.id_cita,agenda_origen,data.texto,data.solicitud)).fetchone()
+        row = conn.execute('INSERT INTO public.expediente_nota(id_expediente,id_autor,autor_nombre,id_cita,agenda_origen,texto,solicitud) VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(id_expediente,solicitud) DO NOTHING RETURNING id_nota,texto,autor_nombre,id_cita,creada_en,id_autor', (patient['id_expediente'],specialist,author,data.id_cita,agenda_origen,data.texto,data.solicitud)).fetchone()
         if row is None:
-            row = conn.execute('SELECT id_nota,texto,autor_nombre,id_cita,creada_en,agenda_origen FROM public.expediente_nota WHERE id_expediente=%s AND solicitud=%s', (patient['id_expediente'],data.solicitud)).fetchone()
+            row = conn.execute('SELECT id_nota,texto,autor_nombre,id_cita,creada_en,agenda_origen,id_autor,eliminada_en FROM public.expediente_nota WHERE id_expediente=%s AND solicitud=%s', (patient['id_expediente'],data.solicitud)).fetchone()
+            if row.pop('eliminada_en') is not None:
+                raise HTTPException(409, 'Esta nota fue borrada. Crea una nueva nota para registrar otro contenido.')
             existing_origin = row.pop('agenda_origen')
             if row['id_cita'] is not None and existing_origin is None:
                 existing_origin = 'schedule_db'
             if row['texto'] != data.texto or row['id_cita'] != data.id_cita or existing_origin != agenda_origen:
                 raise HTTPException(409, 'Esta nota ya se guardó con otro contenido. Consulta las notas antes de iniciar una nueva.')
+    row['puede_eliminar'] = row.pop('id_autor') == specialist
     return row
+
+
+@router.delete('/{user_id}/notas/{note_id}')
+def delete_note(user_id: int, note_id: int, specialist=Depends(professional)):
+    patient = patient_record(user_id)
+    with patients_db() as conn:
+        row = conn.execute("""UPDATE public.expediente_nota
+            SET eliminada_en=coalesce(eliminada_en,statement_timestamp())
+            WHERE id_nota=%s AND id_expediente=%s AND id_autor=%s
+            RETURNING id_nota""",(note_id,patient['id_expediente'],specialist)).fetchone()
+    if row is None:
+        raise HTTPException(404, 'La nota no existe o no puedes borrarla.')
+    return {'id_nota':row['id_nota'],'eliminada':True}

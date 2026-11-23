@@ -102,6 +102,7 @@ def run():
             legacy_record = conn.execute("INSERT INTO expediente(peso,razon_existir) VALUES (70,'Valor legado conservado') RETURNING id_expediente").fetchone()[0]
             conn.execute("INSERT INTO paciente(id_usuario,nombre,correo,id_expediente) VALUES (202,'Paciente B','b@example.invalid',%s)", (legacy_record,))
             conn.execute((base/'migrations/008_expediente_paciente.sql').read_text(encoding='utf-8'))
+            conn.execute((base/'migrations/027_expediente_notas_borrado.sql').read_text(encoding='utf-8'))
             conn.execute((base/'migrations/021_expediente_agenda_origen.sql').read_text(encoding='utf-8'))
             conn.execute((base/'migrations/009_datos_generales.sql').read_text(encoding='utf-8'))
             conn.execute((base/'migrations/010_valoracion_nutricional.sql').read_text(encoding='utf-8'))
@@ -357,6 +358,41 @@ def run():
         assert call(summary_url, diary_period, professional)[0] == 422
         assert call(summary_url, {**period, 'fuentes': []}, professional)[0] == 422
         print('OK: fuentes de resumen, enfoque, diario automático y separación entre pacientes.')
+        # Delete only the author's scoped note; preserve tombstone and idempotency.
+        disposable = {'texto':'Seguimiento de consulta\n\nDESCARTAR RESUMEN: nota ficticia para borrar',
+                      'id_cita':visit_ids[2], 'solicitud':str(uuid4())}
+        status, target = call('/pacientes/101/notas', disposable, professional)
+        assert status == 201 and target['puede_eliminar'] is True
+        delete_url='/pacientes/101/notas/'+str(target['id_nota'])
+        assert call(delete_url, bearer=None, method='DELETE')[0] == 401
+        assert call(delete_url, bearer=a, method='DELETE')[0] == 403
+        assert call(delete_url, bearer=unassigned, method='DELETE')[0] == 403
+        assert call('/pacientes/202/notas/'+str(target['id_nota']), bearer=professional, method='DELETE')[0] == 404
+        with psycopg.connect(**config, dbname=names[1]) as conn:
+            other_id=conn.execute("""INSERT INTO expediente_nota(id_expediente,id_autor,autor_nombre,texto,solicitud)
+                SELECT id_expediente,404,'Otra autora','Nota ajena ficticia',%s FROM expediente_nota WHERE id_nota=%s
+                RETURNING id_nota""",(uuid4(),target['id_nota'])).fetchone()[0]
+        listed=call('/pacientes/101/notas',bearer=professional)[1]
+        assert next(n for n in listed['notas'] if n['id_nota']==other_id)['puede_eliminar'] is False
+        assert call('/pacientes/101/notas/'+str(other_id),bearer=professional,method='DELETE')[0] == 404
+        total=listed['total']
+        for _ in range(2):
+            assert call(delete_url,bearer=professional,method='DELETE') == (200,{'id_nota':target['id_nota'],'eliminada':True})
+        listed=call('/pacientes/101/notas',bearer=professional)[1]
+        assert listed['total']==total-1 and target['id_nota'] not in [n['id_nota'] for n in listed['notas']]
+        assert call('/pacientes/101/notas',disposable,professional)[0] == 409
+        with psycopg.connect(**config,dbname=names[1]) as conn:
+            hidden=conn.execute('SELECT eliminada_en,texto FROM expediente_nota WHERE id_nota=%s',(target['id_nota'],)).fetchone()
+            assert hidden[0] is not None and hidden[1]==disposable['texto']
+        assert call(summary_url,period,professional)[0] == 200
+        assert 'DESCARTAR RESUMEN' not in ollama_requests[-1]['messages'][1]['content']
+        general={'texto':'Nota general ficticia para borrar','solicitud':str(uuid4())}
+        status,target=call('/pacientes/101/notas',general,professional)
+        assert status==201 and target['puede_eliminar']
+        assert call('/pacientes/101/notas/'+str(target['id_nota']),bearer=professional,method='DELETE')[0]==200
+        listed=call('/pacientes/101/notas?independientes=true',bearer=professional)[1]
+        assert target['id_nota'] not in [n['id_nota'] for n in listed['notas']]
+        print('OK: borrado de notas propias, aislamiento paciente/autora, contadores, idempotencia sin resurreccion y exclusion IA.')
         # Legacy schedule data remains readable without inventing confirmation states.
         with psycopg.connect(**config, dbname=names[3]) as conn:
             conn.execute('ALTER TABLE cita RENAME TO cita_moderna')
