@@ -1344,13 +1344,25 @@ class TallerTests(unittest.TestCase):
         self.assertIn(preview['id_actividad'],visible)
         self.assertNotIn(draft['id_actividad'],visible)
 
-    def test_delete_course_preserves_reminder_history(self):
+    def test_delete_course_allows_past_reminders(self):
+        specialist=self.especialista()
+        course=self.crear_taller(specialist)
+        self.paciente()
+        with connection() as conn:
+            conn.execute("CREATE TABLE IF NOT EXISTS taller_recordatorio (id_taller bigint REFERENCES taller(id_taller) ON DELETE CASCADE, id_paciente bigint REFERENCES usuario(id_usuario), inicio timestamptz NOT NULL, enviado_en timestamptz DEFAULT now(), estado text DEFAULT 'enviado', PRIMARY KEY(id_taller,id_paciente,inicio))")
+            conn.execute("INSERT INTO taller_recordatorio(id_taller,id_paciente,inicio) VALUES(%s,%s,now()-interval '1 day')",(course['id'],self.id_paciente()))
+        response=self.client.delete(f"/api/v1/workshops/{course['id']}",headers=self.auth(specialist))
+        self.assertEqual(response.status_code,200,response.text)
+        with connection() as conn:
+            self.assertEqual(conn.execute('SELECT count(*) AS n FROM taller_recordatorio WHERE id_taller=%s',(course['id'],)).fetchone()['n'],0)
+
+    def test_delete_course_preserves_future_reminders(self):
         specialist = self.especialista()
         course = self.crear_taller(specialist)
         self.paciente()
         with connection() as conn:
             conn.execute("CREATE TABLE IF NOT EXISTS taller_recordatorio (id_taller bigint REFERENCES taller(id_taller) ON DELETE CASCADE, id_paciente bigint REFERENCES usuario(id_usuario), inicio timestamptz NOT NULL, enviado_en timestamptz DEFAULT now(), estado text DEFAULT 'enviado', PRIMARY KEY(id_taller,id_paciente,inicio))")
-            conn.execute('INSERT INTO taller_recordatorio(id_taller,id_paciente,inicio) VALUES(%s,%s,now())',(course['id'],self.id_paciente()))
+            conn.execute("INSERT INTO taller_recordatorio(id_taller,id_paciente,inicio) VALUES(%s,%s,now()+interval '1 day')",(course['id'],self.id_paciente()))
         response = self.client.delete(f"/api/v1/workshops/{course['id']}",headers=self.auth(specialist))
         self.assertEqual(response.status_code,409,response.text)
         with connection() as conn:

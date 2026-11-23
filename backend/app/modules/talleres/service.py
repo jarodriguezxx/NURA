@@ -518,10 +518,12 @@ def delete_workshop(credentials, id_taller):
             "ON a.id_actividad = c.id_actividad WHERE a.id_taller = %s) AS existe",
             (id_taller, id_taller, id_taller),
         ).fetchone()['existe']
-        # Legacy installations may not yet have reminders enabled.
+        # Past reminders are administrative remnants, not participant/payment history.
+        # Future sessions remain protected; legacy installations may not have this table.
         if conn.execute("SELECT to_regclass('public.taller_recordatorio') AS tabla").fetchone()['tabla']:
             historial = historial or conn.execute(
-                "SELECT EXISTS (SELECT 1 FROM public.taller_recordatorio WHERE id_taller = %s) AS existe",
+                "SELECT EXISTS (SELECT 1 FROM public.taller_recordatorio WHERE id_taller = %s "
+                "AND inicio > statement_timestamp()) AS existe",
                 (id_taller,),
             ).fetchone()['existe']
         if historial:
