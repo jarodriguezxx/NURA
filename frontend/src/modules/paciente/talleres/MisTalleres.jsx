@@ -1,7 +1,7 @@
 import { uploadLimitMB } from '../../../services/uploadLimits.js'
 import CalendarioActividad from '../../../components/CalendarioActividad.jsx'
 import { precioActividad } from '../../../components/precioActividad.js'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   IconArrowLeft,
   IconEdit,
@@ -230,6 +230,9 @@ export default function MisTalleres({ token, onExplore, actividadInicial, onAbri
   const [taller, setTaller] = useState(null)
   const [formulario, setFormulario] = useState(null) // { id_actividad, comentario, archivo }
   const [enviando, setEnviando] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const [actualizando, setActualizando] = useState(false)
+  const detalleVersion = useRef(0)
 
   useEffect(() => {
     let vigente = true
@@ -240,18 +243,40 @@ export default function MisTalleres({ token, onExplore, actividadInicial, onAbri
   }, [token])
 
   useEffect(() => {
-    if (tallerId === null) { setTaller(null); return }
+    const version = ++detalleVersion.current
+    if (tallerId === null) { setTaller(null); setActualizando(false); return }
     let vigente = true
-    setTaller(null)
+    setTaller(actual => actual?.id === tallerId ? actual : null)
+    setActualizando(true)
     fetchWorkshop(token, tallerId)
-      .then(detalle => { if (vigente) { setTaller(detalle); setError('') } })
-      .catch(failure => { if (vigente) setError(failure.message) })
+      .then(detalle => { if (vigente && version === detalleVersion.current) { setTaller(detalle); setError('') } })
+      .catch(failure => { if (vigente && version === detalleVersion.current) setError(failure.message) })
+      .finally(() => { if (vigente && version === detalleVersion.current) setActualizando(false) })
     return () => { vigente = false }
-  }, [token, tallerId])
+  }, [token, tallerId, revision])
+
+  useEffect(() => {
+    if (tallerId === null || formulario || enviando || actualizando) return
+    function actualizarAlVolver() {
+      if (document.visibilityState === 'visible') setRevision(valor => valor + 1)
+    }
+    window.addEventListener('focus', actualizarAlVolver)
+    document.addEventListener('visibilitychange', actualizarAlVolver)
+    return () => {
+      window.removeEventListener('focus', actualizarAlVolver)
+      document.removeEventListener('visibilitychange', actualizarAlVolver)
+    }
+  }, [tallerId, formulario, enviando, actualizando])
 
   async function recargar() {
-    const detalle = await fetchWorkshop(token, tallerId)
-    setTaller(detalle)
+    const version = ++detalleVersion.current
+    setActualizando(true)
+    try {
+      const detalle = await fetchWorkshop(token, tallerId)
+      if (version === detalleVersion.current) setTaller(detalle)
+    } finally {
+      if (version === detalleVersion.current) setActualizando(false)
+    }
   }
 
   async function enviar(event, actividad) {
@@ -285,13 +310,20 @@ export default function MisTalleres({ token, onExplore, actividadInicial, onAbri
     if (!taller) return <div className="space-y-3">
       <button type="button" className={actionLink} onClick={volverAlListado}>Volver a mis actividades</button>
       <p role={error ? 'alert' : 'status'} className="text-sm text-[#766C72]">{error || 'Cargando el curso…'}</p>
+      {error && <button type="button" className={ghost} disabled={actualizando} onClick={() => setRevision(valor => valor + 1)}>Actualizar contenido</button>}
     </div>
     const cerrado = taller.estado === 'Cerrado'
     return (
       <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
         <button type="button" onClick={volverAlListado} className={actionLink}>
           <IconArrowLeft size={18} aria-hidden /> Volver a mis actividades
         </button>
+          <button type="button" className={ghost} disabled={actualizando || enviando || Boolean(formulario)}
+            onClick={() => setRevision(valor => valor + 1)}>
+            {actualizando ? 'Actualizando…' : 'Actualizar contenido'}
+          </button>
+        </div>
 
         <section className={banner}>
           <div className="flex flex-wrap items-center justify-between gap-3">

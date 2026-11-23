@@ -1297,6 +1297,53 @@ class TallerTests(unittest.TestCase):
         self.assertEqual(response.status_code,409,response.text)
         self.assertEqual(self.client.get(path, headers=self.auth(specialist)).status_code,200)
 
+    def test_delete_course_allows_clean_rejections_only(self):
+        specialist = self.especialista()
+        course = self.crear_taller(specialist)
+        self.crear_actividad(specialist,course['id'])
+        self.paciente()
+        self.assertEqual(self.solicitar(course['id']).status_code,201)
+        self.assertEqual(self.decide(specialist,course['id'],self.id_paciente(),'rechazar').status_code,200)
+        response=self.client.delete(f"/api/v1/workshops/{course['id']}",headers=self.auth(specialist))
+        self.assertEqual(response.status_code,200,response.text)
+        with connection() as conn:
+            self.assertEqual(conn.execute('SELECT count(*) AS n FROM taller_inscripcion WHERE id_taller=%s',(course['id'],)).fetchone()['n'],0)
+
+    def test_delete_course_rejection_with_payment_traces_is_protected(self):
+        from datetime import datetime,timezone
+        specialist=self.especialista()
+        course=self.crear_taller(specialist)
+        self.paciente()
+        patient_id=self.id_paciente()
+        self.assertEqual(self.solicitar(course['id']).status_code,201)
+        self.assertEqual(self.decide(specialist,course['id'],patient_id,'rechazar').status_code,200)
+        traces={'inscrita_por':patient_id,'precio_reservado_centavos':15000,
+                'reserva_pago_hasta':datetime.now(timezone.utc),'pago_desde':datetime.now(timezone.utc),
+                'comprobante_estado':'confirmado','comprobante_archivo':b'fake',
+                'comprobante_nombre':'ejemplo.pdf','comprobante_mime':'application/pdf',
+                'comprobante_en':datetime.now(timezone.utc),'comprobante_motivo':'Revisado',
+                'comprobante_version':1}
+        for column,value in traces.items():
+            with self.subTest(column=column):
+                with connection() as conn:
+                    conn.execute(f'UPDATE taller_inscripcion SET {column}=%s WHERE id_taller=%s',(value,course['id']))
+                response=self.client.delete(f"/api/v1/workshops/{course['id']}",headers=self.auth(specialist))
+                self.assertEqual(response.status_code,409,response.text)
+                with connection() as conn:
+                    conn.execute(f'UPDATE taller_inscripcion SET {column}=%s WHERE id_taller=%s',(0 if column=='comprobante_version' else None,course['id']))
+        self.assertEqual(self.client.delete(f"/api/v1/workshops/{course['id']}",headers=self.auth(specialist)).status_code,200)
+
+    def test_enrolled_patient_sees_active_preview_and_private_fichas(self):
+        specialist,course,private,patient=self.flujo()
+        preview=self.crear_actividad(specialist,course['id'],titulo='Practica publica',tipo='Actividad',vista_previa=True,estado='Activa')
+        draft=self.crear_actividad(specialist,course['id'],titulo='Nota en borrador',tipo='Nota',estado='Borrador')
+        response=self.client.get(f"/api/v1/workshops/{course['id']}",headers=self.auth(patient))
+        self.assertEqual(response.status_code,200,response.text)
+        visible=[x['id_actividad'] for x in response.json()['actividades']]
+        self.assertIn(private['id_actividad'],visible)
+        self.assertIn(preview['id_actividad'],visible)
+        self.assertNotIn(draft['id_actividad'],visible)
+
     def test_delete_course_preserves_reminder_history(self):
         specialist = self.especialista()
         course = self.crear_taller(specialist)

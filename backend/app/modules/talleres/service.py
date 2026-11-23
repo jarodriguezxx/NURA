@@ -506,7 +506,12 @@ def delete_workshop(credentials, id_taller):
         conn.execute("SELECT id_actividad FROM public.taller_actividad "
                      "WHERE id_taller = %s ORDER BY id_actividad FOR UPDATE", (id_taller,)).fetchall()
         historial = conn.execute(
-            "SELECT EXISTS (SELECT 1 FROM public.taller_inscripcion WHERE id_taller = %s) "
+            "SELECT EXISTS (SELECT 1 FROM public.taller_inscripcion WHERE id_taller = %s AND ("
+            "estado <> 'Rechazada' OR inscrita_por IS NOT NULL OR reserva_pago_hasta IS NOT NULL "
+            "OR pago_desde IS NOT NULL OR precio_reservado_centavos IS NOT NULL "
+            "OR comprobante_estado IS NOT NULL OR comprobante_archivo IS NOT NULL "
+            "OR comprobante_nombre IS NOT NULL OR comprobante_mime IS NOT NULL "
+            "OR comprobante_en IS NOT NULL OR comprobante_motivo IS NOT NULL OR comprobante_version > 0)) "
             "OR EXISTS (SELECT 1 FROM public.taller_evidencia e JOIN public.taller_actividad a "
             "ON a.id_actividad = e.id_actividad WHERE a.id_taller = %s) "
             "OR EXISTS (SELECT 1 FROM public.taller_comentario c JOIN public.taller_actividad a "
@@ -520,7 +525,7 @@ def delete_workshop(credentials, id_taller):
                 (id_taller,),
             ).fetchone()['existe']
         if historial:
-            raise HTTPException(409, "Este curso tiene solicitudes o historial de participantes y no se puede eliminar. "
+            raise HTTPException(409, "Este curso tiene solicitudes pendientes, inscripciones o historial que no se puede eliminar. "
                                      "Consérvalo cerrado para mantener su información.")
         conn.execute("DELETE FROM public.taller WHERE id_taller = %s", (id_taller,))
     return {"eliminado": True, "id": id_taller}
