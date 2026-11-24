@@ -1,6 +1,6 @@
 # Memoria: frontend
 
-- 24 nov: chatbotv2 integrado conservando Comunidad actual; Agenda publica con JWT propio y consulta de pacientes limitada a nutriologa autorizada. Gemini opcional sin clave, CHATBOT_IA=off. Pruebas aisladas/visual; publicacion en curso. Ver docs/integracion-chatbot/operacion.md.
+- 24 nov: chatbotv2 integrado conservando Comunidad actual; Agenda publica con JWT propio y consulta de pacientes limitada a nutriologa autorizada. Gemini opcional sin clave, CHATBOT_IA=off. 9 pruebas aisladas, smoke/cloud, lint/build, navegador 3 roles 390/1440 y API/Agenda real PASS; publicado. Ver docs/integracion-chatbot/operacion.md.
 - 24 nov: encabezado Facebook compacto solo en movil: padding/titulo menores, descripcion breve y privacidad desplegable; escritorio conserva contenido completo.
 
 - 23 nov: Borrar nota con confirmacion en citas/generales para la autora activa. Borrado logico excluye listados/IA y bloquea reenvio UUID; DELETE propio idempotente. 027 aplicada local/Neon con respaldo, diary/smoke, lint/build y navegador 390/1440px PASS. Ver docs/borrar-notas/operacion.md.
