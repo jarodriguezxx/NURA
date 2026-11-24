@@ -13,6 +13,8 @@ export const weekdays = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 
 export const dotSesion = 'bg-[#375B94]'
 export const dotPendiente = 'bg-[#A02C41]'
+const dayFill = color => ({ 'bg-salvia-600': '#C7DD8B', 'bg-lila-500': '#D8B9EE', [dotSesion]: '#B4D2F4', [dotPendiente]: '#EFACB8' })[color] || '#DFD9DF'
+
 export const chip = 'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold'
 export const chipEstado = chip + ' bg-lila-100 text-lila-700 dark:bg-[#3a2f4d] dark:text-[#e6d9f7]'
 export const blockTitle = 'font-serif text-lg font-semibold text-ink dark:text-[#f1e6ee]'
@@ -115,7 +117,7 @@ export default function CalendarioSeccion({
 
     <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted dark:text-[#a89ca2]" aria-label="Leyenda">
       {legend.map(item => <li key={item.label} className="flex items-center gap-1.5">
-        <i className={`size-2 rounded-full ${item.color}`} aria-hidden="true" />{item.label}
+        <i className="size-3.5 rounded border border-black/20" style={{ backgroundColor: dayFill(item.color) }} aria-hidden="true" />{item.label}
       </li>)}
     </ul>
 
@@ -139,24 +141,28 @@ export default function CalendarioSeccion({
               pendientes: markers?.pendientes?.length || 0,
             }
             const fuera = date.getMonth() !== month.getMonth()
-            const puntos = (markers?.citas || []).map(cita => citaDots(cita)).slice(0, 2)
-            return <button key={key} type="button" aria-pressed={selected === key}
+            const colors = [...new Set((markers?.citas || []).map(cita => citaDots(cita)))]
+            if (cantidad.sesiones) colors.push(dotSesion)
+            if (cantidad.pendientes) colors.push(dotPendiente)
+            const fills = colors.map(dayFill)
+            const background = fills.length > 1
+              ? `linear-gradient(135deg, ${fills.map((color, i) => `${color} ${i * 100 / fills.length}% ${(i + 1) * 100 / fills.length}%`).join(', ')})`
+              : fills[0]
+            const total = cantidad.citas + cantidad.sesiones + cantidad.pendientes
+            return <button key={key} type="button" aria-pressed={selected === key} aria-current={key === today ? 'date' : undefined}
+              style={background ? { background } : undefined}
               aria-label={`${longDate(key)} de ${date.getFullYear()}, ${cantidad.citas} ${cantidad.citas === 1 ? 'cita' : 'citas'}, ${cantidad.sesiones} ${cantidad.sesiones === 1 ? 'sesión' : 'sesiones'} de actividades${cantidad.pendientes ? `, ${cantidad.pendientes} pendiente${cantidad.pendientes === 1 ? '' : 's'}` : ''}`}
               onClick={() => onSelectDay(key)}
-              className={`flex min-h-14 flex-col items-center gap-1 rounded-2xl border px-1 pb-1.5 pt-1.5 transition-colors ${fuera ? 'opacity-40' : ''} ${selected === key ? 'border-lila-300 bg-lila-100 dark:border-[#3a2f4d] dark:bg-[#3a2f4d]' : 'border-transparent hover:bg-white/70 dark:hover:bg-white/5'}`}>
-              <span className={`grid size-8 place-items-center rounded-full text-sm font-semibold ${key === today ? 'bg-lila-500 text-white' : 'text-ink dark:text-[#f1e6ee]'}`}>
+              className={`flex min-h-14 flex-col items-center gap-1 rounded-2xl border px-1 pb-1.5 pt-1.5 transition-colors ${fuera && !background ? 'opacity-40' : ''} ${selected === key ? 'border-[#581E4B] bg-lila-100 ring-2 ring-inset ring-[#581E4B] dark:bg-[#3a2f4d]' : 'border-transparent hover:ring-2 hover:ring-inset hover:ring-[#65515F]'}`}>
+              <span className={`grid size-8 place-items-center rounded-full text-sm font-semibold ${key === today ? 'bg-[#581E4B] text-white' : background ? 'text-[#302938]' : 'text-ink dark:text-[#f1e6ee]'}`}>
                 {date.getDate()}
               </span>
-              <span className="flex h-2.5 flex-wrap items-center justify-center gap-0.5" aria-hidden="true">
-                {puntos.map((clase, posicion) => <i key={posicion} className={`size-1.5 rounded-full ${clase}`} />)}
-                {cantidad.sesiones > 0 && <i className={`size-1.5 rounded-full ${dotSesion}`} />}
-                {cantidad.pendientes > 0 && <i className={`size-1.5 rounded-full ${dotPendiente}`} />}
-              </span>
+              {total > 0 && <span className="min-w-5 rounded bg-white/85 px-1 py-0.5 text-[10px] font-bold leading-tight text-[#302938]" aria-hidden="true">{total}</span>}
             </button>
           })}
         </div>
         <p className="mt-3 flex items-center gap-2 text-xs text-muted dark:text-[#a89ca2]">
-          Selecciona un día para ver el detalle.
+          Selecciona un día para ver el detalle. Los días con varios tipos muestran franjas de color.
         </p>
       </div>
 

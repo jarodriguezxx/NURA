@@ -1,6 +1,6 @@
 # Memoria: frontend
 
-- 24 nov: Agenda paciente usa fondo completo por tipo (nutricion/psicologia/actividad/disponibilidad), franjas si coinciden, conteos en texto y borde independiente de seleccion. Solo visual; sin cambios de datos/estados.
+- 24 nov: Agenda paciente usa fondo completo por tipo (nutricion/psicologia/actividad/disponibilidad), franjas si coinciden, conteos en texto y borde independiente de seleccion. Mismo estilo en calendarios Inicio de paciente/especialista, con pendientes rosa y conteos. Solo visual; sin cambios de datos/estados.
 - 24 nov: chatbotv2 integrado conservando Comunidad actual; Agenda publica con JWT propio y consulta de pacientes limitada a nutriologa autorizada. Gemini opcional sin clave, CHATBOT_IA=off. 9 pruebas aisladas, smoke/cloud, lint/build, navegador 3 roles 390/1440 y API/Agenda real PASS; publicado. Ver docs/integracion-chatbot/operacion.md.
 - 24 nov: encabezado Facebook compacto solo en movil: padding/titulo menores, descripcion breve y privacidad desplegable; escritorio conserva contenido completo.
 
