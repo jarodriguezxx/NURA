@@ -553,22 +553,31 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
             const events = ordered.filter(item => appointmentDate(item) === key && item.estado !== 'cancelada')
             const activities = activitySessions.byDate.get(key) || []
             const available = availability?.days?.get(key) || 0
+            const dayColors = [...new Set(events.map(item => category(item, specialists)))].map(kind => ({ psicologia: '#D8B9EE', nutricion: '#C7DD8B' })[kind] || '#DFD9DF')
+            if (activities.length) dayColors.push('#B4D2F4')
+            if (available) dayColors.push('#95CCBB')
+            const fill = dayColors.length > 1
+              ? `linear-gradient(135deg, ${dayColors.map((color, i) => `${color} ${i * 100 / dayColors.length}% ${(i + 1) * 100 / dayColors.length}%`).join(', ')})`
+              : dayColors[0]
             return <button key={key} type="button" aria-pressed={selectedDate === key}
               aria-label={`${longDate(key)} de ${date.getFullYear()}, ${events.length} citas${activities.length ? `, ${activities.length} sesiones de actividades` : ''}${available ? `, ${available} horarios libres` : ''}`}
-              className={`agenda-day ${date.getMonth() !== month.getMonth() ? 'other-month' : ''} ${selectedDate === key ? 'selected-day' : ''}`}
+              style={fill ? { '--agenda-day-fill': fill } : undefined}
+              aria-current={key === today ? 'date' : undefined}
+              className={`agenda-day ${fill ? 'has-calendar-content' : ''} ${date.getMonth() !== month.getMonth() ? 'other-month' : ''} ${selectedDate === key ? 'selected-day' : ''}`}
               onClick={() => moved(key)}>
               <span className={`agenda-day-number ${key === today ? 'is-today' : ''}`}>{date.getDate()}</span>
               {events.slice(0, 2).map(item => <span className={`agenda-event ${category(item, specialists)}`} key={item.id_cita} title={titleOf(item, specialists)}>
-                <span className="agenda-dot" /><span>{appointmentTime(item)}<span className="agenda-event-specialty"> · {specialistOf(item, specialists)?.nombre || 'Especialista no disponible'}</span></span>
+                <span className="agenda-event-kind" aria-hidden="true">{category(item, specialists) === 'psicologia' ? 'P' : category(item, specialists) === 'nutricion' ? 'N' : 'C'}</span><span>{appointmentTime(item)}<span className="agenda-event-specialty"> · {specialistOf(item, specialists)?.nombre || 'Especialista no disponible'}</span></span>
               </span>)}
               {events.length > 2 && <span className="agenda-more">+{events.length - 2} citas</span>}
-              {(activities.length > 0 || available > 0) && <span className="flex items-center justify-center gap-1.5" aria-hidden="true">
-                {activities.length > 0 && <i className="size-1.5 rounded-full bg-[#375B94]" />}
-                {available > 0 && <i className="size-1.5 rounded-full bg-[#617223]" />}
+              {(activities.length > 0 || available > 0) && <span className="agenda-day-counts" aria-hidden="true">
+                {activities.length > 0 && <span className="agenda-day-count">{activities.length} act.</span>}
+                {available > 0 && <span className="agenda-day-count">{available} disp.</span>}
               </span>}
             </button>
           })}</div>
-          <div className="agenda-legend"><span><i className="agenda-dot nutricion" /> Nutrición</span><span><i className="agenda-dot psicologia" /> Psicología</span><span><i className="size-2 rounded-full bg-[#375B94]" />Actividades</span><span><i className="size-2 rounded-full bg-[#617223]" />Disponibilidad</span></div>
+          <div className="agenda-legend agenda-cell-legend"><span><i className="agenda-color-key nutricion" /> Nutrición</span><span><i className="agenda-color-key psicologia" /> Psicología</span><span><i className="agenda-color-key actividad" />Actividades</span><span><i className="agenda-color-key disponibilidad" />Disponibilidad</span></div>
+          <p className="agenda-calendar-color-help">Los días con varios tipos muestran franjas de color. Selecciona un día para ver el detalle.</p>
         </> : <div className="agenda-list"><h2>Tus citas</h2>
           {ordered.length ? ordered.map(item => <button key={item.id_cita} className="agenda-list-item" onClick={() => onDialog({ kind: 'details', id: item.id_cita })}>
             <SpecialtyIcon specialty={category(item, specialists)} />

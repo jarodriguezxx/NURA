@@ -1,5 +1,6 @@
 # Memoria: frontend
 
+- 24 nov: Agenda paciente usa fondo completo por tipo (nutricion/psicologia/actividad/disponibilidad), franjas si coinciden, conteos en texto y borde independiente de seleccion. Solo visual; sin cambios de datos/estados.
 - 24 nov: chatbotv2 integrado conservando Comunidad actual; Agenda publica con JWT propio y consulta de pacientes limitada a nutriologa autorizada. Gemini opcional sin clave, CHATBOT_IA=off. 9 pruebas aisladas, smoke/cloud, lint/build, navegador 3 roles 390/1440 y API/Agenda real PASS; publicado. Ver docs/integracion-chatbot/operacion.md.
 - 24 nov: encabezado Facebook compacto solo en movil: padding/titulo menores, descripcion breve y privacidad desplegable; escritorio conserva contenido completo.
 
@@ -7,7 +8,6 @@
 - 23 nov: retirado el bloque Mediciones adicionales del formulario de expediente por solicitud del usuario; peso, estatura, fecha e historial existente conservados.
 - 22 nov: calendario personal por suscripcion privada iCalendar en perfil paciente (sin OAuth); firma revocable, citas confirmadas/cancelaciones, identidad auth->patients y datos minimos. 026 aplicada local/Neon tras respaldos; 9 pruebas aisladas, smoke/diary, lint/build y navegador 390/1440px PASS. Ver docs/calendario-personal/operacion.md.
 - 22 nov: eliminar cursos permite rechazos sin rastros de pago/reserva/comprobante ni inscrita_por; cualquier otro historial protege. Mis actividades actualiza fichas Activa (incluida vista previa) por boton/foco sin perder envio abierto. 33 pruebas cursos; recordatorios pasados permitidos y futuros protegidos (23 nov). Smoke, lint/build y navegador PASS. Sin migraciones; ver docs/actualizacion-fichas/operacion.md.
-- 22 nov: por peticion del usuario retirado el recuadro de Groq del formulario; funcionamiento y revision previa conservados.
 - 22 nov: resumen IA preparado con Groq (GPT OSS 20B verificado en catalogo real), clave solo servidor, borrador revisable y sin guardado automatico; Ollama local conservado. 9 pruebas cloud, smoke/diary aislados, lint/build y navegador 390/1440px PASS. Sin migraciones; ver docs/resumen-ia-groq/operacion.md.
 - 22 nov: rechazo de reagenda se distingue de cancelacion: aviso compartido con fecha y pago original, historial paciente y ultimo rechazo profesional. API agrega estado/horario/pago original al listado autorizado. 166 Python, 10 Node y navegador ambos perfiles PASS; sin migraciones, publicacion por develop.
 - 21 nov: TallerForm ordena costo/fechas de pago antes de fechas de actividad; fechas en vista previa y al editar. PagoActividad muestra apertura y bloquea comprobante anticipado. Lint/build y formulario 390/1440 px PASS; publicacion por develop.
