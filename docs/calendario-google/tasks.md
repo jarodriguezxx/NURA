@@ -6,5 +6,5 @@
 - [x] Pruebas aisladas de permisos, OAuth, duplicados/cancelaciones y navegación.
 - [x] Lint, build, smoke y navegador 390/1440px, sin servicios reales.
 - [x] Cliente web validado y configuración cifrada de servidor en Producción.
-- [ ] Publicación y comprobación pública.
+- [x] Publicación y comprobación pública de APIs/botón; inicio/cancelación OAuth con cuenta temporal retirada.
 - [ ] Autorización real por cada paciente desde Google (no sustituible por simulaciones).
