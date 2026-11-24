@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import GoogleCalendarConnection from './GoogleCalendarConnection.jsx'
 import { IconMail } from '@tabler/icons-react'
 import { activateCalendar, calendarStatus, deactivateCalendar } from '../../../services/calendario.js'
 
@@ -41,6 +42,8 @@ export default function CalendarSubscription({ token }) {
       {state && <span className="profile-linked-status">{state.activo ? 'Enlace activo' : 'Sin activar'}</span>}
     </div>
     <div className="profile-calendar-body">
+      <GoogleCalendarConnection token={token} />
+      <h3>Otros calendarios y suscripción</h3>
       <p>Suscripción gratuita para Google Calendar, Apple Calendar u Outlook. Solo incluye fecha, hora y modalidad; consulta los detalles dentro de NURA.</p>
       <p>La actualización depende de tu calendario y puede tardar. Para cambios recientes, revisa siempre tu agenda en NURA. Los avisos por correo se gestionan por separado.</p>
       {error && <p role="alert" className="profile-calendar-error">{error}</p>}
@@ -53,6 +56,7 @@ export default function CalendarSubscription({ token }) {
           onFocus={event => event.target.select()} />
         <small>Quien tenga este enlace podrá consultar las fechas de tus citas. Compártelo solo con tu servicio de calendario.</small>
         <div className="profile-calendar-actions">
+          {state.url?.startsWith('https://') && <a className="profile-calendar-button" href={state.url.replace(/^https:/, 'webcal:')}>Suscribirme en Apple Calendar</a>}
           <button type="button" className="profile-calendar-button" disabled={busy} onClick={copy}>Copiar enlace</button>
           <button type="button" className="profile-calendar-button" disabled={busy} onClick={() => change(false)}>{busy ? 'Desactivando…' : 'Desactivar enlace'}</button>
         </div>

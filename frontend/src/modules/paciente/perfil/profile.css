@@ -103,3 +103,10 @@
 .profile-calendar-error { color: #8b2c41; }
 .profile-calendar-body summary { cursor: pointer; color: #581e4b; font-weight: 600; }
 .profile-calendar-body details p { margin-top: 10px; }
+
+.profile-google-calendar { border-bottom: 1px solid #ece4e7; padding-bottom: 20px; margin-bottom: 20px; }
+.profile-google-calendar h3 { font-size: 16px; color: #581e4b; }
+.profile-calendar-actions a.profile-calendar-button { text-decoration: none; display: inline-flex; align-items: center; }
+.profile-calendar-confirm { padding: 12px; border-radius: 12px; background: #f8f3eb; margin-top: 12px; }
+.profile-calendar-actions { flex-wrap: wrap; }
+.profile-calendar-button { max-width: 100%; white-space: normal; }

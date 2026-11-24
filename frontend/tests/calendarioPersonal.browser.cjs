@@ -45,7 +45,7 @@ async function run() {
       await panel.getByRole('button',{name:'Copiar enlace',exact:true}).click()
       assert.equal(await page.evaluate(()=>window.fixtureCopied),url)
       await panel.getByText('Cómo añadirlo a mi calendario',{exact:true}).click()
-      await panel.getByText(/Otros calendarios/).waitFor()
+      await panel.locator('p').filter({hasText:'Otros calendarios →'}).waitFor()
       await panel.getByRole('button',{name:'Desactivar enlace',exact:true}).click()
       await panel.getByRole('button',{name:'Activar calendario personal',exact:true}).waitFor()
       assert.equal(await panel.getByLabel('Tu enlace privado',{exact:true}).count(),0)

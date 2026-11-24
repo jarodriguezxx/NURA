@@ -85,6 +85,13 @@
       "jitter": 15,
       "path": "/agenda-api/internal/agenda",
       "requestMethod": "GET"
+    },
+    "nura-calendarios": {
+      "schedule": "*/30 * * * *",
+      "timezone": "America/Mazatlan",
+      "jitter": 15,
+      "path": "/backend/internal/calendarios",
+      "requestMethod": "GET"
     }
   }
 }

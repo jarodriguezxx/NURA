@@ -39,3 +39,9 @@ def procesar_recordatorios(simular: bool = False):
 
     enviados, errores = recordatorios.enviar_pendientes(lote, entregar)
     return {"enviados": enviados, "errores": errores, "revision": revision, "pendientes_restantes": max(0, len(pendientes) - len(lote))}
+
+
+@router.get('/calendarios', dependencies=[Depends(autorizar_tarea)])
+def procesar_calendarios(simular: bool = False):
+    from app.modules.calendario.google_calendar import sync_batch
+    return sync_batch(simular or os.getenv('NURA_CLOUD_JOBS_MODE', 'simulation') != 'enabled')
