@@ -1,5 +1,7 @@
 # Memoria: frontend
 
+- 24 nov: encabezado Facebook compacto solo en movil: padding/titulo menores, descripcion breve y privacidad desplegable; escritorio conserva contenido completo.
+
 - 23 nov: Borrar nota con confirmacion en citas/generales para la autora activa. Borrado logico excluye listados/IA y bloquea reenvio UUID; DELETE propio idempotente. 027 aplicada local/Neon con respaldo, diary/smoke, lint/build y navegador 390/1440px PASS. Ver docs/borrar-notas/operacion.md.
 - 23 nov: retirado el bloque Mediciones adicionales del formulario de expediente por solicitud del usuario; peso, estatura, fecha e historial existente conservados.
 - 22 nov: calendario personal por suscripcion privada iCalendar en perfil paciente (sin OAuth); firma revocable, citas confirmadas/cancelaciones, identidad auth->patients y datos minimos. 026 aplicada local/Neon tras respaldos; 9 pruebas aisladas, smoke/diary, lint/build y navegador 390/1440px PASS. Ver docs/calendario-personal/operacion.md.

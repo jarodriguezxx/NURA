@@ -141,14 +141,18 @@ export default function FacebookFeed({ token, canManage = false }) {
 
   return (
     <section aria-labelledby="facebook-feed-title" className="space-y-6">
-      <header className={banner}>
+      <header className={banner + ' !p-4 sm:!p-8'}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className={eyebrow}>Conoce nuestro trabajo</p>
+          <p className={eyebrow + ' hidden sm:block'}>Conoce nuestro trabajo</p>
           <span className={pill}><IconBrandFacebook size={15} aria-hidden /> Página pública</span>
         </div>
-        <h2 id="facebook-feed-title" className="mt-3 font-serif text-3xl font-semibold text-[#581E4B]">Publicaciones de Facebook</h2>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-[#6F636B]">Novedades, ideas y actividades de NURA. Las publicaciones fijadas aparecen primero; sigue bajando para descubrir más.</p>
-        <p className="mt-2 max-w-2xl text-xs leading-5 text-[#766C72]">Solo lectura. No compartimos tu Foro ni datos de NURA con Facebook. Las imágenes se cargan desde los servidores de Meta.</p>
+        <h2 id="facebook-feed-title" className="mt-2 font-serif text-[22px] leading-tight font-semibold text-[#581E4B] sm:mt-3 sm:text-3xl">Publicaciones de Facebook</h2>
+        <p className="mt-2 max-w-2xl text-[13px] leading-5 text-[#6F636B] sm:mt-3 sm:text-sm sm:leading-6"><span className="sm:hidden">Novedades de NURA. Las publicaciones fijadas aparecen primero.</span><span className="hidden sm:inline">Novedades, ideas y actividades de NURA. Las publicaciones fijadas aparecen primero; sigue bajando para descubrir más.</span></p>
+        <p className="mt-2 hidden max-w-2xl text-xs leading-5 text-[#766C72] sm:block">Solo lectura. No compartimos tu Foro ni datos de NURA con Facebook. Las imágenes se cargan desde los servidores de Meta.</p>
+        <details className="mt-2 text-xs leading-5 text-[#766C72] sm:hidden">
+          <summary className="cursor-pointer py-1 font-medium">Sobre la privacidad</summary>
+          <p className="mt-1">Solo lectura. No compartimos tu Foro ni datos de NURA con Facebook. Las imágenes se cargan desde los servidores de Meta.</p>
+        </details>
       </header>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-[#766C72]">{canManage ? 'Selecciona hasta tres publicaciones para destacar.' : 'Un espacio para conocer y compartir.'}</p>
