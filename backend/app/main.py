@@ -23,6 +23,8 @@ from app.modules.comunidad.forum_routes import router as forum_router
 from app.modules.comunidad.moderation_routes import router as moderation_router
 from app.modules.resenas.routes import router as reviews_router
 from app.modules.actividades.routes import router as upcoming_router
+from app.modules.chatbot.routes import router as chatbot_router
+
 
 app = FastAPI(title="NURA API", version="0.2.0")
 app.add_middleware(CORSMiddleware, allow_origins=[
@@ -46,6 +48,7 @@ app.include_router(forum_router)
 app.include_router(moderation_router)
 app.include_router(reviews_router)
 app.include_router(upcoming_router)
+app.include_router(chatbot_router)
 
 @app.get("/health")
 def health():

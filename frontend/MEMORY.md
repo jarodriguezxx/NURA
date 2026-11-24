@@ -1,5 +1,6 @@
 # Memoria: frontend
 
+- 24 nov: chatbotv2 integrado conservando Comunidad actual; Agenda publica con JWT propio y consulta de pacientes limitada a nutriologa autorizada. Gemini opcional sin clave, CHATBOT_IA=off. Pruebas aisladas/visual; publicacion en curso. Ver docs/integracion-chatbot/operacion.md.
 - 24 nov: encabezado Facebook compacto solo en movil: padding/titulo menores, descripcion breve y privacidad desplegable; escritorio conserva contenido completo.
 
 - 23 nov: Borrar nota con confirmacion en citas/generales para la autora activa. Borrado logico excluye listados/IA y bloquea reenvio UUID; DELETE propio idempotente. 027 aplicada local/Neon con respaldo, diary/smoke, lint/build y navegador 390/1440px PASS. Ver docs/borrar-notas/operacion.md.
@@ -9,7 +10,6 @@
 - 22 nov: por peticion del usuario retirado el recuadro de Groq del formulario; funcionamiento y revision previa conservados.
 - 22 nov: resumen IA preparado con Groq (GPT OSS 20B verificado en catalogo real), clave solo servidor, borrador revisable y sin guardado automatico; Ollama local conservado. 9 pruebas cloud, smoke/diary aislados, lint/build y navegador 390/1440px PASS. Sin migraciones; ver docs/resumen-ia-groq/operacion.md.
 - 22 nov: rechazo de reagenda se distingue de cancelacion: aviso compartido con fecha y pago original, historial paciente y ultimo rechazo profesional. API agrega estado/horario/pago original al listado autorizado. 166 Python, 10 Node y navegador ambos perfiles PASS; sin migraciones, publicacion por develop.
-- 22 nov: revisados calendarios de Antonio (a6beb8b/9008d76). Modelos 6+7 y navegadores 8+9 grupos PASS, Agenda 8 y lint/build PASS; no nuevas migraciones. Agenda local apagada se inicio manualmente junto a Vite; APIs reales 200. Publicacion mediante revision propia del propietario, sin reescribir autores. Ver docs/revision-calendarios/operacion.md.
 - 21 nov: TallerForm ordena costo/fechas de pago antes de fechas de actividad; fechas en vista previa y al editar. PagoActividad muestra apertura y bloquea comprobante anticipado. Lint/build y formulario 390/1440 px PASS; publicacion por develop.
 - 21 nov: Olvidaste tu contrasena abre recuperacion real; pagina de nueva contrasena maneja enlaces por fragmento, confirmacion y reapertura en la misma pestaña. Agenda guarda preferencias de correo y acepta ?cita= al iniciar sesion. Lint/build y 8 pruebas PASS; publicacion por develop.
 ## Estado actual

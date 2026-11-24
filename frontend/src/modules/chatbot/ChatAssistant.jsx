@@ -1,28 +1,37 @@
 import { useEffect, useRef, useState } from 'react'
 import { IconRefresh, IconSend, IconSparkles } from '@tabler/icons-react'
+import { askAssistant } from '../../services/chat.js'
 
 const MAX_CARACTERES = 500
 
+// Solo sugerimos lo que el backend ya sabe responder; se amplía con cada intención nueva.
+// Al empezar se muestran las primeras MAX_INICIO; después de cada respuesta, las siguientes
+// MAX_SEGUIDAS que todavía no se hayan preguntado.
+const MAX_INICIO = 4
+const MAX_SEGUIDAS = 3
 const SUGERENCIAS = {
   paciente: [
     '¿Cuándo es mi próxima cita?',
     '¿Qué cursos hay disponibles?',
+    '¿Quién es mi nutrióloga?',
+    '¿Qué talleres hay disponibles?',
+    '¿Qué especialistas están disponibles?',
+    '¿Qué citas tengo mañana?',
+    '¿Qué eventos hay disponibles?',
+    '¿Dónde se realizará el taller?',
   ],
   profesional: [
+    '¿Qué citas tengo mañana?',
     '¿Cuántos pacientes tengo asignados?',
+    '¿Qué pacientes tengo en seguimiento?',
+    '¿Qué talleres hay disponibles?',
+    '¿Cuándo es mi próxima cita?',
+    '¿Qué especialistas están disponibles?',
+    '¿Qué cursos hay disponibles?',
+    '¿Dónde se realizará el taller?',
   ],
 }
-
-// TEMPORAL: respuesta de prueba. Es la ÚNICA función que se cambiará cuando exista
-// el endpoint de FastAPI; el resto de la interfaz no tendrá que tocarse.
-// Debe devolver { texto: string, sinDatos?: boolean } o lanzar un error.
-async function obtenerRespuesta() {
-  await new Promise(resolve => setTimeout(resolve, 900))
-  return {
-    texto: 'Aun estoy en modo prueba, no puedo responder a tu pregunta.',
-    sinDatos: true,
-  }
-}
+const CLASE_SUGERENCIA = 'rounded-full border border-line bg-white/60 px-4 py-2 text-[13px] text-ink transition-colors hover:bg-lila-100 dark:bg-white/5 dark:hover:bg-[#3a2f4d]'
 
 const TAMANOS_AVATAR = { sm: ['size-8', 16], md: ['size-10', 20], lg: ['size-14', 28] }
 
@@ -66,7 +75,7 @@ function Escribiendo() {
   )
 }
 
-export default function ChatAssistant({ profile, messages, onMessages }) {
+export default function ChatAssistant({ profile, token, messages, onMessages }) {
   const [texto, setTexto] = useState('')
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState('')
@@ -74,7 +83,11 @@ export default function ChatAssistant({ profile, messages, onMessages }) {
   const ultimaPregunta = useRef('')
 
   const esProfesional = profile.rol === 'Nutrióloga' || profile.rol === 'Psicóloga'
-  const sugerencias = esProfesional ? SUGERENCIAS.profesional : SUGERENCIAS.paciente
+  const todasLasSugerencias = (esProfesional ? SUGERENCIAS.profesional : SUGERENCIAS.paciente)
+    .filter(sugerencia => profile.rol !== 'Psicóloga' || !sugerencia.includes('pacientes'))
+  // Se calcula a partir del historial: así sobrevive al cambio de pestaña y «Nueva conversación» las devuelve todas.
+  const yaPreguntadas = new Set(messages.filter(mensaje => mensaje.rol === 'usuario').map(mensaje => mensaje.texto.trim().toLowerCase()))
+  const pendientes = todasLasSugerencias.filter(sugerencia => !yaPreguntadas.has(sugerencia.toLowerCase()))
   const nombre = profile.nombre.split(' ')[0]
 
   useEffect(() => {
@@ -87,12 +100,12 @@ export default function ChatAssistant({ profile, messages, onMessages }) {
     setError('')
     setCargando(true)
     try {
-      const respuesta = await obtenerRespuesta(pregunta)
+      const respuesta = await askAssistant(token, pregunta)
       onMessages(previous => [...previous, {
-        id: crypto.randomUUID(), rol: 'asistente', texto: respuesta.texto, sinDatos: Boolean(respuesta.sinDatos),
+        id: crypto.randomUUID(), rol: 'asistente', texto: respuesta.respuesta, sinDatos: !respuesta.encontrado,
       }])
-    } catch {
-      setError('No pude responder en este momento. Revisa tu conexión e inténtalo de nuevo.')
+    } catch (failure) {
+      setError(failure?.message || 'No pude responder en este momento. Inténtalo de nuevo.')
     } finally {
       setCargando(false)
     }
@@ -121,7 +134,7 @@ export default function ChatAssistant({ profile, messages, onMessages }) {
           <h2 className="text-[15px] font-medium text-heading">Asistente NURA</h2>
           <p className="truncate text-xs text-muted">Consulta tu información registrada en NURA</p>
         </div>
-        <span className="nura-chip">Modo de prueba</span>
+        <span className="nura-chip">Versión inicial</span>
         {messages.length > 0 && (
           <button type="button" onClick={nuevaConversacion} disabled={cargando} aria-label="Nueva conversación" title="Nueva conversación"
             className="grid size-10 place-items-center rounded-full text-muted transition-colors hover:bg-white/70 dark:hover:bg-white/10">
@@ -131,19 +144,18 @@ export default function ChatAssistant({ profile, messages, onMessages }) {
       </header>
 
       {/* Historial */}
-      <div ref={listaRef} role="log" aria-live="polite" aria-label="Conversación" tabIndex={0}
-        className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
+      <div ref={listaRef} tabIndex={0} className="flex-1 overflow-y-auto px-5 py-5">
+        <div role="log" aria-live="polite" aria-label="Conversación" className="space-y-4">
         {messages.length === 0 && !cargando ? (
           <div className="mx-auto flex max-w-md flex-col items-center py-6 text-center">
             <Avatar tamano="lg" />
             <p className="mt-4 text-lg font-medium text-heading">Hola, {nombre}</p>
             <p className="mt-1 text-sm leading-relaxed text-muted">
-              Pregúntame por tus citas, cursos, talleres o especialistas. Solo respondo con la información que está registrada en NURA.
+              Pregúntame por tus citas, los cursos, talleres, eventos o especialistas de NURA. Solo respondo con la información que está registrada en NURA.
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
-              {sugerencias.map(sugerencia => (
-                <button key={sugerencia} type="button" onClick={() => enviar(sugerencia)}
-                  className="rounded-full border border-line bg-white/60 px-4 py-2 text-[13px] text-ink transition-colors hover:bg-lila-100 dark:bg-white/5 dark:hover:bg-[#3a2f4d]">
+              {pendientes.slice(0, MAX_INICIO).map(sugerencia => (
+                <button key={sugerencia} type="button" onClick={() => enviar(sugerencia)} className={CLASE_SUGERENCIA}>
                   {sugerencia}
                 </button>
               ))}
@@ -163,13 +175,28 @@ export default function ChatAssistant({ profile, messages, onMessages }) {
             </button>
           </div>
         )}
+        </div>
+
+        {/* Sugerencias de seguimiento: aparecen debajo de la última respuesta */}
+        {messages.length > 0 && !cargando && !error && pendientes.length > 0 && (
+          <div className="mt-5">
+            <p className="mb-2 text-xs text-muted">Podrías preguntar también:</p>
+            <div className="flex flex-wrap gap-2">
+              {pendientes.slice(0, MAX_SEGUIDAS).map(sugerencia => (
+                <button key={sugerencia} type="button" onClick={() => enviar(sugerencia)} className={CLASE_SUGERENCIA}>
+                  {sugerencia}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Campo de texto */}
       <form onSubmit={event => { event.preventDefault(); enviar(texto) }} className="border-t border-line p-4">
         <div className="flex items-end gap-3">
           <div className="flex-1">
-            <label htmlFor="chat-pregunta" className="sr-only">Que deseas saber?</label>
+            <label htmlFor="chat-pregunta" className="sr-only">Escribe tu pregunta</label>
             <textarea id="chat-pregunta" rows={1} maxLength={MAX_CARACTERES} value={texto}
               onChange={event => setTexto(event.target.value)}
               onKeyDown={event => {
@@ -187,7 +214,7 @@ export default function ChatAssistant({ profile, messages, onMessages }) {
           </button>
         </div>
         <p className="mt-2 flex justify-between gap-3 text-[11px] text-muted">
-          <span>Enter envía · Shift + Enter agrega una línea. No sustituyo a tu especialista.</span>
+          <span>Enter envía · Shift + Enter agrega una línea. No escribas datos personales ni clínicos; no sustituyo a tu especialista.</span>
           {texto.length > 400 && <span>{texto.length}/{MAX_CARACTERES}</span>}
         </p>
       </form>

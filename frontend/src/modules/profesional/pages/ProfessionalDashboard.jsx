@@ -6,6 +6,7 @@ import {
   IconFolders,
   IconHome2,
   IconSchool,
+  IconSparkles,
   IconShieldCheck,
   IconUser,
 } from '@tabler/icons-react'
@@ -24,6 +25,7 @@ import CalendarioProfesional from '../inicio/CalendarioProfesional.jsx'
 import { fetchWorkshops } from '../../../services/talleres.js'
 import { moderationSummary } from '../../../services/moderacion.js'
 import { agendaZone, listAppointments } from '../../../services/agenda.js'
+import ChatAssistant from '../../chatbot/ChatAssistant.jsx'
 
 const sections = [
   { name: 'Inicio', icon: IconHome2 },
@@ -31,6 +33,7 @@ const sections = [
   { name: 'Pacientes', icon: IconFolders },
   { name: 'Actividades', icon: IconSchool },
   { name: 'Comunidad', icon: IconShieldCheck },
+  { name: 'Asistente', icon: IconSparkles },
   { name: 'Perfil', icon: IconUser },
 ]
 
@@ -60,6 +63,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
     })
   }
   const [citas, setCitas] = useState([])
+  const [chatMessages, setChatMessages] = useState([])
   const [agendaLoading, setAgendaLoading] = useState(true)
   const [agendaError, setAgendaError] = useState('')
   const zone = agendaZone()
@@ -236,6 +240,9 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
       )}
       {section === 'Comunidad' && (
         <ComunidadProfesional token={token} profile={profile} />
+      )}
+      {section === 'Asistente' && (
+        <ChatAssistant profile={profile} token={token} messages={chatMessages} onMessages={setChatMessages} />
       )}
       {section === 'Perfil' && (
         <div className="grid gap-5 max-w-[720px]">

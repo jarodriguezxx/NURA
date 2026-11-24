@@ -222,7 +222,7 @@ export default function Dashboard({ profile, onLogout, token }) {
         <PatientProfile token={token} account={profile} details={patientDetails} onSave={guardarPerfil} onAccountDeleted={onLogout} />
       )}
       {section === 'Asistente' && (
-        <ChatAssistant profile={displayedProfile} messages={chatMessages} onMessages={setChatMessages} />
+        <ChatAssistant profile={displayedProfile} token={token} messages={chatMessages} onMessages={setChatMessages} />
       )}
       <footer className={footerClass}>NURA · Acompañamiento nutricional y psicológico</footer>
     </DashboardLayout>
