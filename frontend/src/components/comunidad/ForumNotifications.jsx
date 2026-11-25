@@ -93,9 +93,9 @@ export default function ForumNotifications({ token, canModerate = false, onRevie
   }
 
   const total = unread + (pending || 0)
-  return <div className="relative" ref={container}>
+  return <div className="nura-community relative" ref={container}>
     <button ref={trigger} type="button" aria-label="Notificaciones" aria-expanded={open} aria-controls={id}
-      onClick={() => setOpen(value => !value)} className="relative grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-white/70">
+      onClick={() => setOpen(value => !value)} className="relative grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-white/70 dark:hover:bg-white/10">
       <IconBell size={20} stroke={1.5} aria-hidden />
       {total > 0 && <span aria-label={`${total} avisos pendientes`} className="absolute -right-1 -top-1 rounded-full bg-[#581E4B] px-1.5 text-[10px] text-white">{total > 99 ? '99+' : total}</span>}
     </button>
@@ -103,13 +103,13 @@ export default function ForumNotifications({ token, canModerate = false, onRevie
       <div className="flex items-center justify-between gap-3"><h2 className="font-semibold text-ink">Notificaciones del Foro</h2>
         <button type="button" aria-label="Cerrar notificaciones" onClick={() => { setOpen(false); trigger.current?.focus() }}><IconX size={20} aria-hidden /></button>
       </div>
-      {summaryError && <p role="alert" className="mt-3 text-sm text-[#A02C41]">{summaryError}</p>}
+      {summaryError && <p role="alert" className="community-error mt-3 text-sm">{summaryError}</p>}
       {canModerate && <div className="mt-4 rounded-xl bg-lila-50 p-3 dark:bg-[#362d40]">
         <p className="text-sm text-ink">{pending === null ? 'Consultando revisión…' : `${pending} pendientes de revisión o reportes`}</p>
         <button type="button" className={ghost + ' mt-2'} onClick={() => { setOpen(false); onReview?.() }}>Revisar Foro</button>
       </div>}
       <p className="mt-4 text-xs text-muted">Los motivos siguientes son privados y solo se muestran a su autor.</p>
-      {error && <p role="alert" className="mt-3 text-sm text-[#A02C41]">{error}</p>}
+      {error && <p role="alert" className="community-error mt-3 text-sm">{error}</p>}
       {!loading && !error && items.length === 0 && <p className="mt-4 text-sm text-muted">No tienes avisos de moderación.</p>}
       <ul className="mt-3 space-y-3">{items.map(item => <li key={item.id} className="rounded-xl border border-line p-3">
         <p className="text-sm font-semibold text-ink">Tu {item.tipo === 'publicacion' ? 'publicación' : 'comentario'} #{item.contenido_id} no está disponible</p>

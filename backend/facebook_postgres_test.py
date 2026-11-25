@@ -297,6 +297,11 @@ class FacebookPostgresTests(unittest.TestCase):
                                          "NURA_TEST_PATIENT_EMAIL": "paciente@nura-demo.com",
                                          "NURA_TEST_PASSWORD": PASSWORD, "NURA_TEST_NUTRI_EMAIL": "nutri@nura-demo.com"}, timeout=180)
             self.assertEqual(result.returncode, 0)
+            result = subprocess.run(["node", str(ROOT.parent / "frontend/tests/contraste.browser.cjs")],
+                                    env={**env, "NURA_API_URL": f"http://localhost:{port}",
+                                         "NURA_TEST_PATIENT_EMAIL": "paciente@nura-demo.com",
+                                         "NURA_TEST_PASSWORD": PASSWORD, "NURA_TEST_NUTRI_EMAIL": "nutri@nura-demo.com"}, timeout=180)
+            self.assertEqual(result.returncode, 0)
         finally:
             server.terminate()
             try:

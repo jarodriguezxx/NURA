@@ -30,7 +30,7 @@ export function DecisionForm({ token, content, onChanged }) {
     finally { writing.current = false; setBusy(false) }
   }
 
-  return <form onSubmit={submit} className="mt-4 space-y-3 rounded-xl border border-[#D6CDD3] bg-[#FCFAF2] p-4" aria-label="Decidir moderación">
+  return <form onSubmit={submit} className="community-form mt-4 space-y-3 rounded-xl border p-4" aria-label="Decidir moderación">
     <label className={label} htmlFor={prefix + '-action'}>Acción</label>
       <select id={prefix + '-action'} className={input} disabled={busy} value={action} onChange={event => setAction(event.target.value)}>
         {actions.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
@@ -39,9 +39,9 @@ export function DecisionForm({ token, content, onChanged }) {
       <label className={label} htmlFor={prefix + '-reason'}>Motivo de la decisión</label>
       <textarea id={prefix + '-reason'} className={input} disabled={busy} rows={3} minLength={3} maxLength={500} required value={reason} onChange={event => setReason(event.target.value)} />
     </>}
-    <p className="text-xs leading-5 text-[#766C72]">Aprobar permite publicar el contenido. Quitar lo envía a Otros y notifica el motivo solo a su autor, sin borrar el historial. Los comentarios solo se ven si su publicación está aprobada.</p>
-    {error && <p role="alert" className="text-sm text-[#A02C41]">{error}</p>}
-    {notice && <p role="status" className="text-sm text-[#3E623A]">{notice}</p>}
+    <p className="text-xs leading-5 text-muted">Aprobar permite publicar el contenido. Quitar lo envía a Otros y notifica el motivo solo a su autor, sin borrar el historial. Los comentarios solo se ven si su publicación está aprobada.</p>
+    {error && <p role="alert" className="community-error text-sm">{error}</p>}
+    {notice && <p role="status" className="community-success text-sm">{notice}</p>}
     <button type="submit" disabled={busy || (needsReason && reason.trim().length < 3)} className={primary + ' disabled:opacity-60'}>{busy ? 'Guardando…' : 'Guardar decisión'}</button>
   </form>
 }
@@ -60,8 +60,8 @@ export default function ModerateContent({ token, type, id, onChanged }) {
   }
   return <div className="mt-3">
     <button type="button" disabled={busy} className={ghost} onClick={load}>{busy ? 'Cargando…' : content ? 'Actualizar moderación' : `Moderar ${type === 'publicacion' ? 'publicación' : 'comentario'}`}</button>
-    {error && <p role="alert" className="mt-2 text-sm text-[#A02C41]">{error}</p>}
-    {notice && <p role="status" className="mt-2 text-sm text-[#3E623A]">{notice}</p>}
+    {error && <p role="alert" className="community-error mt-2 text-sm">{error}</p>}
+    {notice && <p role="status" className="community-success mt-2 text-sm">{notice}</p>}
     {content && <DecisionForm key={`${content.id}:${content.version}`} token={token} content={content} onChanged={saved => { setContent(saved); setNotice('Decisión guardada.'); onChanged?.(saved) }} />}
   </div>
 }
