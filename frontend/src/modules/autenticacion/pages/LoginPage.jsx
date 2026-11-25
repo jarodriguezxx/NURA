@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { IconAlertCircle, IconArrowLeft, IconArrowRight, IconCheck, IconEye, IconEyeOff, IconHeartHandshake, IconLeaf, IconLock, IconMail } from '@tabler/icons-react'
 import GoogleSignIn from '../components/GoogleSignIn.jsx'
 import BrandLogo from '../../../components/BrandLogo.jsx'
+import FloatingBubbles from '../../../components/FloatingBubbles.jsx'
 import '../login.css'
 
 export default function LoginPage({ onLogin, onNavigate, onGoogleSession }) {
@@ -49,6 +50,7 @@ export default function LoginPage({ onLogin, onNavigate, onGoogleSession }) {
   }
 
   return <div className="login-page">
+    <FloatingBubbles className="login-bubbles" />
     <header className="login-header">
       <a className="login-brand" href="/" onClick={onNavigate} aria-label="NURA, inicio"><BrandLogo decorative /><span>NURA</span></a>
       <a className="login-back" href="/" onClick={onNavigate}><IconArrowLeft size={17} aria-hidden="true" /> Volver al inicio</a>
@@ -56,20 +58,6 @@ export default function LoginPage({ onLogin, onNavigate, onGoogleSession }) {
 
     <main id="main-content" tabIndex={-1} className="login-main">
       <section className="login-welcome" aria-labelledby="login-welcome-title">
-        <div className="login-botanical-art" aria-hidden="true">
-          <svg viewBox="0 0 220 280" fill="none" focusable="false">
-            <path d="M30 270C72 229 118 177 130 115C138 72 125 36 98 12" stroke="currentColor" strokeWidth="2" />
-            <path d="M73 225C47 222 27 205 22 185C43 180 65 193 73 225Z" fill="currentColor" fillOpacity=".12" stroke="currentColor" strokeWidth="1.5" />
-            <path d="M73 225L31 188" stroke="currentColor" strokeWidth="1.2" />
-            <path d="M105 178C78 169 65 148 69 127C91 130 108 150 105 178Z" fill="currentColor" fillOpacity=".1" stroke="currentColor" strokeWidth="1.5" />
-            <path d="M105 178L74 132" stroke="currentColor" strokeWidth="1.2" />
-            <path d="M126 127C142 101 164 93 183 102C174 123 152 135 126 127Z" fill="currentColor" fillOpacity=".12" stroke="currentColor" strokeWidth="1.5" />
-            <path d="M126 127L177 105" stroke="currentColor" strokeWidth="1.2" />
-            <path d="M130 91C107 78 99 56 108 37C128 45 140 67 130 91Z" fill="currentColor" fillOpacity=".1" stroke="currentColor" strokeWidth="1.5" />
-            <path d="M130 91L111 43" stroke="currentColor" strokeWidth="1.2" />
-            <path d="M61 244C97 239 133 241 169 252" stroke="currentColor" strokeWidth="1" />
-          </svg>
-        </div>
         <span className="login-eyebrow"><IconLeaf size={18} aria-hidden="true" /> TU ESPACIO, SIEMPRE CONTIGO</span>
         <h2 id="login-welcome-title">De vuelta<br />a tu<br /><em>espacio seguro.</em></h2>
         <p>Tu bienestar no expira: aquí te esperan tus citas, tu registro de bienestar y un acompañamiento humano, sin juicios.</p>

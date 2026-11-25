@@ -1,14 +1,11 @@
-.login-page { --login-plum: #581e4b; --login-olive: #617223; min-height: 100vh; color: #40373c; background: linear-gradient(118deg, #f7f5ed 0%, #fffdfa 48%, #f5f1e9 100%); }
+.login-page { --login-plum: #581e4b; --login-olive: #617223; min-height: 100vh; color: #40373c; background: #FAF7F0; }
 .login-header { max-width: 1440px; padding: 20px clamp(24px, 5vw, 76px); margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .login-brand { display: flex; align-items: center; gap: 14px; text-decoration: none; font: bold 30px "Fraunces Variable", Georgia, serif; color: var(--login-plum); }
 .login-brand .brand-logo { width: 64px; height: 64px; }
 .login-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; text-decoration: none; color: var(--login-plum); }
 .login-back:hover, .login-forgot:hover, .login-register a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .login-main { max-width: 1240px; margin: 22px auto 38px; padding: 20px 40px; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(50px, 7vw, 112px); }
-.login-welcome { position: relative; padding-block: 28px; }
-.login-welcome > :not(.login-botanical-art) { position: relative; z-index: 1; }
-.login-botanical-art { position: absolute; top: 42px; right: -18px; width: 174px; height: 222px; color: #788653; opacity: .46; pointer-events: none; }
-.login-botanical-art svg { display: block; width: 100%; height: 100%; }
+.login-welcome { padding-block: 28px; }
 .login-eyebrow { display: inline-flex; align-items: center; gap: 10px; color: var(--login-olive); font-size: 12px; font-weight: 600; letter-spacing: .11em; }
 .login-welcome h2 { margin: 26px 0; color: var(--login-plum); font: 500 clamp(46px, 4.5vw, 66px)/1.08 "Fraunces Variable", Georgia, serif; letter-spacing: -.035em; }
 .login-welcome h2 em { font-style: normal; color: #7a426e; }
@@ -19,8 +16,7 @@
 .login-promise p { font-size: 13px; line-height: 1.6; color: #766c72; margin-top: 5px; }
 .login-principles { display: flex; flex-wrap: wrap; gap: 18px; color: var(--login-olive); font-size: 12px; }
 .login-principles span { display: inline-flex; align-items: center; gap: 5px; }
-.login-card { position: relative; overflow: hidden; padding: 38px 36px 22px; border-radius: 30px; background: #fff; border: 1px solid #ece4e7; box-shadow: 0 22px 55px rgba(69, 48, 63, .09); }
-.login-card::before { position: absolute; top: 0; left: 36px; width: 118px; height: 4px; background: linear-gradient(90deg, var(--login-plum) 0 58%, #8e9b68 58% 82%, #d8c5d1 82%); content: ""; }
+.login-card { padding: 34px 36px 22px; border-radius: 30px; background: #fff; border: 1px solid #ece4e7; }
 .login-card-eyebrow { font-size: 10px; letter-spacing: .12em; font-weight: 600; color: var(--login-olive); }
 .login-card h1 { font: 600 35px/1.2 "Fraunces Variable", Georgia, serif; color: var(--login-plum); margin: 12px 0 9px; letter-spacing: -.02em; }
 .login-description { color: #766c72; font-size: 13px; line-height: 1.6; }
@@ -57,14 +53,13 @@
 @media (max-width: 850px) { .login-main { gap: 36px; padding-inline: 26px; } .login-card { padding: 28px 24px 22px; } .login-welcome > p { font-size: 16px; } .login-principles { gap: 12px; } }
 @media (max-width: 680px) {
   .login-page { background: #fffcf8; }
-  .login-welcome, .login-card-eyebrow, .login-demo-note, .login-card-footer { display: none; }
+  .login-bubbles, .login-welcome, .login-card-eyebrow, .login-demo-note, .login-card-footer { display: none; }
   .login-header { padding: 12px 16px; gap: 12px; }
   .login-brand { font-size: 24px; gap: 8px; }
   .login-brand .brand-logo { width: 40px; height: 40px; }
   .login-back { font-size: 12px; gap: 5px; }
   .login-main { grid-template-columns: minmax(0, 1fr); max-width: 520px; margin: 0 auto 20px; padding: 8px 16px 20px; gap: 0; }
   .login-card { min-width: 0; padding: 28px 20px 20px; border-radius: 24px; }
-  .login-card::before { left: 20px; }
   .login-card h1 { font-size: 32px; margin: 0 0 8px; }
   .login-description { margin-bottom: 0; }
   .login-form { margin-top: 16px; gap: 16px; }

@@ -90,6 +90,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
   const [previa, setPrevia] = useState(false) // pantalla "así lo verán las pacientes"
   const [vistaParticipante, setVistaParticipante] = useState(false) // pantalla "así lo ve una inscrita"
   const [exportando, setExportando] = useState(false) // dossier de auditoría en curso
+  const [guardandoOrden, setGuardandoOrden] = useState(false) // PUT activities/order en curso
 
   const cargar = useCallback(async () => {
     try {
@@ -191,22 +192,36 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
   }
 
   // The specialist reorders the flow with the ↑↓ arrows; the full list goes in one shot.
+  // Visual: the card moves instantly (optimistic update); backend: the order is saved and re-confirmed with cargar().
   async function guardarOrden(ids) {
     setError('')
     setAviso('')
+    setGuardandoOrden(true)
     try {
       await reorderActivities(token, tallerId, ids)
-      await cargar()
+      await cargar() // confirmar con el servidor, sin recarga manual
     } catch (failure) {
       setError(failure.message)
       await cargar() // restore the order the server actually has
+    } finally {
+      setGuardandoOrden(false)
     }
   }
 
   function moverActividad(id, destino) {
-    const ids = (taller.actividades || []).map(item => item.id_actividad)
+    const ids = (taller?.actividades || []).map(item => item.id_actividad)
     const desde = ids.indexOf(id)
     if (desde < 0 || destino < 0 || destino >= ids.length || destino === desde) return
+    // Optimista: reordena ahora para que la ficha se mueva en el momento del clic.
+    setTaller(previo => {
+      if (!previo) return previo
+      const actividades = [...(previo.actividades || [])]
+      const idx = actividades.findIndex(item => item.id_actividad === id)
+      if (idx < 0) return previo
+      const [ficha] = actividades.splice(idx, 1)
+      actividades.splice(destino, 0, ficha)
+      return { ...previo, actividades }
+    })
     const nuevos = [...ids]
     nuevos.splice(desde, 1)
     nuevos.splice(destino, 0, id)
@@ -625,13 +640,13 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
                     <>
                       <button type="button" className={flechaReorden} title="Mover la ficha una posición arriba"
                         aria-label={`Mover la ficha «${actividad.titulo}» una posición arriba`}
-                        disabled={indice === 0 || guardandoActividad}
+                        disabled={indice === 0 || guardandoOrden || guardandoActividad}
                         onClick={() => moverActividad(actividad.id_actividad, indice - 1)}>
                         <IconArrowUp size={14} aria-hidden />
                       </button>
                       <button type="button" className={flechaReorden} title="Mover la ficha una posición abajo"
                         aria-label={`Mover la ficha «${actividad.titulo}» una posición abajo`}
-                        disabled={indice === fichas.length - 1 || guardandoActividad}
+                        disabled={indice === fichas.length - 1 || guardandoOrden || guardandoActividad}
                         onClick={() => moverActividad(actividad.id_actividad, indice + 1)}>
                         <IconArrowDown size={14} aria-hidden />
                       </button>
