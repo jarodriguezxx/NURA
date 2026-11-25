@@ -247,3 +247,70 @@
 .agenda-color-key.actividad { background: #b4d2f4; }
 .agenda-color-key.disponibilidad { background: #95ccbb; }
 .agenda-calendar-color-help { margin: 0; padding: 0 20px 16px; color: #66515f; font-size: 12px; line-height: 1.5; }
+
+/* Superficies de Agenda: conservar los colores semánticos de citas y estados. */
+.dark .patient-agenda { --agenda-border: #49414b; color: #ece6f0; }
+.dark .patient-agenda .agenda-card,
+.dark .patient-agenda .agenda-day-appointment,
+.dark .patient-agenda .agenda-workflow-item { background: #2a2330; border-color: #49414b; }
+.dark .patient-agenda .agenda-day { background: #302a35; border-color: #49414b; color: #ece6f0; }
+.dark .patient-agenda .agenda-day:hover,
+.dark .patient-agenda .agenda-list-item:hover { background: #39323e; }
+.dark .patient-agenda .agenda-day.other-month { background: #27222c; color: #a89ca2; }
+.dark .patient-agenda .agenda-day.selected-day { background: #3a2f4d; }
+.dark .patient-agenda .agenda-day.has-calendar-content,
+.dark .patient-agenda .agenda-day.has-calendar-content.selected-day { background: var(--agenda-day-fill); color: #302938; }
+.dark .patient-agenda .agenda-selected-date > h2,
+.dark .patient-agenda .agenda-month-heading h2,
+.dark .patient-agenda .agenda-appointment-title h2,
+.dark .patient-agenda .agenda-appointment-title h3,
+.dark .patient-agenda .agenda-later > h2,
+.dark .patient-agenda .agenda-empty h2,
+.dark .patient-agenda .agenda-list h2,
+.dark .patient-agenda .agenda-workflows-heading h2 { color: #ead9e7; }
+.dark .patient-agenda .agenda-tabs,
+.dark .patient-agenda .agenda-facts,
+.dark .patient-agenda .agenda-list-item,
+.dark .patient-agenda .agenda-detail-description,
+.dark .patient-agenda .agenda-detail-footer { border-color: #49414b; }
+.dark .patient-agenda .agenda-icon-button,
+.dark .patient-agenda .agenda-today,
+.dark .patient-agenda .agenda-outline { background: #342d39; border-color: #625568; color: #ead9e7; }
+.dark .patient-agenda .agenda-icon-button:hover,
+.dark .patient-agenda .agenda-today:hover,
+.dark .patient-agenda .agenda-outline:hover { background: #403747; }
+.dark .patient-agenda .agenda-pill,
+.dark .patient-agenda .agenda-status { background: #354126; color: #d4e3a5; }
+.dark .patient-agenda .agenda-status.pending { background: #493719; color: #f1d08e; }
+.dark .patient-agenda .agenda-status.cancelled { background: #403a43; color: #c7bdc5; }
+.dark .patient-agenda .agenda-event { background: #354126; color: #d4e3a5; }
+.dark .patient-agenda .agenda-event.psicologia { background: #422b40; color: #e6c6dd; }
+.dark .patient-agenda .agenda-day-count { background: #403a43; color: #e6dfe5; }
+.dark .patient-agenda .agenda-notice { background: #354126; color: #d4e3a5; }
+.dark .agenda-dialog { border-color: #49414b; background: #2a2330; color: #ece6f0; }
+.dark .agenda-dialog .agenda-dialog-heading h2,
+.dark .agenda-dialog .agenda-appointment-title h2,
+.dark .agenda-dialog .agenda-appointment-title h3,
+.dark .agenda-dialog .agenda-payment-panel h3,
+.dark .agenda-dialog .agenda-time-group h3,
+.dark .agenda-dialog .agenda-wheel-panel h3 { color: #ead9e7; }
+.dark .agenda-dialog .agenda-payment-panel,
+.dark .agenda-dialog .agenda-inline-form,
+.dark .agenda-dialog .agenda-wheel-panel { border-color: #49414b; background: #302a35; color: #ece6f0; }
+.dark .agenda-dialog .agenda-transfer-details,
+.dark .agenda-dialog .agenda-detail-description,
+.dark .agenda-dialog .agenda-detail-footer { border-color: #49414b; }
+.dark .agenda-dialog .agenda-transfer-details dd { color: #ece6f0; }
+.dark .agenda-dialog .agenda-form select,
+.dark .agenda-dialog .agenda-form input[type=date],
+.dark .agenda-dialog .agenda-inline-form input,
+.dark .agenda-dialog .agenda-inline-form select,
+.dark .agenda-dialog .agenda-inline-form textarea,
+.dark .agenda-dialog .agenda-time-trigger,
+.dark .agenda-dialog .agenda-time-options label { border-color: #625568; background: #403747; color: #ece6f0; color-scheme: dark; }
+.dark .agenda-dialog .agenda-time-options label.selected,
+.dark .agenda-dialog .agenda-wheel-highlight { border-color: #8b6681; background: #493b4b; color: #f1d9ec; }
+.dark .agenda-dialog .agenda-wheel-list [role="option"].selected,
+.dark .agenda-dialog .agenda-wheel-colon { color: #f1d9ec; }
+.dark .agenda-dialog .agenda-wheel-panel .agenda-wheel-summary { color: #d4e3a5; }
+.dark .agenda-dialog .agenda-wheel-panel .agenda-field-error { color: #f2aebb; }

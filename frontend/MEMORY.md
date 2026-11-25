@@ -1,5 +1,6 @@
 # Memoria: frontend
 
+- 25 nov: modo oscuro de Agenda paciente/profesional y calendarios de Inicio usa superficies grises similares al Diario, etiquetas oscuras verde/lavanda/ámbar, aviso de rechazo y diálogo completo de detalle oscuro; conserva significado y modo claro. Build/lint PASS.
 - 25 nov: sesión: login restaurable por cookie HttpOnly, JWT en memoria, 5 min por inactividad; dashboards persisten sección principal en `?seccion=` con allowlist por rol y atrás/adelante. Edge temporal: refresh, selección de Diario, recarga, back/forward, actividad/logout PASS; build/lint PASS. API local anterior daba 404; respaldo + 029 local + reinicio corrigieron; Neon intacta. Evitar token en storage.
 - 24 nov: Agenda paciente usa fondo completo por tipo (nutricion/psicologia/actividad/disponibilidad), franjas si coinciden, conteos en texto y borde independiente de seleccion. Mismo estilo en calendarios Inicio de paciente/especialista, con pendientes rosa y conteos. Solo visual; sin cambios de datos/estados.
 - 24 nov: chatbotv2 integrado conservando Comunidad actual; Agenda publica con JWT propio y consulta de pacientes limitada a nutriologa autorizada. Gemini opcional sin clave, CHATBOT_IA=off. 9 pruebas aisladas, smoke/cloud, lint/build, navegador 3 roles 390/1440 y API/Agenda real PASS; publicado. Ver docs/integracion-chatbot/operacion.md.

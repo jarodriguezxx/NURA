@@ -20,8 +20,8 @@ export const chipEstado = chip + ' bg-lila-100 text-lila-700 dark:bg-[#3a2f4d] d
 export const blockTitle = 'font-serif text-lg font-semibold text-ink dark:text-[#f1e6ee]'
 export const muted = 'text-sm text-muted dark:text-[#a89ca2]'
 export const actionLink = 'inline-flex items-center gap-1.5 text-sm font-semibold text-lila-700 hover:underline dark:text-[#e6d9f7]'
-export const cardRow = 'rounded-xl border border-line bg-white/70 p-3 dark:bg-white/5'
-export const cardRowPendiente = 'rounded-xl border border-rosa-200 bg-rosa-50 p-3 text-sm dark:border-white/10 dark:bg-white/5'
+export const cardRow = 'rounded-xl border border-line bg-white/70 p-3 dark:border-white/10 dark:bg-[#2a2330]'
+export const cardRowPendiente = 'rounded-xl border border-rosa-200 bg-rosa-50 p-3 text-sm dark:border-white/10 dark:bg-[#2a2330]'
 
 // Estado de mes/selección compartido: devuelve el rango visible (start/end) para que
 // cada envoltorio consulte sesiones y franjas del mes que se muestra.
@@ -63,7 +63,7 @@ export function hoyDe(zone) {
 
 export function SesionRow({ sesion }) {
   const link = safeLink(sesion.enlace)
-  return <li className="rounded-xl border border-[#DBE3F2] bg-[#F4F7FC] p-3 text-sm dark:border-white/10 dark:bg-white/5">
+  return <li className="rounded-xl border border-[#DBE3F2] bg-[#F4F7FC] p-3 text-sm dark:border-white/10 dark:bg-[#2a2330]">
     <p className="font-semibold text-[#40373C] dark:text-[#E6DFE3]">{sesion.nombre}</p>
     <p className="mt-1 text-[#4D5B73] dark:text-[#a89ca2]">
       {sesion.tipo_programa} · {sesion.modalidad}{sesion.hora && ` · ${sesion.hora.slice(0, 5)} (Mazatlán)`}
@@ -122,7 +122,7 @@ export default function CalendarioSeccion({
     </ul>
 
     {loading && <p role="status" className={muted + ' mt-4'}>Cargando tus citas…</p>}
-    {error && <p role="alert" className="mt-4 rounded-xl border border-rosa-200 bg-rosa-50 px-4 py-3 text-sm text-[#8B2C41] dark:border-white/10 dark:bg-white/5 dark:text-[#f2c9d4]">
+    {error && <p role="alert" className="mt-4 rounded-xl border border-rosa-200 bg-rosa-50 px-4 py-3 text-sm text-[#8B2C41] dark:border-white/10 dark:bg-[#2a2330] dark:text-[#f2c9d4]">
       {error} <button type="button" className="font-semibold underline" onClick={onRefresh}>Volver a intentar</button>
     </p>}
 
@@ -166,7 +166,7 @@ export default function CalendarioSeccion({
         </p>
       </div>
 
-      <aside className="rounded-[22px] border border-line bg-white/70 p-4 dark:bg-white/5" aria-label="Detalle del día seleccionado">
+      <aside className="rounded-[22px] border border-line bg-white/70 p-4 dark:border-white/10 dark:bg-[#2a2330]" aria-label="Detalle del día seleccionado">
         <h4 className={blockTitle + ' capitalize'}>{longDate(selected)}</h4>
         <p role="status" className={muted + ' mt-1'}>
           {counts.citas || counts.sesiones || counts.pendientes

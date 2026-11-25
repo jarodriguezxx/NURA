@@ -18,9 +18,9 @@ import AgendaActivitySessions, { useActivitySessions, useAgendaRefresh } from '.
 import { CounterproposalForm, SlotForm } from './AgendaForms.jsx'
 import '../../paciente/agenda/agenda.css'
 
-const card = 'rounded-[26px] border border-[#ECE4E7] bg-white p-5 sm:p-6'
-const pill = 'inline-flex items-center gap-1.5 rounded-full bg-[#EAF0D8] px-3 py-1.5 text-[11px] font-semibold text-[#617223]'
-const pillLavanda = 'inline-flex items-center gap-1.5 rounded-full bg-[#F5EDF3] px-3 py-1.5 text-[11px] font-semibold text-[#7A426E]'
+const card = 'rounded-[26px] border border-[#ECE4E7] bg-white p-5 sm:p-6 dark:border-white/10 dark:bg-[#2a2330]'
+const pill = 'inline-flex items-center gap-1.5 rounded-full bg-[#EAF0D8] px-3 py-1.5 text-[11px] font-semibold text-[#617223] dark:bg-[#354126] dark:text-[#d4e3a5]'
+const pillLavanda = 'inline-flex items-center gap-1.5 rounded-full bg-[#F5EDF3] px-3 py-1.5 text-[11px] font-semibold text-[#7A426E] dark:bg-[#422b40] dark:text-[#e6c6dd]'
 const primary = 'inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[16px] bg-[#581E4B] px-5 text-sm font-semibold text-white transition hover:bg-[#71305F] disabled:opacity-60'
 const input = 'w-full rounded-[12px] border border-[#D6CDD3] bg-[#FFFEFD] px-3 py-2.5 text-sm text-[#40373C] outline-none focus:border-[#7A426E]'
 const secondary = 'inline-flex min-h-[42px] items-center justify-center rounded-[12px] border border-[#581E4B] bg-white px-4 text-sm font-semibold text-[#581E4B] hover:bg-[#F5EDF3] disabled:opacity-60'
@@ -783,7 +783,7 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
           {pendingView === 'solicitudes' && requestTasks.map(cita => {
             const key = `request-${cita.id_cita}`
             const expanded = managedTask === key
-            return <article key={key} className="rounded-2xl border border-[#E8DEE5] bg-white p-4">
+            return <article key={key} className="rounded-2xl border border-[#E8DEE5] bg-white p-4 dark:border-white/10 dark:bg-[#302a35]">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <span className={pillLavanda}>Solicitud</span>
@@ -810,7 +810,7 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
             const key = `reagenda-${item.id_reagenda}`
             const expanded = managedTask === key
             const patient = citas.find(cita => cita.id_cita === item.id_cita_original)?.nombre_paciente || `Paciente de cita ${item.id_cita_original}`
-            return <article key={key} className="rounded-2xl border border-[#E8DEE5] bg-white p-4">
+            return <article key={key} className="rounded-2xl border border-[#E8DEE5] bg-white p-4 dark:border-white/10 dark:bg-[#302a35]">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><span className={pillLavanda}>Solicitud</span><h4 className="mt-2 font-semibold text-[#40373C]">Reagenda solicitada por {patient}</h4>
                   <p className="mt-1 text-xs text-[#766C72]">Nuevo horario: {workflowTime(item.inicio_utc, zone)} · Cita {item.id_cita_original}</p></div>
@@ -827,7 +827,7 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
             const key = `payment-${payment.id_cita}-${payment.comprobante_version}`
             const expanded = managedTask === key
             const patient = citas.find(cita => cita.id_paciente === payment.id_paciente)?.nombre_paciente
-            return <article key={key} className="rounded-2xl border border-[#DDE5CA] bg-white p-4">
+            return <article key={key} className="rounded-2xl border border-[#DDE5CA] bg-white p-4 dark:border-white/10 dark:bg-[#302a35]">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0"><span className={pill}>Revisión de pago</span>
                   <h4 className="mt-2 font-semibold text-[#40373C]">{patient || `Paciente de cita ${payment.id_cita}`}</h4>
@@ -921,7 +921,7 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
             <section aria-labelledby="professional-day-appointments">
               <h3 id="professional-day-appointments" className="mb-2 font-serif text-lg font-semibold text-[#581E4B]">Citas</h3>
               {selectedDayAppointments.length ? <ul className="grid gap-2">{selectedDayAppointments.map(cita =>
-                <li key={cita.id_cita} className="rounded-2xl border border-[#ECE4E7] bg-[#FFFEFD] p-3">
+                <li key={cita.id_cita} className="rounded-2xl border border-[#ECE4E7] bg-[#FFFEFD] p-3 dark:border-white/10 dark:bg-[#302a35]">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <p className="font-semibold text-[#40373C]">{cita.nombre_paciente || `Paciente de cita ${cita.id_cita}`}</p>
@@ -970,7 +970,7 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
               <ul className="mt-4 grid gap-3">{activeChange.citas_afectadas.map(item => {
                 const cita = citas.find(value => value.id_cita === item.id_cita)
                 const pending = activeChange.estado === 'pendiente' && !item.id_reagenda
-                return <li key={item.id_cita} className="rounded-xl border border-[#ECE4E7] bg-white p-3">
+                return <li key={item.id_cita} className="rounded-xl border border-[#ECE4E7] bg-white p-3 dark:border-white/10 dark:bg-[#302a35]">
                   <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold text-[#40373C]">{cita?.nombre_paciente || `Cita ${item.id_cita}`}</span>
                     <span className={estadoPill(item.estado_reagenda || (item.id_reagenda ? 'pendiente' : 'pendiente'))}>{item.estado_reagenda ? statusLabel(item.estado_reagenda) : item.id_reagenda ? 'Esperando respuesta' : 'Reagenda pendiente'}</span></div>
                   {pending && (changeProposalId === item.id_cita
@@ -1011,7 +1011,7 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
     {section === 'definir' && <section aria-labelledby="define-availability-title" className={card}>
       <h2 id="define-availability-title" className="font-serif text-2xl font-semibold text-[#581E4B]">Definir disponibilidad</h2>
       <p className="mt-2 text-sm text-[#766C72]">Configura tu tarifa y consultorio, y agrega horarios por fecha o semana.</p>
-      <section className="mt-6 grid gap-6 rounded-[20px] border border-[#ECE4E7] bg-white p-4 sm:grid-cols-2 sm:p-5" aria-label="Tarifa y consultorio">
+      <section className="mt-6 grid gap-6 rounded-[20px] border border-[#ECE4E7] bg-white p-4 sm:grid-cols-2 sm:p-5 dark:border-white/10 dark:bg-[#2a2330]" aria-label="Tarifa y consultorio">
         <div className="min-w-0" aria-labelledby="appointment-tariff-title">
           <h3 id="appointment-tariff-title" className="font-semibold text-[#40373C]">Tarifa única de consulta</h3>
           {tariffLoading && <p role="status" className="mt-3 text-sm text-[#766C72]">Consultando tarifa…</p>}
