@@ -2,6 +2,8 @@
 
 Opcional: PLAYWRIGHT_MODULE y NURA_WEB_URL para incluir el navegador con Vite activo.
 No usa el .env para conectar ni escribe datos en bases existentes.
+Alternativa sin Docker: NURA_TEST_POSTGRES_BIN apunta a binarios de PostgreSQL;
+crea y elimina su propio clúster temporal, sin usar el servicio local.
 """
 import os
 import socket
@@ -33,13 +35,20 @@ PASSWORD = "Clave-facebook-test-2026"
 class FacebookPostgresTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.name = "nura-facebook-test-" + uuid.uuid4().hex[:10]
-        subprocess.check_output(["docker", "run", "-d", "--name", cls.name,
-                                 "-e", "POSTGRES_USER=admin", "-e", "POSTGRES_PASSWORD=prueba-desechable",
-                                 "-p", "127.0.0.1::5432", "postgres:18.6"], text=True)
-        cls.addClassCleanup(lambda: subprocess.run(["docker", "rm", "-f", "-v", cls.name], check=True, stdout=subprocess.DEVNULL))
-        port = subprocess.check_output(["docker", "port", cls.name, "5432/tcp"], text=True).strip().rsplit(":", 1)[1]
-        cls.config = dict(host="127.0.0.1", port=port, user="admin", password="prueba-desechable")
+        if os.getenv("NURA_TEST_POSTGRES_BIN"):
+            from test_postgres_cluster import isolated_postgres
+            cluster = isolated_postgres()
+            cls.config = cluster.__enter__()
+            cls.addClassCleanup(lambda: cluster.__exit__(None, None, None))
+            port = cls.config["port"]
+        else:
+            cls.name = "nura-facebook-test-" + uuid.uuid4().hex[:10]
+            subprocess.check_output(["docker", "run", "-d", "--name", cls.name,
+                                     "-e", "POSTGRES_USER=admin", "-e", "POSTGRES_PASSWORD=prueba-desechable",
+                                     "-p", "127.0.0.1::5432", "postgres:18.6"], text=True)
+            cls.addClassCleanup(lambda: subprocess.run(["docker", "rm", "-f", "-v", cls.name], check=True, stdout=subprocess.DEVNULL))
+            port = subprocess.check_output(["docker", "port", cls.name, "5432/tcp"], text=True).strip().rsplit(":", 1)[1]
+            cls.config = dict(host="127.0.0.1", port=port, user="admin", password="prueba-desechable")
         # Esperar el servidor definitivo, no el arranque temporal del entrypoint.
         for attempt in range(60):
             try:
@@ -65,7 +74,9 @@ class FacebookPostgresTests(unittest.TestCase):
                          "008_comunidad_facebook.sql", "016_comunidad_foro.sql", "017_foro_moderacion.sql",
                          "016_integrar_postulaciones.sql", "017_actividades_tipo_cupos.sql", "018_actividades_costo_acceso.sql",
                          "019_actividades_reserva_pago.sql", "020_actividades_comprobantes.sql",
-                         "021_taller_dossier.sql"):
+                          "021_taller_dossier.sql", "022_foro_revision_previa.sql", "023_foro_motivo_opcional.sql", "024_foro_etiquetas.sql",
+                          "022_recordatorios_gmail.sql", "023_recuperacion_contrasena.sql", "025_actividades_fechas_pago.sql",
+                          "026_calendario_personal.sql", "028_calendario_google.sql"):
                 conn.execute((ROOT / "migrations" / name).read_text(encoding="utf-8"))
             conn.execute("INSERT INTO public.admins (id_admin, nombre, correo, contrasena) VALUES (77, %s, %s, %s)",
                          ("Administración prueba", "admin@nura-demo.com", HASHER.hash(PASSWORD)))
@@ -197,6 +208,9 @@ class FacebookPostgresTests(unittest.TestCase):
         schema = "\n".join(line for line in base.splitlines() if not line.lstrip().startswith("\\") and "COPY " not in line) + "\n" + schema
         schema += "\n" + (ROOT.parent / "docker-init/19-comunidad-foro.sql").read_text(encoding="utf-8")
         schema += "\n" + (ROOT.parent / "docker-init/20-foro-moderacion.sql").read_text(encoding="utf-8")
+        schema += "\n" + (ROOT.parent / "docker-init/24-foro-revision-previa.sql").read_text(encoding="utf-8")
+        schema += "\n" + (ROOT.parent / "docker-init/25-foro-motivo-opcional.sql").read_text(encoding="utf-8")
+        schema += "\n" + (ROOT.parent / "docker-init/26-foro-etiquetas.sql").read_text(encoding="utf-8")
         with psycopg.connect(dbname="nura_auth_test_facebook_fresh", **self.config) as conn:
             conn.execute("\n".join(line for line in schema.splitlines() if not line.startswith("\\connect")))
             # pg_dump base deja search_path vacío; comparar ambas definiciones bajo
@@ -205,14 +219,14 @@ class FacebookPostgresTests(unittest.TestCase):
             fresh = conn.execute("SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint "
                                  "WHERE conrelid IN ('public.facebook_fijada'::regclass, 'public.facebook_fijada_evento'::regclass, "
                                  "'public.foro_publicacion'::regclass, 'public.foro_comentario'::regclass, 'public.foro_apoyo'::regclass, "
-                                 "'public.foro_reporte'::regclass, 'public.foro_moderacion_evento'::regclass) "
+                                   "'public.foro_reporte'::regclass, 'public.foro_moderacion_evento'::regclass, 'public.foro_notificacion'::regclass, 'public.foro_etiqueta'::regclass) "
                                  "ORDER BY conname").fetchall()
         with connection() as conn:
             conn.execute("SET search_path = public")
             migrated = conn.execute("SELECT conname, pg_get_constraintdef(oid) AS definition FROM pg_constraint "
                                     "WHERE conrelid IN ('public.facebook_fijada'::regclass, 'public.facebook_fijada_evento'::regclass, "
                                     "'public.foro_publicacion'::regclass, 'public.foro_comentario'::regclass, 'public.foro_apoyo'::regclass, "
-                                    "'public.foro_reporte'::regclass, 'public.foro_moderacion_evento'::regclass) "
+                                     "'public.foro_reporte'::regclass, 'public.foro_moderacion_evento'::regclass, 'public.foro_notificacion'::regclass, 'public.foro_etiqueta'::regclass) "
                                     "ORDER BY conname").fetchall()
         self.assertEqual(fresh, [(r["conname"], r["definition"]) for r in migrated])
 
@@ -267,6 +281,22 @@ class FacebookPostgresTests(unittest.TestCase):
                                          "NURA_TEST_PATIENT_EMAIL": "paciente@nura-demo.com",
                                          "NURA_TEST_PASSWORD": PASSWORD, "NURA_TEST_NUTRI_EMAIL": "nutri@nura-demo.com"}, timeout=180)
             self.assertEqual(result.returncode, 0)
+            result = subprocess.run(["node", str(ROOT.parent / "frontend/tests/revision.browser.cjs")],
+                                    env={**env, "NURA_API_URL": f"http://localhost:{port}",
+                                         "NURA_TEST_PATIENT_EMAIL": "paciente@nura-demo.com",
+                                         "NURA_TEST_PASSWORD": PASSWORD, "NURA_TEST_NUTRI_EMAIL": "nutri@nura-demo.com"}, timeout=180)
+            self.assertEqual(result.returncode, 0)
+            result = subprocess.run(["node", str(ROOT.parent / "frontend/tests/apariencia.browser.cjs")],
+                                    env={**env, "NURA_API_URL": f"http://localhost:{port}",
+                                         "NURA_TEST_PATIENT_EMAIL": "paciente@nura-demo.com",
+                                         "NURA_TEST_PASSWORD": PASSWORD, "NURA_TEST_NUTRI_EMAIL": "nutri@nura-demo.com",
+                                         "NURA_TEST_ADMIN_EMAIL": "admin@nura-demo.com"}, timeout=180)
+            self.assertEqual(result.returncode, 0)
+            result = subprocess.run(["node", str(ROOT.parent / "frontend/tests/etiquetas.browser.cjs")],
+                                    env={**env, "NURA_API_URL": f"http://localhost:{port}",
+                                         "NURA_TEST_PATIENT_EMAIL": "paciente@nura-demo.com",
+                                         "NURA_TEST_PASSWORD": PASSWORD, "NURA_TEST_NUTRI_EMAIL": "nutri@nura-demo.com"}, timeout=180)
+            self.assertEqual(result.returncode, 0)
         finally:
             server.terminate()
             try:
@@ -289,10 +319,15 @@ class FacebookPostgresTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def publish_forum(self, headers=None, text="Publicación sintética del Foro."):
+        # Fixture de contenido previamente visible para regresiones del contrato anterior.
+        # Las pruebas review_* crean pendientes por HTTP sin usar este helper.
         response = self.client.post("/api/foro/publicaciones", headers=headers or self.patient,
                                     json={"texto": text, "etiqueta": "Reflexión"})
         self.assertEqual(response.status_code, 201, response.text)
-        return response.json()
+        row = response.json()
+        with connection() as conn:
+            conn.execute("UPDATE public.foro_publicacion SET estado = 'Visible' WHERE id = %s", (row["id"],))
+        return {**row, "estado": "Visible"}
 
     def test_nutritionist_pins_with_distinct_audit_identity(self):
         with patch.object(service, "_detail", return_value=object()):
@@ -330,7 +365,7 @@ class FacebookPostgresTests(unittest.TestCase):
         row = response.json()["publicaciones"][0]
         self.assertEqual(row["id"], post["id"])
         self.assertFalse(row["propia"])
-        self.assertEqual(set(row), {"id", "autor", "texto", "creada_en", "actualizada_en", "etiqueta", "propia", "apoyos", "apoyado", "total_comentarios"})
+        self.assertEqual(set(row), {"id", "autor", "texto", "creada_en", "actualizada_en", "etiqueta", "propia", "apoyos", "apoyado", "total_comentarios", "estado"})
         self.assertNotIn("correo", response.text)
         self.assertNotIn("id_usuario", response.text)
 
@@ -350,6 +385,8 @@ class FacebookPostgresTests(unittest.TestCase):
         for headers in (self.patient, self.nutri, self.psico):
             response = self.client.post(path + "/comentarios", headers=headers, json={"texto": "Comentario sintético."})
             self.assertEqual(response.status_code, 201)
+            self.assertEqual(response.json()["estado"], "Pendiente")
+            self.assertEqual(self.moderation("comentario", response.json()["id"], "aprobar").status_code, 200)
             for _ in range(2):
                 self.assertEqual(self.client.post(path + "/apoyo", headers=headers).status_code, 200)
         login = self.client.post("/login", json={"correo": "paciente@nura-demo.com", "password": PASSWORD})
@@ -384,7 +421,9 @@ class FacebookPostgresTests(unittest.TestCase):
         path = f"/api/foro/publicaciones/{posts[0]['id']}/comentarios"
         for i in range(4):
             self.assertEqual(self.client.post(path, headers=self.patient, json={"texto": f"Comentario {i}."}).status_code, 201)
-        first = self.client.get(path + "?limite=2", headers=self.patient).json()
+        response = self.client.get(path + "?limite=2", headers=self.patient)
+        self.assertEqual(response.status_code, 200, response.text)
+        first = response.json()
         second = self.client.get(path + f"?limite=2&despues={first['siguiente']}", headers=self.patient).json()
         ids = [c["id"] for c in first["comentarios"] + second["comentarios"]]
         self.assertEqual(len(set(ids)), 4)
@@ -443,7 +482,10 @@ class FacebookPostgresTests(unittest.TestCase):
         response = self.client.post(f"/api/foro/publicaciones/{post_id}/comentarios", headers=self.other,
                                     json={"texto": "Comentario sintético para revisión."})
         self.assertEqual(response.status_code, 201, response.text)
-        return response.json()
+        row = response.json()
+        with connection() as conn:
+            conn.execute("UPDATE public.foro_comentario SET estado = 'Visible' WHERE id = %s", (row["id"],))
+        return {**row, "estado": "Visible"}
 
     def test_moderation_denies_anonymous_patient_psychologist_and_admin(self):
         post = self.publish_forum()
@@ -468,7 +510,7 @@ class FacebookPostgresTests(unittest.TestCase):
         self.assertEqual(queue.json()["reportes"][0]["contenido"]["total_reportes"], 2)
         for private in ("reportante_id", "id_usuario", "correo", "paciente@nura-demo.com", "otra@nura-demo.com"):
             self.assertNotIn(private, queue.text)
-        self.assertEqual(self.client.get("/api/foro/moderacion/resumen", headers=self.nutri).json()["pendientes"], 2)
+        self.assertEqual(self.client.get("/api/foro/moderacion/resumen", headers=self.nutri).json()["pendientes"], 1)
 
     def test_hidden_post_blocks_all_alternate_forum_routes(self):
         post = self.publish_forum()
@@ -531,8 +573,8 @@ class FacebookPostgresTests(unittest.TestCase):
         queue = self.client.get("/api/foro/moderacion/reportes", headers=self.nutri).json()["reportes"][0]
         self.assertEqual(queue["texto_reportado"], post["texto"])
         self.assertNotEqual(queue["contenido"]["texto"], post["texto"])
-        self.assertEqual(self.moderation("publicacion", post["id"], "ocultar", version=0).status_code, 409)
-        self.assertEqual(self.moderation("publicacion", post["id"], "ocultar").status_code, 200)
+        self.assertEqual(self.moderation("publicacion", post["id"], "rechazar", version=0).status_code, 409)
+        self.assertEqual(self.moderation("publicacion", post["id"], "rechazar").status_code, 200)
 
     def test_report_validation_and_moderation_reason_required(self):
         post = self.publish_forum()
@@ -637,6 +679,390 @@ class FacebookPostgresTests(unittest.TestCase):
         result = subprocess.run([sys.executable, "diary_smoke_test.py"], cwd=ROOT, env=os.environ.copy(), timeout=120,
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def new_pending_post(self, headers=None, **extra):
+        response = self.client.post('/api/foro/publicaciones', headers=headers or self.patient,
+                                    json={'texto': 'Texto privado pendiente de revisión.', **extra})
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertEqual(response.json()['estado'], 'Pendiente')
+        return response.json()
+
+    def test_moderation_approval_restore_without_reason_preserve_audit(self):
+        post = self.new_pending_post()
+        path = f'/api/foro/moderacion/publicacion/{post["id"]}'
+        response = self.client.post(path, headers=self.nutri, json={'accion': 'aprobar', 'version': 0})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(self.moderation('publicacion', post['id'], 'ocultar').status_code, 200)
+        response = self.client.post(path, headers=self.nutri, json={'accion': 'restaurar', 'version': 2, 'motivo': None})
+        self.assertEqual(response.status_code, 200, response.text)
+        with connection() as conn:
+            rows = conn.execute('SELECT accion,motivo,moderadora_id,creada_en FROM public.foro_moderacion_evento ORDER BY id').fetchall()
+            self.assertEqual([(r['accion'], r['motivo']) for r in rows],
+                             [('aprobar', None), ('ocultar', 'Decisión sintética de prueba.'), ('restaurar', None)])
+            self.assertTrue(all(row['moderadora_id'] and row['creada_en'] for row in rows))
+            self.assertEqual(conn.execute('SELECT count(*) AS n FROM public.foro_notificacion').fetchone()['n'], 1)
+            before = conn.execute('SELECT to_jsonb(t) AS row FROM public.foro_moderacion_evento t ORDER BY id').fetchall()
+            for _ in range(2):
+                conn.execute((ROOT / 'migrations/023_foro_motivo_opcional.sql').read_text(encoding='utf-8'))
+            self.assertEqual(before, conn.execute('SELECT to_jsonb(t) AS row FROM public.foro_moderacion_evento t ORDER BY id').fetchall())
+
+    def test_moderation_reason_remains_required_for_other_actions_and_db(self):
+        post = self.new_pending_post()
+        path = f'/api/foro/moderacion/publicacion/{post["id"]}'
+        for action in ('rechazar', 'ocultar', 'retirar', 'mantener'):
+            for fields in ({}, {'motivo': None}, {'motivo': '  '}, {'motivo': 'ab'}):
+                response = self.client.post(path, headers=self.nutri, json={'accion': action, 'version': 0, **fields})
+                self.assertEqual(response.status_code, 422, response.text)
+        with connection() as conn:
+            for action in ('rechazar', 'ocultar', 'retirar', 'mantener'):
+                with self.assertRaises(psycopg.errors.CheckViolation):
+                    with conn.transaction():
+                        conn.execute("INSERT INTO public.foro_moderacion_evento (publicacion_id,accion,estado_anterior,estado_nuevo,version_anterior,motivo) "
+                                     "VALUES (%s,%s,'Pendiente','Rechazado',0,NULL)", (post['id'], action))
+
+    def test_review_pending_is_private_optional_tag_and_moderator_queue(self):
+        post = self.new_pending_post()
+        self.assertIsNone(post['etiqueta'])
+        self.new_pending_post(etiqueta=None)
+        self.assertEqual(self.client.get('/api/foro/publicaciones', headers=self.other).json()['publicaciones'], [])
+        self.assertEqual(self.client.get('/api/foro/publicaciones', headers=self.psico).json()['publicaciones'], [])
+        self.assertEqual(len(self.client.get('/api/foro/publicaciones', headers=self.patient).json()['publicaciones']), 2)
+        queue = self.client.get('/api/foro/moderacion/contenidos?estado=Pendiente', headers=self.nutri)
+        self.assertEqual(queue.status_code, 200)
+        self.assertEqual(len(queue.json()['contenidos']), 2)
+        self.assertEqual(self.client.get('/api/foro/moderacion/resumen', headers=self.nutri).json(),
+                         {'pendientes': 2, 'revision': 2, 'reportes': 0})
+        for headers in (self.patient, self.other, self.psico, self.admin):
+            self.assertEqual(self.client.get('/api/foro/moderacion/contenidos?estado=Pendiente', headers=headers).status_code, 403)
+
+    def test_review_pending_blocks_indirect_interactions_even_for_owner(self):
+        post = self.new_pending_post()
+        path = f'/api/foro/publicaciones/{post["id"]}'
+        for headers in (self.patient, self.other, self.nutri):
+            for method, suffix, body in [('GET', '/comentarios', None), ('POST', '/comentarios', {'texto': 'No permitido'}),
+                                         ('POST', '/apoyo', None), ('DELETE', '/apoyo', None)]:
+                self.assertEqual(self.client.request(method, path + suffix, headers=headers, json=body).status_code, 404)
+            self.assertEqual(self.report_forum('publicacion', post['id'], headers=headers).status_code, 404)
+
+    def test_review_approval_then_edit_removes_public_content_and_invalidates_version(self):
+        post = self.new_pending_post()
+        self.assertEqual(self.moderation('publicacion', post['id'], 'aprobar').status_code, 200)
+        self.assertEqual(self.client.get('/api/foro/publicaciones', headers=self.other).json()['publicaciones'][0]['texto'], post['texto'])
+        version = self.client.get(f'/api/foro/moderacion/publicacion/{post["id"]}', headers=self.nutri).json()['version']
+        edited = self.client.patch(f'/api/foro/publicaciones/{post["id"]}', headers=self.patient, json={'texto': 'Edición todavía privada.'})
+        self.assertEqual(edited.status_code, 200)
+        self.assertEqual(edited.json()['estado'], 'Pendiente')
+        self.assertEqual(self.client.get('/api/foro/publicaciones', headers=self.other).json()['publicaciones'], [])
+        self.assertEqual(self.moderation('publicacion', post['id'], 'aprobar', version=version).status_code, 409)
+        self.assertEqual(self.moderation('publicacion', post['id'], 'aprobar').status_code, 200)
+        self.assertEqual(self.client.get('/api/foro/publicaciones', headers=self.other).json()['publicaciones'][0]['texto'], 'Edición todavía privada.')
+
+    def test_review_rejection_placeholder_and_notifications_are_strictly_private(self):
+        post = self.new_pending_post(etiqueta='Busca apoyo')
+        result = self.moderation('publicacion', post['id'], 'rechazar')
+        self.assertEqual(result.status_code, 200, result.text)
+        for headers in (self.other, self.psico):
+            response = self.client.get('/api/foro/publicaciones', headers=headers)
+            self.assertEqual(response.json()['publicaciones'], [{'id': post['id'], 'estado': 'NoDisponible'}])
+            for private in (post['texto'], post['autor'], 'Busca apoyo', 'Decisión sintética'):
+                self.assertNotIn(private, response.text)
+        self.assertEqual(self.client.get('/api/foro/publicaciones', headers=self.patient).json()['publicaciones'][0]['estado'], 'Rechazado')
+        notice = self.client.get('/api/foro/notificaciones', headers=self.patient)
+        self.assertEqual(notice.headers['cache-control'], 'no-store')
+        item = notice.json()['notificaciones'][0]
+        self.assertEqual(item['motivo'], 'Decisión sintética de prueba.')
+        self.assertEqual(item['contenido_id'], post['id'])
+        for headers in (self.other, self.nutri, self.psico):
+            self.assertEqual(self.client.get('/api/foro/notificaciones', headers=headers).json()['notificaciones'], [])
+            self.assertEqual(self.client.post(f'/api/foro/notificaciones/{item["id"]}/leida', headers=headers).status_code, 404)
+        self.assertEqual(self.client.get('/api/foro/notificaciones/resumen', headers=self.patient).json()['no_leidas'], 1)
+        for _ in range(2):
+            self.assertEqual(self.client.post(f'/api/foro/notificaciones/{item["id"]}/leida', headers=self.patient).status_code, 200)
+        self.assertEqual(self.client.get('/api/foro/notificaciones/resumen', headers=self.patient).json()['no_leidas'], 0)
+        self.assertTrue(self.client.get('/api/foro/notificaciones', headers=self.patient).json()['notificaciones'][0]['leida'])
+        self.assertEqual(self.client.get('/api/foro/notificaciones').status_code, 401)
+        self.assertEqual(self.client.get('/api/foro/notificaciones', headers=self.admin).status_code, 403)
+
+    def test_review_comment_pending_approval_rejection_and_parent_gate(self):
+        post = self.publish_forum()
+        path = f'/api/foro/publicaciones/{post["id"]}/comentarios'
+        response = self.client.post(path, headers=self.other, json={'texto': 'Respuesta privada de prueba.'})
+        self.assertEqual(response.status_code, 201)
+        comment = response.json()
+        self.assertEqual(comment['estado'], 'Pendiente')
+        self.assertEqual(self.client.get(path, headers=self.patient).json()['comentarios'], [])
+        self.assertEqual(self.client.get(path, headers=self.other).json()['comentarios'][0]['texto'], comment['texto'])
+        self.assertEqual(self.client.get(path, headers=self.nutri).json()['comentarios'][0]['texto'], comment['texto'])
+        self.assertEqual(self.client.get('/api/foro/publicaciones', headers=self.patient).json()['publicaciones'][0]['total_comentarios'], 0)
+        self.assertEqual(self.moderation('comentario', comment['id'], 'rechazar').status_code, 200)
+        self.assertEqual(self.client.get(path, headers=self.patient).json()['comentarios'], [{'id': comment['id'], 'estado': 'NoDisponible'}])
+        notice = self.client.get('/api/foro/notificaciones', headers=self.other).json()['notificaciones'][0]
+        self.assertEqual((notice['tipo'], notice['contenido_id']), ('comentario', comment['id']))
+        self.assertEqual(self.moderation('comentario', comment['id'], 'restaurar').status_code, 200)
+        self.assertEqual(self.client.get(path, headers=self.patient).json()['comentarios'][0]['texto'], comment['texto'])
+        self.client.patch(f'/api/foro/publicaciones/{post["id"]}', headers=self.patient, json={'texto': 'Padre en revisión.'})
+        self.assertEqual(self.client.get(path, headers=self.other).status_code, 404)
+
+    def test_review_notifications_paginate_without_duplicates_and_survive_login(self):
+        for _ in range(3):
+            post = self.new_pending_post()
+            self.assertEqual(self.moderation('publicacion', post['id'], 'rechazar').status_code, 200)
+        first = self.client.get('/api/foro/notificaciones?limite=2', headers=self.patient).json()
+        second = self.client.get(f'/api/foro/notificaciones?limite=2&antes={first["siguiente"]}', headers=self.patient).json()
+        ids = [item['id'] for item in first['notificaciones'] + second['notificaciones']]
+        self.assertEqual(len(set(ids)), 3)
+        self.assertIsNone(second['siguiente'])
+        session = self.client.post('/login', json={'correo': 'paciente@nura-demo.com', 'password': PASSWORD}).json()
+        self.assertEqual(self.client.get('/api/foro/notificaciones/resumen', headers={'Authorization': 'Bearer ' + session['access_token']}).json()['no_leidas'], 3)
+
+    def test_review_repeated_migration_preserves_content_states_and_pins(self):
+        old = self.publish_forum()
+        comment = self.comment_forum(old['id'])
+        pending = self.new_pending_post()
+        rejected = self.new_pending_post()
+        self.moderation('publicacion', rejected['id'], 'rechazar')
+        self.pin(1)
+        with connection() as conn:
+            tables = ('foro_publicacion', 'foro_comentario', 'foro_moderacion_evento', 'foro_notificacion', 'facebook_fijada')
+            before = {table: conn.execute(f'SELECT to_jsonb(t) AS row FROM public.{table} t ORDER BY to_jsonb(t)::text').fetchall() for table in tables}
+            for _ in range(2):
+                conn.execute((ROOT / 'migrations/022_foro_revision_previa.sql').read_text(encoding='utf-8'))
+            after = {table: conn.execute(f'SELECT to_jsonb(t) AS row FROM public.{table} t ORDER BY to_jsonb(t)::text').fetchall() for table in tables}
+            self.assertEqual(conn.execute('SELECT estado FROM public.foro_publicacion WHERE id=%s', (old['id'],)).fetchone()['estado'], 'Visible')
+            self.assertEqual(conn.execute('SELECT estado FROM public.foro_comentario WHERE id=%s', (comment['id'],)).fetchone()['estado'], 'Visible')
+            self.assertEqual(conn.execute('SELECT estado FROM public.foro_publicacion WHERE id=%s', (pending['id'],)).fetchone()['estado'], 'Pendiente')
+        self.assertEqual(before, after)
+
+    def create_tag(self, name):
+        result = self.client.post('/api/foro/moderacion/etiquetas', headers=self.nutri, json={'nombre': name})
+        self.assertEqual(result.status_code, 201, result.text)
+        return result.json()
+
+    def test_tags_authorization_and_private_cache(self):
+        tag = self.create_tag('Permisos de etiquetas')
+        base = '/api/foro/moderacion/etiquetas'
+        for headers in ({}, self.patient, self.psico, self.admin):
+            expected = 403 if headers else 401
+            for method, path, body in [('GET', base, None), ('POST', base, {'nombre': 'No autorizada'}),
+                                       ('PATCH', f'{base}/{tag["id"]}', {'nombre': 'No autorizada'}),
+                                       ('DELETE', f'{base}/{tag["id"]}', None),
+                                       ('GET', '/api/foro/moderacion/bandeja?grupo=pendientes', None)]:
+                self.assertEqual(self.client.request(method, path, headers=headers, json=body).status_code, expected)
+        response = self.client.get('/api/foro/etiquetas', headers=self.patient)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers['cache-control'], 'no-store')
+        self.assertIn('Reflexión', [item['nombre'] for item in response.json()])
+        self.assertEqual(self.client.get('/api/foro/etiquetas').status_code, 401)
+        with connection() as conn:
+            conn.execute("UPDATE public.especialistas SET estado=false WHERE id_usuario=(SELECT id_usuario FROM public.usuario WHERE correo='nutri@nura-demo.com')")
+        try:
+            self.assertEqual(self.client.post(base, headers=self.nutri, json={'nombre': 'Inactiva'}).status_code, 403)
+        finally:
+            with connection() as conn:
+                conn.execute("UPDATE public.especialistas SET estado=true WHERE id_usuario=(SELECT id_usuario FROM public.usuario WHERE correo='nutri@nura-demo.com')")
+
+    def test_tags_validate_names_duplicates_and_catalog(self):
+        tag = self.create_tag('  Vida   cotidiana  ')
+        self.assertEqual(tag['nombre'], 'Vida cotidiana')
+        for name in ('', ' ', 'x', 'z' * 33):
+            self.assertEqual(self.client.post('/api/foro/moderacion/etiquetas', headers=self.nutri, json={'nombre': name}).status_code, 422)
+        self.assertEqual(self.client.post('/api/foro/moderacion/etiquetas', headers=self.nutri, json={'nombre': 'VIDA COTIDIANA'}).status_code, 409)
+        self.assertEqual(self.client.patch(f'/api/foro/moderacion/etiquetas/{tag["id"]}', headers=self.nutri,
+                                          json={'nombre': 'Reflexión'}).status_code, 409)
+        self.assertEqual(self.client.post('/api/foro/publicaciones', headers=self.patient,
+                                         json={'texto': 'Etiqueta fuera del catálogo.', 'etiqueta': 'No existe'}).status_code, 422)
+        post = self.new_pending_post(etiqueta=tag['nombre'])
+        self.assertEqual(post['etiqueta'], tag['nombre'])
+        with connection() as conn:
+            with self.assertRaises(psycopg.errors.ForeignKeyViolation):
+                with conn.transaction():
+                    conn.execute('UPDATE public.foro_publicacion SET etiqueta=%s WHERE id=%s', ('No existe', post['id']))
+
+    def test_tag_rename_preserves_review_and_invalidates_old_decision(self):
+        tag = self.create_tag('Etiqueta anterior de prueba')
+        post = self.new_pending_post(etiqueta=tag['nombre'])
+        response = self.client.patch(f'/api/foro/moderacion/etiquetas/{tag["id"]}', headers=self.nutri,
+                                     json={'nombre': 'Etiqueta renombrada de prueba'})
+        self.assertEqual(response.status_code, 200, response.text)
+        row = self.client.get('/api/foro/publicaciones', headers=self.patient).json()['publicaciones'][0]
+        self.assertEqual(row['etiqueta'], 'Etiqueta renombrada de prueba')
+        self.assertEqual(row['estado'], 'Pendiente')
+        self.assertEqual(self.client.get('/api/foro/publicaciones', headers=self.other).json()['publicaciones'], [])
+        self.assertEqual(self.moderation('publicacion', post['id'], 'aprobar', version=0).status_code, 409)
+        self.assertEqual(self.moderation('publicacion', post['id'], 'aprobar').status_code, 200)
+
+    def test_tag_delete_preserves_search_and_existing_post_edits(self):
+        tag = self.create_tag('Etiqueta para eliminar')
+        post = self.new_pending_post(etiqueta=tag['nombre'])
+        self.moderation('publicacion', post['id'], 'aprobar')
+        removed = self.client.delete(f'/api/foro/moderacion/etiquetas/{tag["id"]}', headers=self.nutri)
+        self.assertEqual(removed.status_code, 200)
+        self.assertFalse(removed.json()['activa'])
+        self.assertEqual(self.client.post('/api/foro/publicaciones', headers=self.patient,
+                                         json={'texto': 'No elegir etiqueta eliminada.', 'etiqueta': tag['nombre']}).status_code, 422)
+        tags = self.client.get('/api/foro/etiquetas', headers=self.other).json()
+        self.assertIn({'id': tag['id'], 'nombre': tag['nombre'], 'activa': False}, tags)
+        page = self.client.get('/api/foro/publicaciones', headers=self.other, params={'etiqueta': tag['nombre']}).json()
+        self.assertEqual([row['id'] for row in page['publicaciones']], [post['id']])
+        other_post = self.new_pending_post()
+        self.assertEqual(self.client.patch(f'/api/foro/publicaciones/{other_post["id"]}', headers=self.patient,
+                                          json={'texto': 'No asignar etiqueta inactiva.', 'etiqueta': tag['nombre']}).status_code, 422)
+        edited = self.client.patch(f'/api/foro/publicaciones/{post["id"]}', headers=self.patient,
+                                   json={'texto': 'Conservar etiqueta anterior al editar.', 'etiqueta': tag['nombre']})
+        self.assertEqual(edited.status_code, 200, edited.text)
+        self.assertEqual(edited.json()['estado'], 'Pendiente')
+        self.assertEqual(edited.json()['etiqueta'], tag['nombre'])
+        reactivated = self.create_tag(tag['nombre'])
+        self.assertEqual(reactivated['id'], tag['id'])
+        self.assertTrue(reactivated['activa'])
+
+    def test_tag_filter_privacy_and_pagination(self):
+        tag = self.create_tag('Filtro privado')
+        expected = []
+        for _ in range(3):
+            post = self.new_pending_post(etiqueta=tag['nombre'])
+            self.moderation('publicacion', post['id'], 'aprobar')
+            expected.append(post['id'])
+        rejected = self.new_pending_post(etiqueta=tag['nombre'])
+        self.moderation('publicacion', rejected['id'], 'quitar')
+        self.new_pending_post(etiqueta=tag['nombre'])
+        self.publish_forum()
+        first = self.client.get('/api/foro/publicaciones', headers=self.other, params={'etiqueta': tag['nombre'], 'limite': 2}).json()
+        second = self.client.get('/api/foro/publicaciones', headers=self.other, params={'etiqueta': tag['nombre'], 'limite': 2, 'antes': first['siguiente']}).json()
+        self.assertEqual([row['id'] for row in first['publicaciones'] + second['publicaciones']], list(reversed(expected)))
+        self.assertIsNone(second['siguiente'])
+        self.assertTrue(all(row['etiqueta'] == tag['nombre'] for row in first['publicaciones']))
+        all_posts = self.client.get('/api/foro/publicaciones', headers=self.other).json()['publicaciones']
+        self.assertIn({'id': rejected['id'], 'estado': 'NoDisponible'}, all_posts)
+        empty = self.client.get('/api/foro/publicaciones', headers=self.other, params={'etiqueta': 'Sin coincidencias'}).json()
+        self.assertEqual(empty, {'publicaciones': [], 'siguiente': None})
+
+    def test_deleted_private_tag_does_not_leak_through_catalog(self):
+        tag = self.create_tag('Etiqueta privada eliminada')
+        post = self.new_pending_post(etiqueta=tag['nombre'])
+        self.moderation('publicacion', post['id'], 'quitar')
+        self.client.delete(f'/api/foro/moderacion/etiquetas/{tag["id"]}', headers=self.nutri)
+        self.assertNotIn(tag['nombre'], self.client.get('/api/foro/etiquetas', headers=self.other).text)
+        result = self.client.get('/api/foro/publicaciones', headers=self.other, params={'etiqueta': tag['nombre']}).json()
+        self.assertEqual(result, {'publicaciones': [], 'siguiente': None})
+
+    def test_tag_migration_repeat_does_not_reactivate_or_recreate_old_names(self):
+        tag = self.create_tag('Etiqueta de migración')
+        post = self.new_pending_post(etiqueta=tag['nombre'])
+        renamed = 'Etiqueta migración renombrada'
+        self.client.patch(f'/api/foro/moderacion/etiquetas/{tag["id"]}', headers=self.nutri, json={'nombre': renamed})
+        self.client.delete(f'/api/foro/moderacion/etiquetas/{tag["id"]}', headers=self.nutri)
+        with connection() as conn:
+            before = conn.execute('SELECT to_jsonb(t) AS row FROM public.foro_publicacion t ORDER BY id').fetchall()
+            tags = conn.execute('SELECT * FROM public.foro_etiqueta ORDER BY id').fetchall()
+            for _ in range(2):
+                conn.execute((ROOT / 'migrations/024_foro_etiquetas.sql').read_text(encoding='utf-8'))
+            self.assertEqual(tags, conn.execute('SELECT * FROM public.foro_etiqueta ORDER BY id').fetchall())
+            self.assertEqual(before, conn.execute('SELECT to_jsonb(t) AS row FROM public.foro_publicacion t ORDER BY id').fetchall())
+            self.assertEqual(conn.execute('SELECT etiqueta FROM public.foro_publicacion WHERE id=%s', (post['id'],)).fetchone()['etiqueta'], renamed)
+
+    def test_simple_queues_group_states_and_reports_without_duplicates(self):
+        visible = self.publish_forum()
+        self.report_forum('publicacion', visible['id'])
+        self.report_forum('publicacion', visible['id'], headers=self.other)
+        pending = self.new_pending_post()
+        excluded = []
+        for action in ('rechazar', 'ocultar', 'retirar'):
+            post = self.new_pending_post() if action == 'rechazar' else self.publish_forum()
+            self.moderation('publicacion', post['id'], action)
+            excluded.append(post['id'])
+        first = self.client.get('/api/foro/moderacion/bandeja?grupo=pendientes&limite=1', headers=self.nutri).json()
+        second = self.client.get(f'/api/foro/moderacion/bandeja?grupo=pendientes&limite=1&antes={first["siguiente"]}', headers=self.nutri).json()
+        self.assertEqual({row['id'] for row in first['contenidos'] + second['contenidos']}, {visible['id'], pending['id']})
+        self.assertIsNone(second['siguiente'])
+        other = self.client.get('/api/foro/moderacion/bandeja?grupo=otros', headers=self.nutri).json()['contenidos']
+        self.assertEqual({row['id'] for row in other}, set(excluded))
+        self.assertEqual(self.client.get('/api/foro/moderacion/resumen', headers=self.nutri).json()['pendientes'], 2)
+        reports = self.client.get('/api/foro/moderacion/reportes', headers=self.nutri,
+                                  params={'tipo': 'publicacion', 'contenido_id': visible['id'], 'limite': 1}).json()
+        self.assertEqual(len(reports['reportes']), 1)
+        self.assertIsNotNone(reports['siguiente'])
+        self.assertEqual(reports['reportes'][0]['contenido']['id'], visible['id'])
+        self.assertEqual(self.client.get('/api/foro/moderacion/reportes?tipo=publicacion', headers=self.nutri).status_code, 422)
+
+    def test_tag_migration_does_not_recreate_renamed_initial_tag(self):
+        with connection() as conn:
+            try:
+                conn.execute("UPDATE public.foro_etiqueta SET nombre='Nombre inicial cambiado' WHERE nombre='Del taller'")
+                before = conn.execute('SELECT id, nombre, activa FROM public.foro_etiqueta ORDER BY id').fetchall()
+                conn.execute((ROOT / 'migrations/024_foro_etiquetas.sql').read_text(encoding='utf-8'))
+                self.assertEqual(before, conn.execute('SELECT id, nombre, activa FROM public.foro_etiqueta ORDER BY id').fetchall())
+            finally:
+                conn.rollback()  # Solo revierte la preparación sintética de este caso.
+
+    def test_concurrent_tag_creation_cannot_duplicate_names(self):
+        from app.modules.comunidad.tag_storage import create_tag
+        from app.modules.comunidad.forum_schemas import ForumTagInput
+        def create(_):
+            try:
+                create_tag(ForumTagInput(nombre='Etiqueta concurrente única'))
+                return 201
+            except HTTPException as error:
+                return error.status_code
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(sorted(pool.map(create, range(2))), [201, 409])
+
+    def test_simple_decisions_preserve_audit_private_reason_and_restore(self):
+        post = self.new_pending_post()
+        path = f'/api/foro/moderacion/publicacion/{post["id"]}'
+        for reason in (None, 'ab', '  '):
+            self.assertEqual(self.client.post(path, headers=self.nutri, json={'accion': 'quitar', 'version': 0, 'motivo': reason}).status_code, 422)
+        removed = self.moderation('publicacion', post['id'], 'quitar')
+        self.assertEqual(removed.status_code, 200)
+        self.assertEqual(removed.json()['estado'], 'Rechazado')
+        approved = self.client.post(path, headers=self.nutri, json={'accion': 'aprobar', 'version': removed.json()['version']})
+        self.assertEqual(approved.status_code, 200, approved.text)
+        self.assertEqual(approved.json()['estado'], 'Visible')
+        self.report_forum('publicacion', post['id'])
+        approved = self.client.post(path, headers=self.nutri, json={'accion': 'aprobar', 'version': approved.json()['version']})
+        self.assertEqual(approved.status_code, 200, approved.text)
+        self.assertEqual(self.client.get('/api/foro/moderacion/resumen', headers=self.nutri).json()['pendientes'], 0)
+        removed = self.moderation('publicacion', post['id'], 'quitar')
+        self.assertEqual(removed.json()['estado'], 'Retirado')
+        self.assertEqual(self.client.get('/api/foro/publicaciones', headers=self.other).json()['publicaciones'], [])
+        with connection() as conn:
+            rows = conn.execute('SELECT accion, motivo FROM public.foro_moderacion_evento WHERE publicacion_id=%s ORDER BY id', (post['id'],)).fetchall()
+        self.assertEqual([row['accion'] for row in rows], ['rechazar', 'restaurar', 'aprobar', 'retirar'])
+        self.assertIsNone(rows[1]['motivo'])
+        self.assertIsNone(rows[2]['motivo'])
+        notices = self.client.get('/api/foro/notificaciones', headers=self.patient).json()['notificaciones']
+        self.assertEqual(len(notices), 2)
+        self.assertTrue(all(item['motivo'] == 'Decisión sintética de prueba.' for item in notices))
+
+    def test_simple_comment_decision_keeps_parent_gate(self):
+        parent = self.publish_forum()
+        comment = self.comment_forum(parent['id'])
+        self.moderation('comentario', comment['id'], 'quitar')
+        self.moderation('publicacion', parent['id'], 'quitar')
+        approved = self.moderation('comentario', comment['id'], 'aprobar')
+        self.assertEqual(approved.status_code, 200)
+        path = f'/api/foro/publicaciones/{parent["id"]}/comentarios'
+        self.assertEqual(self.client.get(path, headers=self.other).status_code, 404)
+        self.moderation('publicacion', parent['id'], 'aprobar')
+        self.assertEqual(self.client.get(path, headers=self.other).json()['comentarios'][0]['id'], comment['id'])
+
+    def test_review_concurrent_decisions_make_one_event_and_notification(self):
+        from app.modules.comunidad import moderation_storage as mod
+        from app.modules.comunidad.moderation_schemas import DecisionInput
+        post = self.new_pending_post()
+        with connection() as conn:
+            uid = conn.execute("SELECT id_usuario FROM public.usuario WHERE correo='nutri@nura-demo.com'").fetchone()['id_usuario']
+        def decide(_):
+            try:
+                mod.decide(uid, 'publicacion', post['id'], DecisionInput(accion='rechazar', motivo='Motivo privado concurrente.', version=0))
+                return 200
+            except HTTPException as error:
+                return error.status_code
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(sorted(pool.map(decide, range(2))), [200, 409])
+        with connection() as conn:
+            self.assertEqual(conn.execute('SELECT count(*) AS n FROM public.foro_moderacion_evento').fetchone()['n'], 1)
+            self.assertEqual(conn.execute('SELECT count(*) AS n FROM public.foro_notificacion').fetchone()['n'], 1)
 
 
 if __name__ == "__main__":

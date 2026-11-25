@@ -4,7 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 ContentType = Literal["publicacion", "comentario"]
-ContentState = Literal["Visible", "Oculto", "Retirado"]
+ContentState = Literal["Visible", "Oculto", "Retirado", "Pendiente", "Rechazado"]
 
 
 class ReportInput(BaseModel):
@@ -25,9 +25,17 @@ class ReportReceipt(BaseModel):
 
 class DecisionInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    accion: Literal["mantener", "ocultar", "restaurar", "retirar"]
-    motivo: str = Field(min_length=3, max_length=500)
+    # Las acciones históricas siguen aceptándose para clientes anteriores; la UI
+    # utiliza únicamente aprobar/quitar. La auditoría conserva su vocabulario.
+    accion: Literal["aprobar", "quitar", "mantener", "ocultar", "restaurar", "retirar", "rechazar"]
+    motivo: str | None = Field(default=None, min_length=3, max_length=500)
     version: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def require_reason_by_action(self):
+        if self.accion not in {"aprobar", "restaurar"} and self.motivo is None:
+            raise ValueError("Indica el motivo de la decisión.")
+        return self
 
 
 class ModerationContent(BaseModel):

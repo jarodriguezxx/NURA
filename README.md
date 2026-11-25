@@ -110,9 +110,19 @@ La migración es `backend/migrations/019_schedule_pagos.sql`; `docker-init/22-sc
 
 ## Comunidad y Foro persistente
 
-En **Comunidad → Foro** se guardan publicaciones, comentarios, apoyos y reportes en PostgreSQL. Pacientes y especialistas activas autenticadas comparten un foro común; cada persona puede editar únicamente sus publicaciones y reportar contenido. Se respeta el pseudónimo elegido en el perfil. No es público ni se publica en Facebook, pero tampoco es una conversación individual ni una cohorte limitada. Solo la **nutrióloga activa** revisa reportes y mantiene, oculta, retira o restaura contenido con motivo y auditoría persistente. **Testimonios se retiró**; las reseñas de portada/Admin se conservan. Instrucciones y contrato en [docs/FORO.md](docs/FORO.md). Respaldar y aplicar desde `backend` `.venv/Scripts/python.exe migrate_moderacion.py` en una base existente.
+**Ajuste 24 nov:** Moderación se simplifica a **Pendientes por aprobar / Otros** y
+**Aprobar / Quitar**. La nutrióloga administra etiquetas (agregar, renombrar, eliminar)
+y el Foro filtra con un selector de etiquetas. Se preservan contenido y auditoría.
+Requiere `024_foro_etiquetas.sql`, **aplicada localmente el 24 nov con autorización,
+respaldo y restauración aislada verificados**. Otras instalaciones deben migrar explícitamente.
+Detalle de API, compatibilidad y pruebas en [docs/FORO.md](docs/FORO.md).
+Para quien publique en producción: [guía de entrega y migraciones](docs/comunidad/publicacion-develop-20261124/ENTREGA.md).
 
-**Comunidad** abre **Facebook**, seguido de **Foro**. Facebook muestra hasta seis tarjetas iniciales (tres columnas en escritorio) y carga las demás debajo al desplazarse. Admin y nutrióloga activa pueden fijar hasta tres publicaciones globales desde sus paneles de Comunidad; se guardan en PostgreSQL y no modifican Facebook. Solo la nutrióloga tiene además la pestaña **Moderación** del Foro. Configuración privada, token de larga duración y pruebas en [docs/FACEBOOK.md](docs/FACEBOOK.md); guía para la reunión en [docs/GUIA_FACEBOOK_CLIENTA.md](docs/GUIA_FACEBOOK_CLIENTA.md). Requisitos, tareas y memoria en [docs/comunidad](docs/comunidad).
+En **Comunidad → Foro** se guardan publicaciones, comentarios, apoyos y reportes en PostgreSQL. Pacientes y especialistas activas autenticadas comparten un foro común; cada persona puede editar únicamente sus publicaciones y reportar contenido. Se respeta el pseudónimo elegido en el perfil. No es público ni se publica en Facebook, pero tampoco es una conversación individual ni una cohorte limitada. Solo la **nutrióloga activa** revisa el contenido, con auditoría persistente: **Aprobar** no requiere comentario y **Quitar** exige motivo privado para el autor. Los estados y eventos históricos se conservan. **Testimonios se retiró**; las reseñas de portada/Admin se conservan. Instrucciones y contrato en [docs/FORO.md](docs/FORO.md). En otras instalaciones, tras respaldo, revisión del destino y autorización, aplicar desde `backend` `.venv/Scripts/python.exe migrate_moderacion.py`. Publicar Git no migra Neon ni otras bases.
+
+El encabezado del Foro es compacto. Los menús de cuenta y notificaciones tienen fondos opacos en claro/oscuro. El panel recuerda el tema del navegador y lo aplica desde la entrada, sin cambiar al abrir un menú; inicio público, acceso y registro permanecen claros. La preferencia no se asocia a cuentas ni cambia la autenticación.
+
+**Comunidad** abre **Facebook**, seguido de **Foro**. Facebook muestra hasta nueve tarjetas por página (tres columnas en escritorio), sin banner superior y con flechas Anterior/Siguiente. Admin y nutrióloga activa conservan hasta tres fijadas globales primero; se guardan en PostgreSQL y no modifican Facebook. El Foro añade revisión previa de publicaciones, comentarios y ediciones por la nutrióloga, etiqueta opcional y avisos internos: pendientes privados, rechazos genéricos a terceros y motivo solo al autor. **Migración 022 aplicada localmente el 18 nov**, con autorización y respaldo restaurado/verificado; conserva el contenido y los estados anteriores. Otras instalaciones deben respaldar y migrar explícitamente. Operación y permisos en [docs/FORO.md](docs/FORO.md). Configuración privada, token y pruebas en [docs/FACEBOOK.md](docs/FACEBOOK.md); guía de reunión en [docs/GUIA_FACEBOOK_CLIENTA.md](docs/GUIA_FACEBOOK_CLIENTA.md). Requisitos, tareas y memoria en [docs/comunidad](docs/comunidad).
 
 ## Actividades: cursos, talleres y eventos (conectado a PostgreSQL y Google Drive)
 
@@ -140,7 +150,7 @@ La agenda profesional exige una cuenta de especialista persistente y activa; las
 - **Pacientes:** lista de cuentas reales con búsqueda y orden por citas de PostgreSQL. Cada paciente tiene un expediente único, con Información, Citas y notas, y Diario compartido.
 - **Resumen con IA (29):** generación de un clic, edición del borrador y aprobación previa antes de guardarlo (RF-14, ISO/IEC 42001 en diseño).
 - **Actividades (32–37):** listado en tarjetas con filtros por tipo y estado. Permite publicar actividades, revisar solicitudes y comprobantes, administrar fichas y recursos, y revisar evidencias.
-- **Comunidad:** Facebook y Foro persistentes; solo nutrióloga activa modera publicaciones/comentarios reportados, con mantener/ocultar/retirar/restaurar. Testimonios retirado.
+- **Comunidad:** Facebook y Foro persistentes; solo nutrióloga activa revisa pendientes/reportados con Aprobar/Quitar y administra etiquetas. Testimonios retirado.
 
 Fuera de la agenda, las vistas de ejemplo viven en la sesión activa y se restablecen al cerrar sesión o recargar. La autorización clínica y la IA no quedan implementadas por esta integración.
 

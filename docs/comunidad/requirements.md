@@ -1,5 +1,31 @@
 # Requisitos: Comunidad y publicaciones fijadas
 
+## Autorización posterior · 24 nov 2026
+Activar localmente con respaldo/migración verificados y subir los cambios a develop
+para que el compañero gestione la publicación. Sustituye restricciones anteriores
+de no iniciar/migrar/publicar. Ver [publicacion-develop-20261124/requirements.md](publicacion-develop-20261124/requirements.md).
+
+## Moderación simple y etiquetas · 24 nov 2026 (vigente)
+Solo **Pendientes por aprobar / Otros** y **Aprobar / Quitar**. Catálogo editable
+por nutrióloga y selector de búsqueda por etiqueta en el Foro. Se conservan datos
+y auditoría; no arrancar el programa ni Docker ni migrar la base local en esta tarea.
+Requisitos detallados: [etiquetas-20261119/requirements.md](etiquetas-20261119/requirements.md).
+
+## Ajuste posterior aprobado · 18 nov 2026
+Foro compacto, menús opacos, tema centralizado con rutas públicas claras y aprobar/
+restaurar sin comentario. Requisitos actuales de este ajuste en
+[ajustes-visuales-20261118/requirements.md](ajustes-visuales-20261118/requirements.md).
+No reemplaza la revisión previa ni los permisos: solo cambia su presentación y cuándo
+se exige el motivo. Las secciones siguientes conservan el historial de acuerdos.
+
+## Cambio aprobado · 18 nov 2026 (prevalece sobre los alcances históricos siguientes)
+Facebook sin banner, páginas de nueve con flechas y fijadas primero; Foro con revisión
+previa de publicaciones/comentarios y ediciones, etiqueta opcional, contador interno
+para nutrióloga y rechazos privados al autor. Contenido existente conservado.
+Requisitos y tareas actuales: [revision-20261118/requirements.md](revision-20261118/requirements.md)
+y [revision-20261118/tasks.md](revision-20261118/tasks.md). Migración local aplicada el 18 nov
+con autorización, respaldo restaurado/verificado y conservación de registros existentes.
+
 ## Publicación autorizada · 12 nov 2026
 - Publicar Foro/moderación y fijación por nutrióloga en `origin/develop`, sin force ni
   modificar main. Incorporar antes el avance remoto `f631555` (Actividades/pagos).

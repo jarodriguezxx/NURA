@@ -97,6 +97,17 @@
   border-color: rgba(255,255,255,.07);
   box-shadow: 0 12px 40px -16px rgba(0,0,0,.5);
 }
+/* Menús flotantes opacos; conservar el vidrio de las demás tarjetas. */
+.nura-popover {
+  background: #fff;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-color: #e4dce8;
+}
+.dark .nura-popover {
+  background: #2a2330;
+  border-color: #52444c;
+}
 .nura-card--lila   { background: linear-gradient(135deg, #e9def6, #f4eefb); }
 .nura-card--salvia { background: linear-gradient(135deg, #dfe8d3, #eef3e8); }
 .nura-card--rosa   { background: linear-gradient(135deg, #f6e0e4, #fbeef0); }

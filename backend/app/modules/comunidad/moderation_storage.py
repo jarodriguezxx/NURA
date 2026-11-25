@@ -20,6 +20,9 @@ CONTENT_SELECT = f"""SELECT t.*,
     (SELECT count(*) FROM public.foro_reporte r WHERE r.publicacion_id = t.publicacion_id
      AND r.comentario_id IS NOT DISTINCT FROM t.comentario_id AND r.estado = 'Pendiente') AS total_reportes
     FROM ({CONTENTS}) t"""
+PENDING_CONTENT = """(t.estado = 'Pendiente' OR (t.estado = 'Visible' AND EXISTS (
+    SELECT 1 FROM public.foro_reporte r WHERE r.publicacion_id = t.publicacion_id
+    AND r.comentario_id IS NOT DISTINCT FROM t.comentario_id AND r.estado = 'Pendiente')))"""
 
 
 def _content(conn, kind, content_id):
@@ -60,11 +63,14 @@ def report(user_id, kind, content_id, data):
     return {"mensaje": "Reporte enviado para revisión."}
 
 
-def reports_page(before=None, limit=20):
+def reports_page(before=None, limit=20, kind=None, content_id=None):
     with connection() as conn:
         rows = conn.execute("SELECT id, publicacion_id, comentario_id, motivo, detalle, texto_reportado, version_reportada, creada_en "
-                            "FROM public.foro_reporte WHERE estado = 'Pendiente' AND (%s::bigint IS NULL OR id < %s) ORDER BY id DESC LIMIT %s",
-                            (before, before, limit + 1)).fetchall()
+                            "FROM public.foro_reporte WHERE estado = 'Pendiente' "
+                            "AND (%s::text IS NULL OR CASE WHEN comentario_id IS NULL THEN 'publicacion' ELSE 'comentario' END = %s) "
+                            "AND (%s::bigint IS NULL OR coalesce(comentario_id, publicacion_id) = %s) "
+                            "AND (%s::bigint IS NULL OR id < %s) ORDER BY id DESC LIMIT %s",
+                            (kind, kind, content_id, content_id, before, before, limit + 1)).fetchall()
         reports = []
         for row in rows[:limit]:
             parent = row.pop("publicacion_id")
@@ -81,9 +87,22 @@ def hidden_page(state, before=None, limit=20):
     return {"contenidos": rows[:limit], "siguiente": rows[limit - 1]["clave"] if len(rows) > limit else None}
 
 
+def queue_page(group, before=None, limit=20):
+    condition = PENDING_CONTENT if group == "pendientes" else "t.estado IN ('Rechazado', 'Oculto', 'Retirado')"
+    with connection() as conn:
+        rows = conn.execute(CONTENT_SELECT + " WHERE " + condition +
+                            " AND (%s::bigint IS NULL OR t.clave < %s) ORDER BY t.clave DESC LIMIT %s",
+                            (before, before, limit + 1)).fetchall()
+    return {"contenidos": rows[:limit], "siguiente": rows[limit - 1]["clave"] if len(rows) > limit else None}
+
+
 def pending_count():
     with connection() as conn:
-        return {"pendientes": conn.execute("SELECT count(*) AS n FROM public.foro_reporte WHERE estado = 'Pendiente'").fetchone()["n"]}
+        reports = conn.execute("SELECT count(*) AS n FROM public.foro_reporte WHERE estado = 'Pendiente'").fetchone()["n"]
+        review = conn.execute("SELECT (SELECT count(*) FROM public.foro_publicacion WHERE estado = 'Pendiente') + "
+                              "(SELECT count(*) FROM public.foro_comentario WHERE estado = 'Pendiente') AS n").fetchone()["n"]
+        pending = conn.execute(f"SELECT count(*) AS n FROM ({CONTENTS}) t WHERE {PENDING_CONTENT}").fetchone()["n"]
+        return {"pendientes": pending, "reportes": reports, "revision": review}
 
 
 def decide(user_id, kind, content_id, data):
@@ -91,9 +110,15 @@ def decide(user_id, kind, content_id, data):
         row = _lock(conn, kind, content_id)
         if row["version"] != data.version:
             raise HTTPException(409, "El contenido cambió. Actualiza antes de decidir.")
+        action = data.accion
+        if action == "quitar":
+            action = "rechazar" if row["estado"] == "Pendiente" else "retirar"
+        elif action == "aprobar" and row["estado"] in {"Oculto", "Retirado", "Rechazado"}:
+            action = "restaurar"
         transitions = {"mantener": ("Visible", {"Visible"}), "ocultar": ("Oculto", {"Visible"}),
-                       "restaurar": ("Visible", {"Oculto", "Retirado"}), "retirar": ("Retirado", {"Visible", "Oculto"})}
-        next_state, allowed = transitions[data.accion]
+                       "restaurar": ("Visible", {"Oculto", "Retirado", "Rechazado"}), "retirar": ("Retirado", {"Visible", "Oculto"}),
+                       "aprobar": ("Visible", {"Pendiente", "Visible"}), "rechazar": ("Rechazado", {"Pendiente"})}
+        next_state, allowed = transitions[action]
         if row["estado"] not in allowed:
             raise HTTPException(409, "La acción no corresponde al estado actual. Actualiza el contenido.")
         parent_id = content_id if kind == "publicacion" else row["publicacion_id"]
@@ -102,7 +127,9 @@ def decide(user_id, kind, content_id, data):
         event_id = conn.execute("INSERT INTO public.foro_moderacion_evento "
                                 "(publicacion_id, comentario_id, moderadora_id, accion, estado_anterior, estado_nuevo, version_anterior, motivo) "
                                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-                                (parent_id, comment_id, user_id, data.accion, row["estado"], next_state, row["version"], data.motivo)).fetchone()["id"]
+                                 (parent_id, comment_id, user_id, action, row["estado"], next_state, row["version"], data.motivo)).fetchone()["id"]
+        if next_state in {"Rechazado", "Oculto", "Retirado"}:
+            conn.execute("INSERT INTO public.foro_notificacion (id_usuario, evento_id) VALUES (%s, %s)", (row["id_usuario"], event_id))
         conn.execute("UPDATE public.foro_reporte SET estado = 'Resuelto', resuelta_en = now(), evento_id = %s "
                      "WHERE publicacion_id = %s AND comentario_id IS NOT DISTINCT FROM %s AND estado = 'Pendiente'",
                      (event_id, parent_id, comment_id))

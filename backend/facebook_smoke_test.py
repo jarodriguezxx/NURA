@@ -96,7 +96,7 @@ class FacebookTests(unittest.TestCase):
         self.get()
         request = self.opener.open.call_args.args[0]
         self.assertTrue(request.full_url.startswith(f"https://graph.facebook.com/v26.0/{PAGE}/posts?"))
-        self.assertIn("limit=6", request.full_url)
+        self.assertIn("limit=9", request.full_url)
         self.assertNotIn("token", request.full_url)
         self.assertEqual(request.get_header("Authorization"), "Bearer token-sintetico-privado")
         self.assertLessEqual(self.opener.open.call_args.kwargs["timeout"], 5)
@@ -162,7 +162,7 @@ class FacebookTests(unittest.TestCase):
                     self.assertEqual(self.get().status_code, 502)
 
     def test_oversized_feed_rejected(self):
-        self.set_payload({"data": [post(index) for index in range(7)]})
+        self.set_payload({"data": [post(index) for index in range(10)]})
         self.assertEqual(self.get().status_code, 502)
 
     def test_foreign_page_post_rejected(self):
@@ -219,7 +219,7 @@ class FacebookTests(unittest.TestCase):
         self.build_opener.assert_not_called()
 
     def test_signed_cursor_roundtrip_and_no_provider_url(self):
-        self.set_payload({"data": [post(i) for i in range(6)],
+        self.set_payload({"data": [post(i) for i in range(9)],
                           "paging": {"next": "https://evil.org/?access_token=no-publicar", "cursors": {"after": "AFTER"}}})
         cursor = self.get().json()["next_cursor"]
         self.assertEqual(security.decode_cursor(cursor, PAGE, []), "AFTER")
@@ -246,21 +246,21 @@ class FacebookTests(unittest.TestCase):
             self.assertEqual(self.get(cursor).status_code, 409)
         self.build_opener.assert_not_called()
 
-    def test_old_pins_are_first_and_fill_to_six_without_duplicates(self):
+    def test_old_pins_are_first_and_fill_to_nine_without_duplicates(self):
         pins = [{"post_id": f"{PAGE}_99", "posicion": 1}, {"post_id": f"{PAGE}_98", "posicion": 2}]
         def graph(relative, params, *args, **kwargs):
             if "/" not in relative:
                 return {"id": relative, "from": {"id": PAGE}}
             if "after" not in params:
-                self.assertEqual(params["limit"], 4)
-                return {"data": [post(99), post(1), post(2), post(3)],
+                self.assertEqual(params["limit"], 7)
+                return {"data": [post(99), *[post(i) for i in range(1, 7)]],
                         "paging": {"next": "ignored", "cursors": {"after": "NEXT"}}}
             self.assertEqual(params["limit"], 1)
-            return {"data": [post(4)]}
+            return {"data": [post(7)]}
         with patch.object(service.storage, "list_pins", return_value=pins), patch.object(service, "_graph", side_effect=graph):
             data = self.get().json()["posts"]
-        self.assertEqual([p["id"] for p in data], [f"{PAGE}_{i}" for i in (99, 98, 1, 2, 3, 4)])
-        self.assertEqual([p["pinned"] for p in data], [True, True, False, False, False, False])
+        self.assertEqual([p["id"] for p in data], [f"{PAGE}_{i}" for i in (99, 98, *range(1, 8))])
+        self.assertEqual([p["pinned"] for p in data], [True, True] + [False] * 7)
 
     def test_pagination_excludes_pins_without_refetching_details(self):
         pins = [{"post_id": f"{PAGE}_99", "posicion": 1}]
