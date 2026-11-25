@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   latestRejectedReschedules, rescheduleRejectionMessage, appointmentDate, appointmentEnd, bookingDateError, canCancelAppointment, canRequestReschedule,
-  isProfessionalAppointmentVisible, isProfessionalRequestVisible, isUpcoming,
+  isProfessionalAppointmentVisible, isProfessionalRequestVisible, isUpcoming, isWorkflowWithinThreeDays,
   localDateTimeToUtc, sortedAppointments, todayKey,
 } from '../src/modules/paciente/agenda/agendaModel.js'
 import {
@@ -146,6 +146,14 @@ test('cliente de pagos mantiene Bearer, tarifa, decisiones versionadas y comprob
     globalThis.fetch = savedFetch
     URL.createObjectURL = savedCreate
   }
+})
+
+test('solicitudes de agenda ocultan citas con más de 72 horas de antigüedad', () => {
+  const now = Date.parse('2026-11-25T12:00:00Z')
+  assert.equal(isWorkflowWithinThreeDays({ inicio_utc: '2026-11-22T12:00:00Z' }, now), true)
+  assert.equal(isWorkflowWithinThreeDays({ inicio_utc: '2026-11-22T11:59:59.999Z' }, now), false)
+  assert.equal(isWorkflowWithinThreeDays({ inicio_utc: '2026-11-26T12:00:00Z' }, now), true)
+  assert.equal(isWorkflowWithinThreeDays({ inicio_utc: 'fecha-invalida' }, now), true)
 })
 
 test('la carga del comprobante renueva una sesión vencida y reintenta una sola vez', async () => {

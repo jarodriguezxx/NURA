@@ -166,7 +166,7 @@ export default function Dashboard({ profile, onLogout, token }) {
       onProfile={() => requestLeave(() => { setAgendaDialog(null); setSectionDirect('Mi perfil') })}
 
       headerActions={section === 'Agenda' && (
-        <button className="agenda-primary" onClick={() => setAgendaDialog({ kind: 'book' })} disabled={agendaLoading || Boolean(agendaError) || !zone}>
+        <button className="nura-btn bg-lila-500 text-white shadow-[0_10px_24px_-10px_rgba(106,74,163,.7)] hover:bg-lila-700" onClick={() => setAgendaDialog({ kind: 'book' })} disabled={agendaLoading || Boolean(agendaError) || !zone}>
           <IconPlus size={20} aria-hidden="true" /> Agendar cita
         </button>
       )}
@@ -189,21 +189,24 @@ export default function Dashboard({ profile, onLogout, token }) {
         <>
           <section className="relative mb-8 overflow-hidden">
             <p className="text-xl leading-snug text-lila-500">Cuídate, aprende y comparte<br />en un solo lugar.</p>
-            <button type="button" className="nura-btn nura-btn-soft mt-6" onClick={() => setSection('Actividades próximas')}>
-              Explorar actividades <IconArrowRight size={16} aria-hidden="true" />
-            </button>
+            <div className="mt-6 flex flex-col items-start gap-3">
+              <button
+                type="button"
+                className="nura-btn bg-lila-500 text-white shadow-[0_10px_24px_-10px_rgba(106,74,163,.7)] hover:bg-lila-700"
+                onClick={() => setSection('Actividades próximas')}
+              >
+                Explorar actividades <IconArrowRight size={16} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="nura-btn nura-btn-soft"
+                onClick={() => { setSection('Agenda'); setAgendaDialog({ kind: 'book' }) }}
+              >
+                Agendar cita
+              </button>
+            </div>
             <IconLeaf size={120} stroke={0.6} className="pointer-events-none absolute right-0 top-1/2 hidden -translate-y-1/2 text-lila-300/50 md:block" aria-hidden />
           </section>
-
-          <div className="flex justify-center">
-            <button
-              type="button"
-              className="nura-btn bg-lila-500 text-white shadow-[0_10px_24px_-10px_rgba(106,74,163,.7)] hover:bg-lila-700"
-              onClick={() => { setSection('Agenda'); setAgendaDialog({ kind: 'book' }) }}
-            >
-              Agendar cita
-            </button>
-          </div>
 
           <CalendarioInicio
             token={token}

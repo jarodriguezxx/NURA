@@ -7,7 +7,7 @@ import {
 } from '@tabler/icons-react'
 import {
   appointmentDate, appointmentEnd, appointmentTime, bookingDateError, calendarDays,
-  canCancelAppointment, canRequestReschedule, dateKey, displayDeadline, isUpcoming,
+  canCancelAppointment, canRequestReschedule, dateKey, displayDeadline, isUpcoming, isWorkflowWithinThreeDays,
   parseDate, sortedAppointments, specialtyLabel, specialtyType,
   statusLabel, todayKey, latestRejectedReschedules, rescheduleRejectionMessage,
 } from './agendaModel.js'
@@ -340,6 +340,7 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
   const [joining, setJoining] = useState(false)
   const [counterproposals, setCounterproposals] = useState([])
   const [reagendas, setReagendas] = useState([])
+  const workflowsRef = useRef(null)
   const [workflowLoading, setWorkflowLoading] = useState(true)
   const [workflowError, setWorkflowError] = useState('')
   const [workflowRefresh, setWorkflowRefresh] = useState(0)
@@ -355,8 +356,12 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
   const pendingPayments = upcoming.filter(item => item.estado === 'pendiente_pago'
     && ['pendiente', 'reemplazo'].includes(item.estado_pago)
     && (!item.pago_vence || new Date(item.pago_vence).getTime() > Date.now()))
-  const pendingChanges = counterproposals.filter(item => item.estado === 'pendiente' && !expiredRequest(item)).length
-    + reagendas.filter(item => item.solicitante === 'especialista' && item.estado === 'pendiente' && !expiredRequest(item)).length
+  const workflowNow = Date.now()
+  const isRecentWorkflow = item => isWorkflowWithinThreeDays(item, workflowNow)
+  const recentCounterproposals = counterproposals.filter(isRecentWorkflow)
+  const recentReagendas = reagendas.filter(isRecentWorkflow)
+  const pendingChanges = recentCounterproposals.filter(item => item.estado === 'pendiente' && !expiredRequest(item)).length
+    + recentReagendas.filter(item => item.solicitante === 'especialista' && item.estado === 'pendiente' && !expiredRequest(item)).length
   const rejectedChanges = latestRejectedReschedules(reagendas)
   const current = appointments.find(item => item.id_cita === dialog?.id)
   const selected = current || (detail?.id_cita === dialog?.id ? detail : null)
@@ -519,8 +524,11 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
         <strong>{pendingChanges === 1 ? 'Un cambio por responder' : `${pendingChanges} cambios por responder`}</strong>
         <button type="button" className="agenda-text-button" onClick={() => {
           const heading = document.getElementById('agenda-workflows-title')
-          heading?.focus({ preventScroll: true })
-          heading?.scrollIntoView({ block: 'start' })
+          if (workflowsRef.current) workflowsRef.current.open = true
+          requestAnimationFrame(() => {
+            heading?.focus({ preventScroll: true })
+            heading?.scrollIntoView({ block: 'start' })
+          })
         }}>Revisar <IconArrowRight size={16} aria-hidden="true" /></button>
       </div>}
     </section>}
@@ -598,56 +606,76 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
 
       </aside>
     </div>
-    <section className="agenda-card agenda-workflows" aria-labelledby="agenda-workflows-title">
+    <section className="agenda-card agenda-workflows" aria-label="Solicitudes y cambios">
       <div className="agenda-workflows-heading">
-        <div><h2 id="agenda-workflows-title" tabIndex={-1}>Solicitudes y cambios</h2><p>Las propuestas necesitan una decisión antes de vencer.</p></div>
+        <details className="agenda-workflows-disclosure" ref={workflowsRef}>
+          <summary className="agenda-workflows-summary">
+            <div>
+              <h2 id="agenda-workflows-title" tabIndex={-1}>Solicitudes y cambios</h2>
+              <p>Las propuestas necesitan una decisión antes de vencer. Aquí se ocultan las de citas con más de 3 días; se conserva el historial.</p>
+            </div>
+            <span className="agenda-workflows-toggle">
+              <span className="agenda-workflows-toggle-open">Ver solicitudes</span>
+              <span className="agenda-workflows-toggle-closed">Ocultar solicitudes</span>
+              <IconChevronRight className="agenda-workflows-chevron" size={18} aria-hidden="true" />
+            </span>
+          </summary>
+          <div className="agenda-workflows-content">
+            {workflowLoading && <p className="agenda-muted" role="status">Consultando propuestas…</p>}
+            {workflowError && <p className="agenda-form-error" role="alert">{workflowError}</p>}
+            {actionError && <p className="agenda-form-error" role="alert">{actionError}</p>}
+            {!workflowLoading && !workflowError && <div className="agenda-workflow-list">
+              {recentCounterproposals.map(item => {
+                const actionable = item.estado === 'pendiente' && !expiredRequest(item)
+                const specialist = specialists.find(person => person.id_especialista === item.id_especialista)
+                return <article className="agenda-workflow-item" key={`contra-${item.id_cita_propuesta}`}>
+                  <div className="agenda-workflow-title"><div><h3>Propuesta de {specialist?.nombre || 'tu especialista'}</h3>
+                    <p>{workflowTime(item.inicio_utc, zone)} · {item.modalidad === 'virtual' ? 'En línea' : 'Presencial'}</p></div>
+                    <Status status={item.estado === 'pendiente' && !actionable ? 'vencida' : item.estado} />
+                  </div>
+                  <p className="agenda-muted">{item.motivo}</p>
+                  {item.modalidad === 'presencial' && item.ubicacion && <p className="agenda-muted">{item.ubicacion} · {item.direccion}</p>}
+                  {actionable && <p className="agenda-field-hint">Responde antes de {displayDeadline(item.solicitud_vence)}.</p>}
+                  {actionable && <div className="agenda-inline-actions">
+                    <button type="button" className="agenda-primary" disabled={Boolean(actionBusy)} onClick={() => decideProposal(item.id_cita_propuesta, 'aceptar', 'propuesta')}>Aceptar</button>
+                    <button type="button" className="agenda-outline" disabled={Boolean(actionBusy)} onClick={() => decideProposal(item.id_cita_propuesta, 'rechazar', 'propuesta')}>Rechazar</button>
+                  </div>}
+                </article>
+              })}
+              {recentReagendas.map(item => {
+                const incoming = item.solicitante === 'especialista'
+                const actionable = incoming && item.estado === 'pendiente' && !expiredRequest(item)
+                const original = appointments.find(appointment => appointment.id_cita === item.id_cita_original)
+                const specialist = specialists.find(person => person.id_especialista === original?.id_especialista)
+                return <article className="agenda-workflow-item" key={`reagenda-${item.id_reagenda}`}>
+                  <div className="agenda-workflow-title"><div><h3>{incoming ? 'Cambio propuesto por tu especialista' : 'Tu propuesta de cambio'}</h3>
+                    <p>{workflowTime(item.inicio_utc, zone)} · {item.modalidad === 'virtual' ? 'En línea' : 'Presencial'}</p></div>
+                    {item.estado === 'rechazada' ? <span className="agenda-status">Cambio rechazado</span> : <Status status={expiredRequest(item) ? 'vencida' : item.estado} />}
+                  </div>
+                  <p className="agenda-muted">{specialist?.nombre || 'Consulta'} · Cita original {item.id_cita_original}</p>
+                  <RescheduleRejectionNotice proposal={item} original={original} zone={zone} />
+                  {actionable && <p className="agenda-field-hint">Al rechazar este cambio, la cita original se mantiene confirmada.</p>}
+                  {item.estado === 'pendiente' && <p className="agenda-field-hint">{actionable ? `Vence ${displayDeadline(item.solicitud_vence)}.` : 'El plazo terminó o el horario propuesto ya comenzó; la agenda actualizará su estado al procesar la solicitud.'}</p>}
+                  {actionable && <div className="agenda-inline-actions">
+                    <button type="button" className="agenda-primary" disabled={Boolean(actionBusy)} onClick={() => decideProposal(item.id_reagenda, 'aceptar', 'reagenda')}>Aceptar cambio</button>
+                    <button type="button" className="agenda-outline" disabled={Boolean(actionBusy)} onClick={() => decideProposal(item.id_reagenda, 'rechazar', 'reagenda')}>Rechazar cambio</button>
+                  </div>}
+                </article>
+              })}
+              {!recentCounterproposals.length && !recentReagendas.length && (
+                <p className="agenda-muted">
+                  {counterproposals.length || reagendas.length
+                    ? 'No hay propuestas recientes. Las de citas con más de 3 días se ocultan de esta sección.'
+                    : 'No tienes propuestas ni cambios pendientes.'}
+                </p>
+              )}
+            </div>}
+          </div>
+        </details>
         <button type="button" className="agenda-text-button" onClick={() => { setWorkflowRefresh(value => value + 1); onRefresh(true) }} disabled={workflowLoading}>
           <IconRefresh size={17} aria-hidden="true" />Actualizar
         </button>
       </div>
-      {workflowLoading && <p className="agenda-muted" role="status">Consultando propuestas…</p>}
-      {workflowError && <p className="agenda-form-error" role="alert">{workflowError}</p>}
-      {actionError && <p className="agenda-form-error" role="alert">{actionError}</p>}
-      {!workflowLoading && !workflowError && <div className="agenda-workflow-list">
-        {counterproposals.map(item => {
-          const actionable = item.estado === 'pendiente' && !expiredRequest(item)
-          const specialist = specialists.find(person => person.id_especialista === item.id_especialista)
-          return <article className="agenda-workflow-item" key={`contra-${item.id_cita_propuesta}`}>
-            <div className="agenda-workflow-title"><div><h3>Propuesta de {specialist?.nombre || 'tu especialista'}</h3>
-              <p>{workflowTime(item.inicio_utc, zone)} · {item.modalidad === 'virtual' ? 'En línea' : 'Presencial'}</p></div>
-              <Status status={item.estado === 'pendiente' && !actionable ? 'vencida' : item.estado} />
-            </div>
-            <p className="agenda-muted">{item.motivo}</p>
-            {item.modalidad === 'presencial' && item.ubicacion && <p className="agenda-muted">{item.ubicacion} · {item.direccion}</p>}
-            {actionable && <p className="agenda-field-hint">Responde antes de {displayDeadline(item.solicitud_vence)}.</p>}
-            {actionable && <div className="agenda-inline-actions">
-              <button type="button" className="agenda-primary" disabled={Boolean(actionBusy)} onClick={() => decideProposal(item.id_cita_propuesta, 'aceptar', 'propuesta')}>Aceptar</button>
-              <button type="button" className="agenda-outline" disabled={Boolean(actionBusy)} onClick={() => decideProposal(item.id_cita_propuesta, 'rechazar', 'propuesta')}>Rechazar</button>
-            </div>}
-          </article>
-        })}
-        {reagendas.map(item => {
-          const incoming = item.solicitante === 'especialista'
-          const actionable = incoming && item.estado === 'pendiente' && !expiredRequest(item)
-          const original = appointments.find(appointment => appointment.id_cita === item.id_cita_original)
-          const specialist = specialists.find(person => person.id_especialista === original?.id_especialista)
-          return <article className="agenda-workflow-item" key={`reagenda-${item.id_reagenda}`}>
-            <div className="agenda-workflow-title"><div><h3>{incoming ? 'Cambio propuesto por tu especialista' : 'Tu propuesta de cambio'}</h3>
-              <p>{workflowTime(item.inicio_utc, zone)} · {item.modalidad === 'virtual' ? 'En línea' : 'Presencial'}</p></div>
-              {item.estado === 'rechazada' ? <span className="agenda-status">Cambio rechazado</span> : <Status status={expiredRequest(item) ? 'vencida' : item.estado} />}
-            </div>
-            <p className="agenda-muted">{specialist?.nombre || 'Consulta'} · Cita original {item.id_cita_original}</p>
-            <RescheduleRejectionNotice proposal={item} original={original} zone={zone} />
-            {actionable && <p className="agenda-field-hint">Al rechazar este cambio, la cita original se mantiene confirmada.</p>}
-            {item.estado === 'pendiente' && <p className="agenda-field-hint">{actionable ? `Vence ${displayDeadline(item.solicitud_vence)}.` : 'El plazo terminó o el horario propuesto ya comenzó; la agenda actualizará su estado al procesar la solicitud.'}</p>}
-            {actionable && <div className="agenda-inline-actions">
-              <button type="button" className="agenda-primary" disabled={Boolean(actionBusy)} onClick={() => decideProposal(item.id_reagenda, 'aceptar', 'reagenda')}>Aceptar cambio</button>
-              <button type="button" className="agenda-outline" disabled={Boolean(actionBusy)} onClick={() => decideProposal(item.id_reagenda, 'rechazar', 'reagenda')}>Rechazar cambio</button>
-            </div>}
-          </article>
-        })}
-        {!counterproposals.length && !reagendas.length && <p className="agenda-muted">No tienes propuestas ni cambios pendientes.</p>}
-      </div>}
     </section></>}
 
     <div className="agenda-reminders"><span><IconBell size={22} stroke={1.5} aria-hidden="true" />Confirmaciones, cambios y recordatorios de citas por correo.</span><button onClick={() => onDialog({ kind: 'preferences' })}>Preferencias de avisos <IconArrowRight size={17} aria-hidden="true" /></button></div>

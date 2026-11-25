@@ -36,6 +36,11 @@ export const appointmentEnd = item => item.fin_local?.slice(11, 16) || item.fin_
 export const isUpcoming = item => item.estado !== 'cancelada' && new Date(item.fin_utc) > new Date()
 export const sortedAppointments = items => [...items].sort((a, b) => a.inicio_utc.localeCompare(b.inicio_utc))
 
+export function isWorkflowWithinThreeDays(item, now = Date.now()) {
+  const appointmentTime = new Date(item?.inicio_utc).getTime()
+  return !Number.isFinite(appointmentTime) || appointmentTime >= now - 3 * 24 * 60 * 60 * 1000
+}
+
 export function isProfessionalAppointmentVisible(item, now = Date.now()) {
   if (item?.estado === 'cancelada') return false
   if (item?.estado === 'pendiente') {
