@@ -10,17 +10,17 @@ const disabled = ' disabled:cursor-not-allowed disabled:opacity-60'
 
 function RevisionState({ state }) {
   if (state === 'Visible') return null
-  return <p className="mt-3 text-xs font-semibold text-[#581E4B]">{state === 'Pendiente'
+  return <p className="mt-3 text-xs font-semibold text-heading">{state === 'Pendiente'
     ? 'Pendiente de revisión · Visible solo para su autor y la nutrióloga.'
     : 'Contenido no aprobado · El motivo se envió en privado a su autor.'}</p>
 }
 
 function Autor({ post }) {
   return <div className="flex flex-wrap items-center justify-between gap-3">
-    <div><strong className="text-sm text-[#40373C]">{post.autor}</strong>
-      <time dateTime={post.creada_en} className="block text-xs text-[#766C72]">{fecha(post.creada_en)}</time>
+    <div><strong className="text-sm text-ink">{post.autor}</strong>
+      <time dateTime={post.creada_en} className="block text-xs text-muted">{fecha(post.creada_en)}</time>
     </div>
-    {post.etiqueta && <span className={pill}>{post.etiqueta}</span>}
+    {post.etiqueta && <span className={pill + ' community-pill'}>{post.etiqueta}</span>}
   </div>
 }
 
@@ -157,7 +157,7 @@ export default function Foro({ token, canModerate = false }) {
   }
 
   function actions(post, detail = false) {
-    return <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-[#ECE4E7] pt-3">
+    return <div className="community-border mt-4 flex flex-wrap items-center gap-3 border-t pt-3">
       {post.estado === 'Visible' && <button type="button" aria-pressed={post.apoyado} disabled={busy} onClick={() => support(post)} className={ghost + disabled}>
         <IconHeart size={16} aria-hidden /> {post.apoyos} · {post.apoyado ? 'Quitar apoyo' : 'Apoyar'}
       </button>}
@@ -186,22 +186,22 @@ export default function Foro({ token, canModerate = false }) {
     </>
   }
 
-  return <section aria-label="Foro" className="space-y-5" aria-busy={busy}>
+  return <section aria-label="Foro" className="nura-community space-y-5" aria-busy={busy}>
     <header className="rounded-2xl border border-line bg-soft px-5 py-3">
       <h2 className="text-xl font-semibold text-ink">Foro</h2>
     </header>
-    {tagsError && <div className={card}><p role="alert" className="text-sm text-[#A02C41]">No se pudieron cargar las etiquetas: {tagsError}</p>
+    {tagsError && <div className={card}><p role="alert" className="community-error text-sm">No se pudieron cargar las etiquetas: {tagsError}</p>
       <button type="button" className={ghost + ' mt-3'} disabled={busy || tagsLoading} onClick={() => setAttempt(value => value + 1)}>Reintentar etiquetas</button></div>}
-    {notice && <p role="status" className="rounded-xl bg-[#EEF3E9] p-4 text-sm text-[#3E623A]">{notice}</p>}
+    {notice && <p role="status" className="community-notice rounded-xl p-4 text-sm">{notice}</p>}
     {error && <div className={card}>
-      <p role="alert" className="text-sm text-[#A02C41]">{error}</p>
+      <p role="alert" className="community-error text-sm">{error}</p>
       {view === 'lista' && <button type="button" disabled={busy || loading} className={ghost + ' mt-3'} onClick={() => setAttempt(value => value + 1)}>Reintentar</button>}
     </div>}
     {view !== 'lista' && <button type="button" disabled={busy} onClick={() => { setView('lista'); setError('') }} className={ghost + disabled}>
       <IconArrowLeft size={18} aria-hidden /> Volver al Foro
     </button>}
     {view === 'crear' && <form onSubmit={publish} className={card + ' max-w-2xl'}>
-      <h3 className="font-serif text-xl text-[#581E4B]">{editingId ? 'Editar mi publicación' : 'Nueva publicación'}</h3>
+      <h3 className="font-serif text-xl text-heading">{editingId ? 'Editar mi publicación' : 'Nueva publicación'}</h3>
       <label className={label + ' mt-4'} htmlFor="forum-tag">Etiqueta <span className="font-normal">(opcional)</span></label>
       <select disabled={busy || tagsLoading} id="forum-tag" className={input} value={form.etiqueta} onChange={event => setForm(previous => ({ ...previous, etiqueta: event.target.value }))}>
         <option value="">Sin etiqueta</option>{tags.filter(tag => tag.activa).map(tag => <option key={tag.id} value={tag.nombre}>{tag.nombre}</option>)}
@@ -232,27 +232,27 @@ export default function Foro({ token, canModerate = false }) {
       {loading && <p role="status" className={card}>Cargando Foro…</p>}
       {!loading && !error && posts.length === 0 && <p role="status" className={card}>{filterTag ? 'No hay publicaciones disponibles con esta etiqueta.' : 'Todavía no hay publicaciones. Puedes iniciar la conversación.'}</p>}
       {!loading && posts.map(post => post.estado === 'NoDisponible'
-        ? <article key={post.id} className={card}><p className="text-sm text-[#766C72]">Publicación no disponible</p></article>
+        ? <article key={post.id} className={card}><p className="text-sm text-muted">Publicación no disponible</p></article>
         : <article key={post.id} className={card}>
         <Autor post={post} />
         <RevisionState state={post.estado} />
-        <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-6 text-[#40373C]">{post.texto}</p>
+        <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-6 text-ink">{post.texto}</p>
         {actions(post)}
         {moderation('publicacion', post.id, post.estado)}
       </article>)}
       {!loading && cursor && <button type="button" className={ghost + disabled} disabled={busy} onClick={more}>Ver más publicaciones del Foro</button>}
     </>}
     {view === 'detalle' && selected && <>
-      <article className={card}><Autor post={selected} /><p className="mt-4 whitespace-pre-wrap break-words text-sm text-[#40373C]">{selected.texto}</p>{actions(selected, true)}{moderation('publicacion', selected.id, selected.estado)}</article>
+      <article className={card}><Autor post={selected} /><p className="mt-4 whitespace-pre-wrap break-words text-sm text-ink">{selected.texto}</p>{actions(selected, true)}{moderation('publicacion', selected.id, selected.estado)}</article>
       <section className={card + ' max-w-2xl'} aria-label="Comentarios">
-        <h3 className="font-serif text-xl text-[#581E4B]">La conversación</h3>
+        <h3 className="font-serif text-xl text-heading">La conversación</h3>
         {commentsLoading && <p role="status" className="mt-3 text-sm">Cargando comentarios…</p>}
-        {commentsError && <div><p role="alert" className="mt-3 text-sm text-[#A02C41]">{commentsError}</p><button type="button" className={ghost} onClick={() => setCommentAttempt(value => value + 1)}>Reintentar comentarios</button></div>}
-        {!commentsLoading && !commentsError && comments.length === 0 && <p className="mt-3 text-sm text-[#766C72]">Aún no hay comentarios.</p>}
+        {commentsError && <div><p role="alert" className="community-error mt-3 text-sm">{commentsError}</p><button type="button" className={ghost} onClick={() => setCommentAttempt(value => value + 1)}>Reintentar comentarios</button></div>}
+        {!commentsLoading && !commentsError && comments.length === 0 && <p className="mt-3 text-sm text-muted">Aún no hay comentarios.</p>}
         <ul className="mt-4 space-y-4">{comments.map(item => item.estado === 'NoDisponible'
-          ? <li key={item.id} className="rounded-xl bg-[#FCFAF2] p-4"><p className="text-sm text-[#766C72]">Comentario no disponible</p></li>
-          : <li key={item.id} className="rounded-xl bg-[#FCFAF2] p-4">
-          <Autor post={item} /><p className="mt-2 whitespace-pre-wrap break-words text-sm text-[#40373C]">{item.texto}</p>
+          ? <li key={item.id} className="community-subtle rounded-xl p-4"><p className="text-sm text-muted">Comentario no disponible</p></li>
+          : <li key={item.id} className="community-subtle rounded-xl p-4">
+          <Autor post={item} /><p className="mt-2 whitespace-pre-wrap break-words text-sm text-ink">{item.texto}</p>
           <RevisionState state={item.estado} />
           {moderation('comentario', item.id, item.estado)}
         </li>)}</ul>

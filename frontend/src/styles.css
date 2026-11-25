@@ -212,3 +212,94 @@ body { background-color: #FCFAF2; color: #40373C; transition: background-color 0
 main:focus:not(:focus-visible), h1[tabindex="-1"]:focus:not(:focus-visible), #diary-step-title:focus:not(:focus-visible), #diary-done-title:focus:not(:focus-visible) { outline: none; }
 
 .dark :focus-visible { outline-color: #e6bbdc; }
+
+/* Comunidad: paleta propia, sin invertir imágenes ni cambiar otras secciones. */
+.nura-community {
+  --n-ink: #40373c;
+  --n-heading: #581e4b;
+  --n-muted: #70666c;
+  --community-nav: #fff;
+  --community-panel: #fcfaf2;
+  --community-subtle: #f5f0f5;
+  --community-field: #fff;
+  --community-line: #d6cdd3;
+  --community-control-line: #8d7c89;
+  --community-selected: #f5edf3;
+  --community-selected-text: #581e4b;
+  --community-action: #581e4b;
+  --community-action-hover: #71305f;
+  --community-link: #581e4b;
+  --community-error: #a02c41;
+  --community-success: #3e623a;
+  --community-success-bg: #eef3e9;
+  --community-status-bg: #eee7ef;
+  --community-status-text: #59455f;
+  --community-tag-bg: #e4ebd9;
+  --community-tag-text: #49603a;
+  color: var(--n-ink);
+}
+.dark .nura-community {
+  --n-ink: #eae3ed;
+  --n-heading: #f1e7f4;
+  --n-muted: #bfb3c5;
+  --community-nav: #29262e;
+  --community-panel: #322d38;
+  --community-subtle: #352f3c;
+  --community-field: #231f29;
+  --community-line: #554a5e;
+  --community-control-line: #817388;
+  --community-selected: #51405e;
+  --community-selected-text: #f6eefa;
+  --community-action: #614574;
+  --community-action-hover: #735386;
+  --community-link: #dfc4ee;
+  --community-error: #ffb4c0;
+  --community-success: #c6ddb6;
+  --community-success-bg: #2c382b;
+  --community-status-bg: #423747;
+  --community-status-text: #e7d2ef;
+  --community-tag-bg: #35402e;
+  --community-tag-text: #c6ddb6;
+}
+.dark .nura-community .nura-card:not(.nura-popover) {
+  background: #29262e;
+  border-color: var(--community-line);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.nura-community .community-nav { background: var(--community-nav); border-color: var(--community-line); }
+.nura-community .community-nav-button { color: var(--n-muted); border: 1px solid transparent; }
+.nura-community .community-nav-button:hover { background: var(--community-subtle); color: var(--n-heading); }
+.nura-community .community-nav-button[aria-pressed="true"] {
+  background: var(--community-action); color: #fff;
+}
+.dark .nura-community .community-nav-button[aria-pressed="true"] {
+  background: var(--community-selected); color: var(--community-selected-text); border-color: #bca5c8;
+}
+.nura-community .nura-btn-ghost { color: var(--n-ink); border-color: var(--community-control-line); }
+.dark .nura-community .nura-btn-ghost { background: #322d38; }
+.nura-community .nura-btn-ghost:hover { background: var(--community-subtle); }
+.nura-community .community-tab[aria-pressed="true"] {
+  background: var(--community-selected); color: var(--community-selected-text); border-color: var(--community-control-line);
+}
+.dark .nura-community .community-tab[aria-pressed="true"] { border-color: #bca5c8; }
+.nura-community .nura-btn-dark { background: var(--community-action); color: #fff; }
+.nura-community .nura-btn-dark:hover { background: var(--community-action-hover); }
+.nura-community .community-form { background: var(--community-panel); border-color: var(--community-line); }
+.nura-community .community-subtle { background: var(--community-subtle); }
+.nura-community .community-border { border-color: var(--community-line); }
+.nura-community .nura-input {
+  background: var(--community-field); border-color: var(--community-control-line); color: var(--n-ink);
+}
+.nura-community .nura-input option { background: var(--community-field); color: var(--n-ink); }
+.nura-community .nura-input::placeholder { color: var(--n-muted); opacity: 1; }
+.nura-community .community-link { color: var(--community-link); }
+.nura-community .community-error { color: var(--community-error); }
+.nura-community .community-success { color: var(--community-success); }
+.nura-community .community-notice { background: var(--community-success-bg); color: var(--community-success); }
+.nura-community .community-status { background: var(--community-status-bg); color: var(--community-status-text); }
+.nura-community .community-pill { background: var(--community-tag-bg); color: var(--community-tag-text); }
+.nura-community .community-status[data-state="Pendiente"] { background: #f4ead5; color: #705019; }
+.dark .nura-community .community-status[data-state="Pendiente"] { background: #493e2a; color: #f2d497; }
+.nura-community .community-status[data-state="Visible"] { background: var(--community-success-bg); color: var(--community-success); }
+.nura-community :focus-visible { outline-color: var(--community-link); }

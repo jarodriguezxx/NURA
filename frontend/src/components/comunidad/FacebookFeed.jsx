@@ -7,27 +7,27 @@ function PostCard({ post, canManage, saving, full, onPin }) {
   return (
     <article className={card + ' flex min-w-0 flex-col overflow-hidden !p-0'}>
       <div className="flex items-center justify-between gap-2 px-5 pt-5">
-        <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#581E4B]">
+        <span className="inline-flex items-center gap-2 text-xs font-semibold text-heading">
           <IconBrandFacebook size={18} aria-hidden /> NURA
         </span>
-        {post.pinned && <span className={pill + ' gap-1'}><IconPin size={13} aria-hidden /> Fijada</span>}
+        {post.pinned && <span className={pill + ' community-pill gap-1'}><IconPin size={13} aria-hidden /> Fijada</span>}
       </div>
-      {post.created_time && <time dateTime={post.created_time} className="mt-1 block px-5 text-xs text-[#766C72]">
+      {post.created_time && <time dateTime={post.created_time} className="mt-1 block px-5 text-xs text-muted">
         {new Date(post.created_time).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })}
       </time>}
       {post.full_picture ? (
         <img src={post.full_picture} alt="Imagen de la publicación de NURA en Facebook" loading="lazy" referrerPolicy="no-referrer"
-          className="mt-4 aspect-[4/3] w-full bg-[#F5F1F5] object-cover" />
+          className="community-subtle mt-4 aspect-[4/3] w-full object-cover" />
       ) : (
-        <div aria-hidden="true" className="mt-4 grid aspect-[4/3] place-items-center bg-[#F3EEF6] text-[#AD98BF]">
+        <div aria-hidden="true" className="community-subtle mt-4 grid aspect-[4/3] place-items-center text-muted">
           <IconBrandFacebook size={54} stroke={1} />
         </div>
       )}
       <div className="flex flex-1 flex-col p-5">
-        <p className="whitespace-pre-line break-words text-sm leading-6 text-[#40373C]">{post.message || 'Nueva publicación de NURA.'}</p>
+        <p className="whitespace-pre-line break-words text-sm leading-6 text-ink">{post.message || 'Nueva publicación de NURA.'}</p>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-5">
           {post.permalink_url && <a href={post.permalink_url} target="_blank" rel="noopener noreferrer"
-            className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-[#581E4B] underline">
+            className="community-link inline-flex min-h-10 items-center gap-1 text-sm font-semibold underline">
             Ver en Facebook <IconArrowUpRight size={16} aria-hidden /><span className="sr-only"> (abre en otra pestaña)</span>
           </a>}
           {canManage && <button type="button" disabled={Boolean(saving) || (!post.pinned && full)}
@@ -137,7 +137,7 @@ export default function FacebookFeed({ token, canManage = false }) {
   }
 
   return (
-    <section ref={section} aria-labelledby="facebook-feed-title" className="scroll-mt-24 space-y-5">
+    <section ref={section} aria-labelledby="facebook-feed-title" className="nura-community scroll-mt-24 space-y-5">
       <h2 ref={title} tabIndex={-1} id="facebook-feed-title" className="sr-only">Publicaciones de Facebook</h2>
       <div className="flex justify-end">
         <button type="button" className={ghost} disabled={loading || Boolean(saving)} onClick={() => setAttempt(value => value + 1)}>
@@ -146,7 +146,7 @@ export default function FacebookFeed({ token, canManage = false }) {
       </div>
       {loading && <p role="status" className={card}>Cargando publicaciones de Facebook…</p>}
       {!loading && error && <div className={card}>
-        <p role="alert" className="text-sm text-[#A02C41]">{error}</p>
+        <p role="alert" className="community-error text-sm">{error}</p>
         <button type="button" className={ghost + ' mt-3'} onClick={() => setAttempt(value => value + 1)}>Reintentar</button>
       </div>}
       {!loading && !error && <>
@@ -160,28 +160,28 @@ export default function FacebookFeed({ token, canManage = false }) {
           <button type="button" className={ghost} disabled={page === 0 || loadingMore || Boolean(saving)} onClick={() => navigate(-1)}>
             <IconChevronLeft size={18} aria-hidden /> Anterior
           </button>
-          <span role="status" className="text-sm text-[#766C72]">{loadingMore ? 'Cargando página…' : `Página ${page + 1}`}</span>
+          <span role="status" className="text-sm text-muted">{loadingMore ? 'Cargando página…' : `Página ${page + 1}`}</span>
           <button type="button" className={ghost} disabled={(!cursor && !pages[page + 1]) || loadingMore || Boolean(saving)} onClick={() => navigate(1)}>
             Siguiente <IconChevronRight size={18} aria-hidden />
           </button>
         </nav>}
-        {moreError && <p role="alert" className="text-center text-sm text-[#A02C41]">{moreError} Puedes reintentar con Siguiente o actualizar las publicaciones.</p>}
-        {posts.length > 0 && !cursor && <p className="text-center text-xs text-[#766C72]">No hay más publicaciones disponibles.</p>}
+        {moreError && <p role="alert" className="community-error text-center text-sm">{moreError} Puedes reintentar con Siguiente o actualizar las publicaciones.</p>}
+        {posts.length > 0 && !cursor && <p className="text-center text-xs text-muted">No hay más publicaciones disponibles.</p>}
       </>}
       {canManage && <aside className={card} aria-label="Administrar publicaciones fijadas">
-        <h3 className="font-semibold text-[#581E4B]">Publicaciones fijadas · {pins.length}/3</h3>
-        <p className="mt-2 text-xs leading-5 text-[#766C72]">La selección se guarda para todas las personas. Puedes desfijar por identificador aunque Facebook no esté disponible.</p>
+        <h3 className="font-semibold text-heading">Publicaciones fijadas · {pins.length}/3</h3>
+        <p className="mt-2 text-xs leading-5 text-muted">La selección se guarda para todas las personas. Puedes desfijar por identificador aunque Facebook no esté disponible.</p>
         {pins.length > 0 && <ul className="mt-3 flex flex-wrap gap-3">{pins.map(pin => (
-          <li key={pin.post_id} className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl bg-[#F5F0F5] px-3 py-2">
-            <span className="break-all text-xs text-[#581E4B]">{pin.posicion}. {pin.post_id}</span>
-            <button type="button" className="min-h-10 text-xs font-semibold text-[#581E4B] underline" disabled={Boolean(saving)}
+          <li key={pin.post_id} className="community-subtle flex min-w-0 flex-wrap items-center gap-2 rounded-xl px-3 py-2">
+            <span className="break-all text-xs text-heading">{pin.posicion}. {pin.post_id}</span>
+            <button type="button" className="community-link min-h-10 text-xs font-semibold underline" disabled={Boolean(saving)}
               aria-label={'Quitar fijada ' + pin.post_id} onClick={() => changePin(pin.post_id, false)}>Desfijar</button>
           </li>
         ))}</ul>}
-        {pinsError && <p role="alert" className="mt-3 text-sm text-[#A02C41]">{pinsError}</p>}
-        {notice && <p role="status" className="mt-3 text-sm text-[#3E623A]">{notice}</p>}
+        {pinsError && <p role="alert" className="community-error mt-3 text-sm">{pinsError}</p>}
+        {notice && <p role="status" className="community-success mt-3 text-sm">{notice}</p>}
       </aside>}
-      <p className="text-xs leading-5 text-[#766C72]">Solo lectura. No compartimos tu Foro ni datos de NURA con Facebook. Las imágenes se cargan desde los servidores de Meta.</p>
+      <p className="text-xs leading-5 text-muted">Solo lectura. No compartimos tu Foro ni datos de NURA con Facebook. Las imágenes se cargan desde los servidores de Meta.</p>
     </section>
   )
 }

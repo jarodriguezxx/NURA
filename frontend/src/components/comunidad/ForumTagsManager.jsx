@@ -45,12 +45,12 @@ export default function ForumTagsManager({ token, onChanged }) {
   }
 
   return <details className={card} aria-label="Administrar etiquetas del Foro">
-    <summary className="cursor-pointer font-semibold text-[#581E4B]">Etiquetas del Foro</summary>
-    <p className="mt-3 text-sm text-[#766C72]">Agrega o renombra las etiquetas disponibles. Eliminar una impide elegirla en publicaciones nuevas; las que ya la tienen se conservan y siguen pudiéndose buscar.</p>
+    <summary className="cursor-pointer font-semibold text-heading">Etiquetas del Foro</summary>
+    <p className="mt-3 text-sm text-muted">Agrega o renombra las etiquetas disponibles. Eliminar una impide elegirla en publicaciones nuevas; las que ya la tienen se conservan y siguen pudiéndose buscar.</p>
     {loading && <p role="status" className="mt-3 text-sm">Cargando etiquetas…</p>}
-    {error && <div className="mt-3"><p role="alert" className="text-sm text-[#A02C41]">{error}</p>
+    {error && <div className="mt-3"><p role="alert" className="community-error text-sm">{error}</p>
       <button type="button" className={ghost + ' mt-2'} disabled={busy || loading} onClick={() => setAttempt(value => value + 1)}>Actualizar etiquetas</button></div>}
-    {notice && <p role="status" className="mt-3 text-sm text-[#3E623A]">{notice}</p>}
+    {notice && <p role="status" className="community-success mt-3 text-sm">{notice}</p>}
     <form aria-label="Guardar etiqueta" className="mt-4 space-y-3" onSubmit={event => {
       event.preventDefault()
       change(() => saveForumTag(token, name, editing), editing ? 'Etiqueta actualizada.' : 'Etiqueta agregada.')
@@ -64,9 +64,9 @@ export default function ForumTagsManager({ token, onChanged }) {
       </div>
     </form>
     {!loading && <ul className="mt-4 space-y-3">{tags.filter(tag => tag.activa).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(tag =>
-      <li key={tag.id} className="rounded-xl border border-[#ECE4E7] p-3">
+      <li key={tag.id} className="community-border rounded-xl border p-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="break-words text-sm text-[#40373C]">{tag.nombre}</span>
+          <span className="break-words text-sm text-ink">{tag.nombre}</span>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={ghost} disabled={busy} aria-label={`Renombrar etiqueta ${tag.nombre}`} onClick={() => {
               setEditing(tag.id); setName(tag.nombre); setDeleting(null); field.current?.focus()
@@ -75,7 +75,7 @@ export default function ForumTagsManager({ token, onChanged }) {
           </div>
         </div>
         {deleting === tag.id && <div className="mt-3 space-y-2">
-          <p className="text-sm text-[#766C72]">¿Eliminar «{tag.nombre}» del selector de nuevas publicaciones? No se borrará ninguna publicación.</p>
+          <p className="text-sm text-muted">¿Eliminar «{tag.nombre}» del selector de nuevas publicaciones? No se borrará ninguna publicación.</p>
           <button type="button" className={ghost} disabled={busy} onClick={() => change(() => deleteForumTag(token, tag.id), 'Etiqueta eliminada del selector de nuevas publicaciones.')}>Confirmar eliminación</button>
           <button type="button" className={ghost} disabled={busy} onClick={() => setDeleting(null)}>Cancelar</button>
         </div>}
