@@ -71,8 +71,8 @@ export default function Moderacion({ token }) {
           <p className="mt-2 whitespace-pre-wrap break-words text-sm text-[#766C72]">{content.contexto}</p>
         </aside>}
         <p className="mt-3 text-xs text-[#766C72]">{content.total_reportes} reportes pendientes sobre este contenido.</p>
-        {content.total_reportes > 0 && <ContentReports key={`${content.tipo}:${content.id}:${content.version}`} token={token} content={content} />}
-        <DecisionForm key={`${content.tipo}:${content.id}:${content.version}`} token={token} content={content} onChanged={() => {
+        {content.total_reportes > 0 && <ContentReports key={`reports:${content.tipo}:${content.id}:${content.version}`} token={token} content={content} />}
+        <DecisionForm key={`decision:${content.tipo}:${content.id}:${content.version}`} token={token} content={content} onChanged={() => {
           setNotice('Decisión guardada. El estado del contenido se actualizó.')
           setAttempt(value => value + 1)
         }} />

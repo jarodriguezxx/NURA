@@ -9,3 +9,8 @@
 
 - [x] Neon: snapshot HTTPS de 29 tablas restaurado y comparado; migraciones exactas 022/023/024 ensayadas y aplicadas atómicamente sin alterar filas.
 - [x] Publicación por propietario, APIs/permisos reales y seis recorridos Edge verificados; sin cambios de contenido real.
+
+Publicación fuente `933ce83`, hija directa de `091b7bc`; cierre del equipo `91897ee`
+con claves React distintas para reportes/decisión y prueba de consola. Main y
+social_done intactos. Neon/publicación del propietario registrados en PRODUCCION.md.
+
