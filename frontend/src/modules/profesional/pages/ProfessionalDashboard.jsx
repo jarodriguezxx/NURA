@@ -27,6 +27,7 @@ import { fetchWorkshops } from '../../../services/talleres.js'
 import ForumNotifications from '../../../components/comunidad/ForumNotifications.jsx'
 import { agendaZone, listAppointments } from '../../../services/agenda.js'
 import ChatAssistant from '../../chatbot/ChatAssistant.jsx'
+import './professionalDarkMode.css'
 
 const sections = [
   { name: 'Inicio', icon: IconHome2 },
@@ -154,6 +155,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
   }
   return (
     <DashboardLayout
+      contentClassName={profile.rol === 'Nutrióloga' ? 'professional-dark-theme' : ''}
       notifications={<ForumNotifications token={token} canModerate={profile.rol === 'Nutrióloga'}
         onModerationCount={setPendingReports} onModerationError={setModerationError}
         onReview={() => requestLeave(() => { setCommunityTab('Moderación'); setSectionDirect('Comunidad') })} />}

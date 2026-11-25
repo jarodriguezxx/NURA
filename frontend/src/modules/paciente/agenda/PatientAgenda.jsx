@@ -559,6 +559,7 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
             const fill = dayColors.length > 1
               ? `linear-gradient(135deg, ${dayColors.map((color, i) => `${color} ${i * 100 / dayColors.length}% ${(i + 1) * 100 / dayColors.length}%`).join(', ')})`
               : dayColors[0]
+            const total = events.length + activities.length + available
             return <button key={key} type="button" aria-pressed={selectedDate === key}
               aria-label={`${longDate(key)} de ${date.getFullYear()}, ${events.length} citas${activities.length ? `, ${activities.length} sesiones de actividades` : ''}${available ? `, ${available} horarios libres` : ''}`}
               style={fill ? { '--agenda-day-fill': fill } : undefined}
@@ -566,14 +567,7 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
               className={`agenda-day ${fill ? 'has-calendar-content' : ''} ${date.getMonth() !== month.getMonth() ? 'other-month' : ''} ${selectedDate === key ? 'selected-day' : ''}`}
               onClick={() => moved(key)}>
               <span className={`agenda-day-number ${key === today ? 'is-today' : ''}`}>{date.getDate()}</span>
-              {events.slice(0, 2).map(item => <span className={`agenda-event ${category(item, specialists)}`} key={item.id_cita} title={titleOf(item, specialists)}>
-                <span className="agenda-event-kind" aria-hidden="true">{category(item, specialists) === 'psicologia' ? 'P' : category(item, specialists) === 'nutricion' ? 'N' : 'C'}</span><span>{appointmentTime(item)}<span className="agenda-event-specialty"> · {specialistOf(item, specialists)?.nombre || 'Especialista no disponible'}</span></span>
-              </span>)}
-              {events.length > 2 && <span className="agenda-more">+{events.length - 2} citas</span>}
-              {(activities.length > 0 || available > 0) && <span className="agenda-day-counts" aria-hidden="true">
-                {activities.length > 0 && <span className="agenda-day-count">{activities.length} act.</span>}
-                {available > 0 && <span className="agenda-day-count">{available} disp.</span>}
-              </span>}
+              {total > 0 && <span className="agenda-day-count" aria-hidden="true">{total}</span>}
             </button>
           })}</div>
           <div className="agenda-legend agenda-cell-legend"><span><i className="agenda-color-key nutricion" /> Nutrición</span><span><i className="agenda-color-key psicologia" /> Psicología</span><span><i className="agenda-color-key actividad" />Actividades</span><span><i className="agenda-color-key disponibilidad" />Disponibilidad</span></div>

@@ -768,7 +768,8 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
             : <><strong>Estás al día.</strong> No hay solicitudes ni pagos por revisar.</>}</p>
           {pendingCategories.filter(([, count]) => count > 0).map(([id, count, singular, plural]) =>
             <button key={id} type="button" aria-expanded={pendingView === id}
-              className={`${id === 'meet' ? 'bg-[#F9EDF1] text-[#A02C41]' : 'bg-[#F2E8F1] text-[#581E4B]'} rounded-full px-3 py-2 text-xs font-semibold hover:underline`}
+              data-kind={id}
+              className={`professional-pending-tag ${id === 'meet' ? 'bg-[#F9EDF1] text-[#A02C41]' : 'bg-[#F2E8F1] text-[#581E4B]'} rounded-full px-3 py-2 text-xs font-semibold hover:underline`}
               onClick={() => setPendingView(previous => previous === id ? '' : id)}>
               {count} {count === 1 ? singular : plural}
             </button>)}
@@ -874,7 +875,7 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
         })}
       </section>}
       <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <section className={card + ' min-w-0 !p-3 sm:!p-5'} aria-label={showingAppointments ? 'Calendario de citas y actividades' : 'Calendario de disponibilidad'}>
+        <section className={card + ' professional-agenda-calendar min-w-0 !p-3 sm:!p-5'} aria-label={showingAppointments ? 'Calendario de citas y actividades' : 'Calendario de disponibilidad'}>
           <div className="agenda-month-heading">
             <button type="button" className="agenda-icon-button" aria-label="Mes anterior"
               onClick={() => selectDay(dateKey(new Date(month.getFullYear(), month.getMonth() - 1, 1)))}><IconChevronLeft size={20} /></button>
@@ -886,31 +887,37 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
           <div className="agenda-weekdays" aria-hidden="true">{weekdays.map(day => <span key={day.value}>{day.short}</span>)}</div>
           <div className="agenda-grid">{visibleDays.map(day => {
             const key = dateKey(day)
-            const count = appointmentsByDate.get(key)?.length || 0
+            const appointments = appointmentsByDate.get(key) || []
+            const count = appointments.length
             const hasSavedAvailability = savedDates.has(key)
             const activities = activitySessions.byDate.get(key)?.length || 0
             const selected = selectedDate === key
             const label = new Intl.DateTimeFormat('es-MX', { dateStyle: 'full' }).format(day)
+            const fills = [
+              ...(showingAppointments ? [...new Set(appointments.map(cita => cita.estado === 'pendiente' ? '#D8B9EE' : '#C7DD8B'))] : []),
+              ...(showingAppointments && activities ? ['#B4D2F4'] : []),
+              ...(!showingAppointments && hasSavedAvailability ? ['#95CCBB'] : []),
+            ]
+            const background = fills.length > 1
+              ? `linear-gradient(135deg, ${fills.map((color, index) => `${color} ${index * 100 / fills.length}% ${(index + 1) * 100 / fills.length}%`).join(', ')})`
+              : fills[0]
+            const total = showingAppointments ? count + activities : Number(hasSavedAvailability)
             return <button key={key} type="button" aria-pressed={selected} aria-current={key === today ? 'date' : undefined}
+              style={background ? { background } : undefined}
               aria-label={showingAppointments
                 ? `${label}, ${count} ${count === 1 ? 'cita' : 'citas'}${activities ? `, ${activities} sesiones de actividades` : ''}`
                 : `${label}${hasSavedAvailability ? ', con disponibilidad guardada' : ''}`}
-              className={`grid min-h-12 content-start justify-items-center gap-1.5 border-b border-r border-[#EFEAED] py-2 text-xs font-medium sm:min-h-[72px] sm:text-sm ${selected
-                ? 'bg-[#581E4B] text-white' : day.getMonth() !== month.getMonth() ? 'bg-[#FCFAFB] text-[#766C72]' : 'bg-white text-[#40373C] hover:bg-[#F5EDF3]'}`}
+              className={`agenda-day flex min-h-14 flex-col items-center gap-1 border border-transparent px-1 py-1.5 text-xs font-medium transition-colors sm:text-sm ${background ? 'has-calendar-content' : ''} ${day.getMonth() !== month.getMonth() && !background ? 'other-month' : ''} ${selected ? 'selected-day' : 'text-ink dark:text-[#f1e6ee]'}`}
               onClick={() => selectDay(key)}>
-              <span className={key === today ? 'font-bold underline underline-offset-2' : ''}>{day.getDate()}</span>
-              <span aria-hidden="true" className="flex items-center gap-1">
-                {showingAppointments && count > 0 && <span className={`inline-flex items-center gap-0.5 text-[10px] ${selected ? 'text-[#F1CBE8]' : 'text-[#862D6D]'}`}><i className="size-1.5 rounded-full bg-current" />{count > 1 && count}</span>}
-                {showingAppointments && activities > 0 && <i className={`size-1.5 rounded-full ${selected ? 'bg-[#B9D5FF]' : 'bg-[#375B94]'}`} />}
-                {!showingAppointments && hasSavedAvailability && <i className={`size-1.5 rounded-full ${selected ? 'bg-[#B8CD69]' : 'bg-[#657921]'}`} />}
-              </span>
+              <span className={`grid size-8 place-items-center rounded-full text-sm font-semibold ${key === today ? 'agenda-day-number is-today' : ''}`}>{day.getDate()}</span>
+              {total > 0 && <span className="agenda-day-count min-w-5 rounded px-1 py-0.5 text-[10px] font-bold leading-tight" aria-hidden="true">{total}</span>}
             </button>
           })}</div>
           <div className="agenda-legend">
             {showingAppointments ? <>
-              <span><i className="size-2 rounded-full bg-[#862D6D]" />Citas</span>
-              <span><i className="size-2 rounded-full bg-[#375B94]" />Actividades</span>
-            </> : <span><i className="size-2 rounded-full bg-[#657921]" />Disponibilidad guardada</span>}
+              <span><i className="agenda-color-key nutricion" />Citas</span>
+              <span><i className="agenda-color-key actividad" />Actividades</span>
+            </> : <span><i className="agenda-color-key disponibilidad" />Disponibilidad guardada</span>}
           </div>
         </section>
         <aside className={card + ' grid min-w-0 gap-4'} aria-label="Detalle del día seleccionado">

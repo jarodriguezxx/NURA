@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { IconArrowUpRight, IconBrandFacebook, IconChevronLeft, IconChevronRight, IconPin, IconPinnedOff, IconRefresh } from '@tabler/icons-react'
+import { IconArrowUpRight, IconBrandFacebook, IconChevronLeft, IconChevronRight, IconPin, IconPinnedOff } from '@tabler/icons-react'
 import { listFacebookPins, listFacebookPosts, setFacebookPin } from '../../services/comunidad.js'
 import { card, ghost, pill } from '../ui.js'
 
@@ -139,11 +139,6 @@ export default function FacebookFeed({ token, canManage = false }) {
   return (
     <section ref={section} aria-labelledby="facebook-feed-title" className="nura-community scroll-mt-24 space-y-5">
       <h2 ref={title} tabIndex={-1} id="facebook-feed-title" className="sr-only">Publicaciones de Facebook</h2>
-      <div className="flex justify-end">
-        <button type="button" className={ghost} disabled={loading || Boolean(saving)} onClick={() => setAttempt(value => value + 1)}>
-          <IconRefresh size={16} aria-hidden /> Actualizar publicaciones
-        </button>
-      </div>
       {loading && <p role="status" className={card}>Cargando publicaciones de Facebook…</p>}
       {!loading && error && <div className={card}>
         <p role="alert" className="community-error text-sm">{error}</p>
@@ -165,7 +160,7 @@ export default function FacebookFeed({ token, canManage = false }) {
             Siguiente <IconChevronRight size={18} aria-hidden />
           </button>
         </nav>}
-        {moreError && <p role="alert" className="community-error text-center text-sm">{moreError} Puedes reintentar con Siguiente o actualizar las publicaciones.</p>}
+        {moreError && <p role="alert" className="community-error text-center text-sm">{moreError} Puedes reintentar con Siguiente.</p>}
         {posts.length > 0 && !cursor && <p className="text-center text-xs text-muted">No hay más publicaciones disponibles.</p>}
       </>}
       {canManage && <aside className={card} aria-label="Administrar publicaciones fijadas">

@@ -13,7 +13,7 @@ function BellIcon() {
   )
 }
 
-export default function DashboardLayout({ subtitle, tag, sections, active, onSelect, profile, onProfile, onLogout, status, title, description, headerActions, notifications, children }) {
+export default function DashboardLayout({ subtitle, tag, sections, active, onSelect, profile, onProfile, onLogout, status, title, description, headerActions, notifications, contentClassName = '', children }) {
   const heading = useRef(null)
   const previousSection = useRef(active)
   const menuRef = useRef(null)
@@ -123,7 +123,7 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
       </header>
 
       {/* Contenido */}
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1280px] flex-1 px-5 pb-28 pt-8 md:pb-14 lg:px-10 lg:pt-12">
+      <main id="main-content" tabIndex={-1} className={`mx-auto w-full min-w-0 max-w-[1280px] flex-1 px-5 pb-28 pt-8 md:pb-14 lg:px-10 lg:pt-12 ${contentClassName}`}>
         {(tag || subtitle) && (
           <div className="mb-3 flex flex-wrap items-center gap-2">
             {tag && <span className="nura-chip tracking-[0.08em]">{tag}</span>}

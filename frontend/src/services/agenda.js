@@ -1,4 +1,5 @@
 import { uploadLimitMB, uploadLimitBytes } from './uploadLimits.js'
+import { request } from './api.js'
 const AGENDA_URL = (import.meta.env?.VITE_AGENDA_URL || 'http://localhost:8001').replace(/\/$/, '')
 
 export class AgendaError extends Error {
@@ -36,15 +37,23 @@ async function agendaRequest(path, token, options = {}) {
   return data
 }
 
-async function agendaMultipart(path, token, body) {
+async function agendaMultipart(path, token, body, refreshOnUnauthorized = true) {
   let response
   try {
     response = await fetch(AGENDA_URL + path, {
       method: 'POST', headers: { Authorization: `Bearer ${token}` }, body,
-      signal: AbortSignal.timeout(15000),
+      // Image uploads can take longer than normal agenda requests, especially
+      // on mobile networks; allow time for the configured 10 MB receipt limit.
+      signal: AbortSignal.timeout(90000),
     })
   } catch {
     throw new AgendaError('No se pudo enviar el comprobante. Consulta el estado del pago antes de volver a intentarlo.')
+  }
+  if (response.status === 401 && refreshOnUnauthorized) {
+    // The file picker can race the app's background session renewal. Refresh
+    // once and retry only an unauthorized request, before the upload is stored.
+    const session = await request('/session/activity', { method: 'POST' })
+    return agendaMultipart(path, session.access_token, body, false)
   }
   let data
   try { data = await response.json() } catch { throw new AgendaError('La agenda devolvió una respuesta inesperada.', response.status) }

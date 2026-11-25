@@ -148,6 +148,32 @@ test('cliente de pagos mantiene Bearer, tarifa, decisiones versionadas y comprob
   }
 })
 
+test('la carga del comprobante renueva una sesión vencida y reintenta una sola vez', async () => {
+  const saved = globalThis.fetch
+  const calls = []
+  let uploads = 0
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url, options })
+    if (new URL(url).pathname === '/session/activity') {
+      return { ok: true, json: async () => ({ access_token: 'token-renovado' }) }
+    }
+    uploads += 1
+    if (uploads === 1) return { ok: false, status: 401, json: async () => ({ detail: 'Sesión expirada' }) }
+    return { ok: true, json: async () => ({ estado_pago: 'revision' }) }
+  }
+  try {
+    await uploadAppointmentReceipt('token-anterior', 27, new Blob(['png'], { type: 'image/png' }))
+    assert.equal(uploads, 2)
+    assert.equal(new URL(calls[0].url).pathname, '/api/agenda/citas/27/pago/comprobante')
+    assert.equal(calls[0].options.headers.Authorization, 'Bearer token-anterior')
+    assert.equal(new URL(calls[1].url).pathname, '/session/activity')
+    assert.equal(calls[1].options.credentials, 'include')
+    assert.equal(new URL(calls[2].url).pathname, '/api/agenda/citas/27/pago/comprobante')
+    assert.equal(calls[2].options.headers.Authorization, 'Bearer token-renovado')
+    assert.equal(calls[2].options.body instanceof FormData, true)
+  } finally { globalThis.fetch = saved }
+})
+
 test('cliente de agenda cubre decisiones, cancelación, reagendas y cambios de franja', async () => {
   const saved = globalThis.fetch
   const calls = []

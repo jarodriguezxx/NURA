@@ -178,7 +178,10 @@ async function run() {
         status: 502, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': WEB },
         body: JSON.stringify({ detail: 'Facebook no está disponible durante esta prueba.' }),
       }))
-      await feed.getByRole('button', { name: 'Actualizar publicaciones', exact: true }).click()
+      await nav.getByRole('button', { name: 'Inicio', exact: true }).click()
+      await nav.getByRole('button', { name: 'Comunidad', exact: true }).click()
+      await feed.getByRole('alert').filter({ hasText: 'Facebook no está disponible' }).waitFor()
+      await feed.getByRole('button', { name: 'Reintentar', exact: true }).click()
       await feed.getByRole('alert').filter({ hasText: 'Facebook no está disponible' }).waitFor()
       await page.getByRole('button', { name: 'Quitar fijada 123456_2', exact: true }).click()
       await page.getByRole('heading', { name: 'Publicaciones fijadas · 2/3', exact: true }).waitFor()

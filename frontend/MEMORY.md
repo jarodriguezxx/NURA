@@ -1,5 +1,9 @@
 # Memoria: frontend
 
+- 25 nov: carga de comprobante de cita permite 90 s (límite 10 MB) y, si recibe 401 por carrera al renovar sesión, renueva una vez y reintenta antes de guardar; otras llamadas conservan timeout corto. Build/lint PASS.
+- 25 nov: calendarios Agenda paciente y profesional armonizados con Inicio; celdas del paciente fijas de 68px con contador agregado y detalles completos en el panel del día. Build/lint PASS.
+- 25 nov: tema oscuro del panel de nutrióloga usa superficies carbón ciruela y acentos equilibrados; tarjetas, conteos, etiquetas y avisos de éxito/pendientes en Agenda tienen contraste y paleta alineada a paciente. Limitado al rol; modo claro/otros roles sin cambio. Build/lint PASS.
+- 25 nov: Comunidad/Facebook ya no muestra botón manual de actualizar; las publicaciones cargan al abrir la sección y los errores conservan Reintentar. Prueba browser ajustada; build/lint PASS.
 - 25 nov: modo oscuro de Agenda paciente/profesional y calendarios de Inicio usa superficies grises similares al Diario, etiquetas oscuras verde/lavanda/ámbar, aviso de rechazo y diálogo completo de detalle oscuro; conserva significado y modo claro. Build/lint PASS.
 - 25 nov: sesión: login restaurable por cookie HttpOnly, JWT en memoria, 5 min por inactividad; dashboards persisten sección principal en `?seccion=` con allowlist por rol y atrás/adelante. Edge temporal: refresh, selección de Diario, recarga, back/forward, actividad/logout PASS; build/lint PASS. API local anterior daba 404; respaldo + 029 local + reinicio corrigieron; Neon intacta. Evitar token en storage.
 - 24 nov: Agenda paciente usa fondo completo por tipo (nutricion/psicologia/actividad/disponibilidad), franjas si coinciden, conteos en texto y borde independiente de seleccion. Mismo estilo en calendarios Inicio de paciente/especialista, con pendientes rosa y conteos. Solo visual; sin cambios de datos/estados.

@@ -314,3 +314,90 @@
 .dark .agenda-dialog .agenda-wheel-colon { color: #f1d9ec; }
 .dark .agenda-dialog .agenda-wheel-panel .agenda-wheel-summary { color: #d4e3a5; }
 .dark .agenda-dialog .agenda-wheel-panel .agenda-field-error { color: #f2aebb; }
+
+/* Match the Inicio calendar: separated rounded cells, centered dates and a
+   clear selected ring, while retaining appointment details inside each day. */
+.patient-agenda .agenda-calendar .agenda-month-heading { padding: 12px 8px 16px; }
+.patient-agenda .agenda-calendar .agenda-weekdays {
+  gap: 6px;
+  padding: 0 0 8px;
+  font-weight: 600;
+}
+.patient-agenda .agenda-calendar .agenda-grid {
+  gap: 6px;
+  margin: 0;
+  border: 0;
+}
+.patient-agenda .agenda-calendar .agenda-day {
+  width: 100%;
+  height: 68px;
+  min-height: 68px;
+  max-height: 68px;
+  flex: 0 0 68px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  overflow: visible;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  padding: 4px 2px 6px;
+  text-align: center;
+}
+.patient-agenda .agenda-calendar .agenda-day:hover {
+  box-shadow: inset 0 0 0 2px #65515f;
+}
+.patient-agenda .agenda-calendar .agenda-day.selected-day {
+  border-color: #581e4b;
+  background: #ede5f7;
+  box-shadow: inset 0 0 0 1px #581e4b;
+}
+.patient-agenda .agenda-calendar .agenda-day.has-calendar-content,
+.patient-agenda .agenda-calendar .agenda-day.has-calendar-content.selected-day {
+  border-color: transparent;
+  background: var(--agenda-day-fill);
+  color: #302938;
+}
+.patient-agenda .agenda-calendar .agenda-day-number {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+}
+.patient-agenda .agenda-calendar .agenda-day .agenda-event {
+  width: 100%;
+}
+.patient-agenda .agenda-calendar .agenda-day-count {
+  border-radius: 6px;
+  padding: 2px 5px;
+}
+.patient-agenda .agenda-calendar .agenda-legend {
+  gap: 16px;
+  padding: 16px 8px 8px;
+}
+.patient-agenda .agenda-calendar .agenda-color-key { border-radius: 4px; }
+.dark .patient-agenda .agenda-calendar .agenda-day {
+  border-color: transparent;
+  background: #302a35;
+  color: #ece6f0;
+}
+.dark .patient-agenda .agenda-calendar .agenda-day.selected-day {
+  border-color: #8b6681;
+  background: #3a2f4d;
+  box-shadow: inset 0 0 0 1px #8b6681;
+}
+.dark .patient-agenda .agenda-calendar .agenda-day.other-month {
+  background: #27222c;
+  color: #a89ca2;
+}
+.dark .patient-agenda .agenda-calendar .agenda-day.has-calendar-content,
+.dark .patient-agenda .agenda-calendar .agenda-day.has-calendar-content.selected-day {
+  background: var(--agenda-day-fill);
+  color: #302938;
+}
+.dark .patient-agenda .agenda-calendar .agenda-day-number.is-today {
+  background: #581e4b;
+  color: #fff;
+}
+.dark .patient-agenda .agenda-calendar .agenda-day-count {
+  background: #403a43;
+  color: #e6dfe5;
+}
