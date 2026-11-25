@@ -4,7 +4,7 @@ Leer README.md para instalación y ejecución. El frontend usa React con JavaScr
 
 Organizar por módulos autenticacion, paciente, nutriologo y psicologo. Compartir componentes de interfaz en frontend/src/components/ cuando existan y peticiones en frontend/src/services/. En backend, separar routes.py, schemas.py y service.py por módulo conforme crezca. Registrar los routers en backend/app/main.py. Las carpetas de profesionales son reservas documentadas, sin permisos implementados.
 
-La migración conserva el login visual y recupera el dashboard original. Mantener el alcance de demo: usuario en memoria, JWT de una hora y datos de ejemplo claramente marcados. PostgreSQL, registro, recuperación y módulos clínicos requieren trabajo posterior. Recordar correo no significa persistir la sesión.
+La migración conserva el login visual y recupera el dashboard original. El JWT de acceso vive solo en memoria y dura cinco minutos; una cookie HttpOnly permite restaurar la sesión con vencimiento deslizante tras actividad real. No persistir tokens en almacenamiento web. El modo demo conserva la sesión solo en memoria del proceso. Recordar correo no significa guardar autenticación.
 
 Validar compilación, lint, backend/smoke_test.py y navegación/login en navegador. No reintroducir las pruebas del antiguo starter Agent-Native: ejercitaban APIs eliminadas. El historial de Git conserva el starter anterior.
 

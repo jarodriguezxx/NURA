@@ -58,6 +58,17 @@ def decode_user_token(credentials: HTTPAuthorizationCredentials | None) -> tuple
 
 async def verificar_revocacion(db, user_id, payload):
     try:
+        session_id = payload.get("sid")
+        if session_id is not None:
+            result = await db.execute(text("""
+                SELECT 1 FROM public.auth_session
+                WHERE session_id=CAST(:sid AS uuid) AND account_type='usuario'
+                  AND account_id=:id AND revoked_at IS NULL
+                  AND last_activity_at > statement_timestamp() - interval '5 minutes'
+            """), {'sid': session_id, 'id': user_id})
+            if result.mappings().one_or_none() is None:
+                raise HTTPException(401, 'Sesión inválida o expirada',
+                                    headers={'WWW-Authenticate':'Bearer'})
         result = await db.execute(text("SELECT to_regclass('public.revocacion_sesion') IS NOT NULL AS present"))
         row = result.mappings().one_or_none()
         if row and row.get('present') is True:

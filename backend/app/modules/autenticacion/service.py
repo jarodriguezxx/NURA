@@ -13,7 +13,7 @@ from psycopg.errors import UniqueViolation
 from .database import connection
 
 SECRET_KEY = os.getenv("JWT_SECRET") or secrets.token_urlsafe(32)
-TOKEN_TTL = 3600
+TOKEN_TTL = 300
 security = HTTPBearer(auto_error=False)
 HASHER = PasswordHasher()
 DUMMY_HASH = HASHER.hash(secrets.token_urlsafe(32))
@@ -149,11 +149,11 @@ def _admin_account(conn, correo):
     ).fetchone()
 
 
-def create_session(correo: str, password: str):
+def create_session(correo: str, password: str, request=None, response=None):
     correo = correo.strip().lower()
     if _demo_mode():
         from .demo import create_session as demo_login
-        return demo_login(correo, password)
+        return demo_login(correo, password, request=request, response=response)
     with connection() as conn:
         row = conn.execute(
             "SELECT id_usuario, nombre, correo, tipo, contrasena FROM public.usuario WHERE lower(correo) = %s",
@@ -164,17 +164,17 @@ def create_session(correo: str, password: str):
             if HASHER.check_needs_rehash(row["contrasena"]):
                 conn.execute("UPDATE public.usuario SET contrasena = %s WHERE id_usuario = %s",
                              (HASHER.hash(password), row["id_usuario"]))
-            return issue_session(row["id_usuario"], role)
+            return issue_session(row["id_usuario"], role, request=request, response=response)
 
         # Older local databases can authenticate users before the admin migration.
         has_admins = conn.execute("SELECT to_regclass('public.admins') IS NOT NULL AS present").fetchone()["present"]
         admin = _admin_account(conn, correo) if has_admins else None
         if _password_matches(admin["contrasena"] if admin else DUMMY_HASH, password) and admin:
-            return issue_session(admin["id_admin"], ADMIN_ROLE)
+            return issue_session(admin["id_admin"], ADMIN_ROLE, request=request, response=response)
     raise HTTPException(401, "Credenciales incorrectas")
 
 
-def create_admin_session(correo: str, password: str):
+def create_admin_session(correo: str, password: str, request=None, response=None):
     if _demo_mode():
         raise HTTPException(503, "La sesión de administrador requiere activar PostgreSQL en el backend.")
     correo = str(correo).strip().lower()
@@ -182,19 +182,86 @@ def create_admin_session(correo: str, password: str):
         row = _admin_account(conn, correo)
     if not row or not _password_matches(row["contrasena"], password):
         raise HTTPException(401, "Credenciales incorrectas")
-    return issue_session(row["id_admin"], ADMIN_ROLE)
+    return issue_session(row["id_admin"], ADMIN_ROLE, request=request, response=response)
 
 
-def issue_session(user_id, rol=None):
+def issue_session(user_id, rol=None, request=None, response=None):
     if rol is None:
         with connection() as conn:
             row = conn.execute("SELECT tipo FROM public.usuario WHERE id_usuario = %s", (user_id,)).fetchone()
         rol = _rol_por_tipo(row["tipo"]) if row is not None else "Paciente"
-    token = jwt.encode({"sub": str(user_id), "iat": time.time(),
+    claims = {"sub": str(user_id), "iat": time.time(),
                         "rol": rol,
-                        "exp": datetime.now(timezone.utc) + timedelta(seconds=TOKEN_TTL)},
-                       SECRET_KEY, algorithm="HS256")
+                        "exp": datetime.now(timezone.utc) + timedelta(seconds=TOKEN_TTL)}
+    if request is not None and response is not None:
+        import hashlib
+        import uuid
+        from .session_cookie import set_session_cookie
+        cookie = secrets.token_urlsafe(32)
+        session_id = uuid.uuid4()
+        claims["sid"] = str(session_id)
+        with connection() as conn:
+            conn.execute(
+                "INSERT INTO public.auth_session(session_id,cookie_hash,account_type,account_id) "
+                "VALUES (%s,%s,%s,%s)",
+                (session_id, hashlib.sha256(cookie.encode()).hexdigest(),
+                 "admin" if rol == ADMIN_ROLE else "usuario", int(user_id)),
+            )
+        set_session_cookie(response, request, cookie)
+    token = jwt.encode(claims, SECRET_KEY, algorithm="HS256")
     return {"access_token": token, "token_type": "bearer", "expires_in": TOKEN_TTL}
+
+
+def restore_session(cookie: str | None, request, response):
+    import hashlib
+    import uuid
+    from .session_cookie import COOKIE_NAME, SESSION_MAX_AGE, set_session_cookie
+    if _demo_mode():
+        from .demo import restore_session as demo_restore
+        return demo_restore(cookie, request, response)
+    if not cookie:
+        raise HTTPException(401, "Sesión inválida o expirada")
+    digest = hashlib.sha256(cookie.encode()).hexdigest()
+    now = datetime.now(timezone.utc)
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT session_id, account_type, account_id, last_activity_at FROM public.auth_session "
+            "WHERE cookie_hash=%s AND revoked_at IS NULL FOR UPDATE", (digest,),
+        ).fetchone()
+        if row is None or (now - row["last_activity_at"]).total_seconds() >= SESSION_MAX_AGE:
+            if row is not None:
+                conn.execute("UPDATE public.auth_session SET revoked_at=%s WHERE session_id=%s", (now, row["session_id"]))
+            response.delete_cookie(COOKIE_NAME, path="/", httponly=True, samesite="lax")
+            raise HTTPException(401, "Sesión inválida o expirada")
+        conn.execute("UPDATE public.auth_session SET last_activity_at=%s WHERE session_id=%s", (now, row["session_id"]))
+    set_session_cookie(response, request, cookie)
+    token = _encode_session_token(row["account_id"], row["account_type"], row["session_id"])
+    return {"access_token": token, "token_type": "bearer", "expires_in": TOKEN_TTL}
+
+
+def _encode_session_token(account_id, account_type, session_id):
+    role = ADMIN_ROLE if account_type == "admin" else None
+    if role is None:
+        with connection() as conn:
+            row = conn.execute("SELECT tipo FROM public.usuario WHERE id_usuario=%s", (account_id,)).fetchone()
+        role = _rol_por_tipo(row["tipo"]) if row else "Paciente"
+    return jwt.encode({"sub": str(account_id), "iat": time.time(), "rol": role, "sid": str(session_id),
+                       "exp": datetime.now(timezone.utc) + timedelta(seconds=TOKEN_TTL)},
+                      SECRET_KEY, algorithm="HS256")
+
+
+def logout_session(cookie: str | None, response, request):
+    from .session_cookie import COOKIE_NAME, clear_session_cookie
+    if cookie and not _demo_mode():
+        import hashlib
+        with connection() as conn:
+            conn.execute("UPDATE public.auth_session SET revoked_at=%s WHERE cookie_hash=%s AND revoked_at IS NULL",
+                         (datetime.now(timezone.utc), hashlib.sha256(cookie.encode()).hexdigest()))
+    elif _demo_mode():
+        from .demo import revoke_session
+        revoke_session(cookie)
+    clear_session_cookie(response, request)
+    return {"cerrada": True}
 
 
 def _decode_token(credentials):
@@ -203,6 +270,16 @@ def _decode_token(credentials):
             raise jwt.InvalidTokenError()
         payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=["HS256"],
                           options={"require": ["exp", "sub"]})
+        if payload.get("sid") and not _demo_mode():
+            with connection() as conn:
+                active = conn.execute(
+                    "SELECT 1 FROM public.auth_session WHERE session_id=%s AND account_id=%s "
+                    "AND account_type=%s AND revoked_at IS NULL "
+                    "AND last_activity_at > statement_timestamp() - interval '5 minutes'",
+                    (payload["sid"], int(payload["sub"]), "admin" if payload.get("rol") == ADMIN_ROLE else "usuario"),
+                ).fetchone()
+            if active is None:
+                raise jwt.InvalidTokenError()
         if not _demo_mode():
             with connection() as conn:
                 present = conn.execute("SELECT to_regclass('public.revocacion_sesion') IS NOT NULL AS present").fetchone()['present']

@@ -12,6 +12,7 @@ import {
   IconUsersGroup,
 } from '@tabler/icons-react'
 import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
+import { readDashboardSection, writeDashboardSection, replaceDashboardSection } from '../../../services/dashboardSection.js'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import ForumNotifications from '../../../components/comunidad/ForumNotifications.jsx'
 import PatientAgenda from '../agenda/PatientAgenda.jsx'
@@ -34,6 +35,7 @@ const sections = [
   { name: 'Mis actividades', icon: IconSchool },
   { name: 'Asistente', icon: IconSparkles },
 ]
+const sectionNames = sections.map(item => item.name)
 
 const footerClass = 'mt-10 text-center text-xs text-muted'
 
@@ -78,8 +80,25 @@ export default function Dashboard({ profile, onLogout, token }) {
     return Number.isSafeInteger(id) && id > 0 ? id : null
   })
   const [citaInicial] = useState(() => { const id = Number(new URLSearchParams(window.location.search).get('cita')); return Number.isSafeInteger(id) && id > 0 ? id : null })
-  const [section, setSectionDirect] = useState(citaInicial ? 'Agenda' : actividadInicial ? 'Mis actividades' : 'Inicio')
+  const defaultSection = citaInicial ? 'Agenda' : actividadInicial ? 'Mis actividades' : 'Inicio'
+  const [section, setSectionState] = useState(() => readDashboardSection(sectionNames, defaultSection))
+  function setSectionDirect(next) {
+    setSectionState(next)
+    writeDashboardSection(next, { clearContext: true })
+  }
   function setSection(next) { requestLeave(() => setSectionDirect(next)) }
+  useEffect(() => {
+    const restoreSection = () => {
+      if (window.location.pathname !== '/mi-espacio') return
+      const next = readDashboardSection(sectionNames, defaultSection)
+      if (next !== section) requestLeave(
+        () => setSectionState(next),
+        () => replaceDashboardSection(section),
+      )
+    }
+    window.addEventListener('popstate', restoreSection)
+    return () => window.removeEventListener('popstate', restoreSection)
+  }, [defaultSection, requestLeave, section, sectionNames])
   const [appointments, setAppointments] = useState([])
   const [specialists, setSpecialists] = useState([])
   const [chatMessages, setChatMessages] = useState([])

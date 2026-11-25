@@ -145,7 +145,7 @@ def google_session(request: Request, response: Response, credential, credentials
         raise HTTPException(409, "La cuenta ya está registrada. Vuelve a intentar el acceso con Google.") from None
     response.delete_cookie(COOKIE, path=COOKIE_PATH, secure=request.url.scheme == "https", httponly=True, samesite="strict")
     response.headers["Cache-Control"] = "no-store"
-    return issue_session(row["id_usuario"])
+    return issue_session(row["id_usuario"], request=request, response=response)
 
 
 def link_status(credentials, response):

@@ -2,13 +2,34 @@ from fastapi import APIRouter, Depends, Request, Response, File, UploadFile
 from fastapi.security import HTTPAuthorizationCredentials
 from .schemas import (LoginRequest, RegisterRequest, GoogleLoginRequest, GoogleLinkRequest, ProfileUpdateRequest, ProfilePasswordRequest, ProfileDeleteRequest, SpecialistProfileUpdate, AdminLoginRequest, AdminCreateSpecialist, AdminUpdateSpecialist, AdminResetPassword, AdminUpdateEstado)
 from .service import (authenticated_profile, create_session, register_user, security, authenticated_admin_id, admin_profile, list_specialists, create_specialist, update_specialist, reset_specialist_password, unlink_specialist_google, set_specialist_estado, update_specialist_profile)
+from .session_cookie import COOKIE_NAME, require_frontend_origin
 
 router = APIRouter(tags=["Autenticación"])
 
 @router.post("/login")
-def login(datos: LoginRequest):
+def login(datos: LoginRequest, request: Request, response: Response):
     from .service import create_session
-    return create_session(datos.correo, datos.password)
+    return create_session(datos.correo, datos.password, request, response)
+
+
+@router.post("/session/restore")
+def session_restore(request: Request, response: Response):
+    require_frontend_origin(request)
+    from .service import restore_session
+    return restore_session(request.cookies.get(COOKIE_NAME), request, response)
+
+
+@router.post("/session/activity")
+def session_activity(request: Request, response: Response):
+    require_frontend_origin(request)
+    from .service import restore_session
+    return restore_session(request.cookies.get(COOKIE_NAME), request, response)
+
+
+@router.post("/logout")
+def logout(request: Request, response: Response):
+    from .service import logout_session
+    return logout_session(request.cookies.get(COOKIE_NAME), response, request)
 
 @router.get("/perfil")
 def perfil(credentials: HTTPAuthorizationCredentials | None = Depends(security)):
@@ -62,9 +83,9 @@ def perfil_eliminar(datos: ProfileDeleteRequest, request: Request, response: Res
 
 
 @router.post("/admin/login")
-def admin_login(datos: AdminLoginRequest):
+def admin_login(datos: AdminLoginRequest, request: Request, response: Response):
     from .service import create_admin_session
-    return create_admin_session(datos.correo, datos.password)
+    return create_admin_session(datos.correo, datos.password, request, response)
 
 
 @router.get("/admin/perfil")

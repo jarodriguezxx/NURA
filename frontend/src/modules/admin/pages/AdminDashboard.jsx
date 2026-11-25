@@ -5,6 +5,14 @@ import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import FacebookFeed from '../../../components/comunidad/FacebookFeed.jsx'
 import { createAdminSpecialist, fetchAdminSpecialists, resetAdminSpecialistPassword, setAdminSpecialistEstado, unlinkAdminSpecialistGoogle, updateAdminSpecialist } from '../../../services/perfil.js'
 import { formatTelefono, normalizarTelefono, TELEFONO_MENSAJE, telefonoValido } from '../../../services/telefono.js'
+import { readDashboardSection, writeDashboardSection } from '../../../services/dashboardSection.js'
+
+const sections = [
+  { name: 'Especialistas', icon: IconUser },
+  { name: 'Reseñas', icon: IconShieldCheck },
+  { name: 'Comunidad', icon: IconUsersGroup },
+]
+const sectionNames = sections.map(item => item.name)
 
 const cardClass = 'rounded-[26px] border border-[#ECE4E7] bg-white p-6'
 const cardTitleClass = 'mt-5 font-serif text-[19px] font-bold leading-[1.25] text-[#40373C]'
@@ -42,7 +50,11 @@ function enfocarError(errores, campos) {
 }
 
 export default function AdminDashboard({ profile, token, onLogout }) {
-  const [section, setSection] = useState('Especialistas')
+  const [section, setSectionState] = useState(() => readDashboardSection(sectionNames, 'Especialistas'))
+  function setSection(next) {
+    setSectionState(next)
+    writeDashboardSection(next, { clearContext: true })
+  }
   const [especialistas, setEspecialistas] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
@@ -71,6 +83,14 @@ export default function AdminDashboard({ profile, token, onLogout }) {
   useEffect(() => {
     cargar()
   }, [token])
+
+  useEffect(() => {
+    const restoreSection = () => {
+      if (window.location.pathname === '/mi-espacio') setSectionState(readDashboardSection(sectionNames, 'Especialistas'))
+    }
+    window.addEventListener('popstate', restoreSection)
+    return () => window.removeEventListener('popstate', restoreSection)
+  }, [])
 
   async function crearEspecialista(event) {
     event.preventDefault()
@@ -182,7 +202,7 @@ export default function AdminDashboard({ profile, token, onLogout }) {
       tag="PANEL ADMINISTRATIVO"
       title={section}
       description={section === 'Comunidad' ? 'Destaca las publicaciones públicas que verá la comunidad.' : 'Alta, edición y gobierno de los perfiles de nutricólogas y psicólogas.'}
-      sections={[{ name: 'Especialistas', icon: IconUser }, { name: 'Reseñas', icon: IconShieldCheck }, { name: 'Comunidad', icon: IconUsersGroup }]}
+      sections={sections}
       active={section}
       onSelect={(next) => setSection(next)}
       profile={profile}

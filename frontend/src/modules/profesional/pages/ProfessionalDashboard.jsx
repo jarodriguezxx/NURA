@@ -19,6 +19,7 @@ import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import ProfessionalAgenda from '../agenda/ProfessionalAgenda.jsx'
 import PatientsSection from '../expediente/PatientsSection.jsx'
 import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
+import { readDashboardSection, writeDashboardSection, replaceDashboardSection } from '../../../services/dashboardSection.js'
 import TalleresAdmin from '../talleres/TalleresAdmin.jsx'
 import ComunidadProfesional from '../gestion/ComunidadProfesional.jsx'
 import CalendarioProfesional from '../inicio/CalendarioProfesional.jsx'
@@ -36,6 +37,7 @@ const sections = [
   { name: 'Asistente', icon: IconSparkles },
   { name: 'Perfil', icon: IconUser },
 ]
+const sectionNames = sections.map(item => item.name)
 
 const eyebrowClass = 'text-xs font-semibold tracking-[0.11em] text-[#617223]'
 const cardClass = 'rounded-[26px] border border-[#ECE4E7] bg-white p-6'
@@ -48,7 +50,23 @@ const noteLabelClass = 'text-[10px] font-semibold tracking-[0.12em] text-[#61722
 
 export default function ProfessionalDashboard({ profile, onLogout, token }) {
   const { requestLeave } = useUnsavedChanges()
-  const [section, setSectionDirect] = useState('Inicio')
+  const [section, setSectionState] = useState(() => readDashboardSection(sectionNames, 'Inicio'))
+  function setSectionDirect(next) {
+    setSectionState(next)
+    writeDashboardSection(next, { clearContext: true })
+  }
+  useEffect(() => {
+    const restoreSection = () => {
+      if (window.location.pathname !== '/mi-espacio') return
+      const next = readDashboardSection(sectionNames, 'Inicio')
+      if (next !== section) requestLeave(
+        () => setSectionState(next),
+        () => replaceDashboardSection(section),
+      )
+    }
+    window.addEventListener('popstate', restoreSection)
+    return () => window.removeEventListener('popstate', restoreSection)
+  }, [requestLeave, section])
   const [appointmentRecord, setAppointmentRecord] = useState(null)
   function setSection(next) {
     if (next !== section) requestLeave(() => {

@@ -5,6 +5,7 @@ export async function request(path, { token, timeoutMs = 15000, ...options } = {
   try {
     response = await fetch(API_URL + path, {
       ...options,
+      credentials: options.credentials || 'include',
       headers: { ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...options.headers,
         ...(token ? { Authorization: 'Bearer ' + token } : {}) },
       signal: AbortSignal.timeout(timeoutMs),

@@ -15,12 +15,16 @@ export default function App() {
   const { requestLeave } = useUnsavedChanges()
   const pathRef = useRef(window.location.pathname)
   const [session, setSession] = useState(null)
+  const [sessionReady, setSessionReady] = useState(false)
+  const activityRequest = useRef(false)
+  const lastActivityRenewal = useRef(0)
   const [path, setPath] = useState(window.location.pathname)
   const previousRoute = useRef({ path, signedIn: false })
 
   useEffect(() => {
     const syncPath = () => {
       const next = window.location.pathname
+      if (next === pathRef.current) return
       requestLeave(() => { pathRef.current = next; setPath(next) }, () => window.history.pushState({}, '', pathRef.current))
     }
     window.addEventListener('popstate', syncPath)
@@ -42,8 +46,47 @@ export default function App() {
   }, [path, session])
 
   useEffect(() => {
+    let cancelled = false
+    request('/session/restore', { method: 'POST' })
+      .then(completeSession)
+      .catch(() => {})
+      .finally(() => { if (!cancelled) setSessionReady(true) })
+    return () => { cancelled = true }
+  }, [])
+
+  useEffect(() => {
     if (!session) return
-    const timer = setTimeout(() => setSession(null), Math.max(0, session.expiresAt - Date.now()))
+    const renew = async () => {
+      if (document.visibilityState !== 'visible' || activityRequest.current ||
+          Date.now() - lastActivityRenewal.current < 5_000) return
+      activityRequest.current = true
+      try {
+        const result = await request('/session/activity', { method: 'POST' })
+        const profile = await request('/perfil', { token: result.access_token })
+        setSession(current => current ? {
+          ...current, token: result.access_token, profile,
+          expiresAt: Date.now() + result.expires_in * 1000,
+        } : current)
+        lastActivityRenewal.current = Date.now()
+      } catch {
+        setSession(null)
+        navigate('/iniciar-sesion', true)
+      } finally {
+        activityRequest.current = false
+      }
+    }
+    const activityEvents = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'touchmove', 'wheel', 'focus']
+    const onActivity = () => { void renew() }
+    activityEvents.forEach(name => window.addEventListener(name, onActivity, { passive: true }))
+    return () => activityEvents.forEach(name => window.removeEventListener(name, onActivity))
+  }, [session])
+
+  useEffect(() => {
+    if (!session) return
+    const timer = setTimeout(() => {
+      setSession(null)
+      navigate('/iniciar-sesion', true)
+    }, Math.max(0, session.expiresAt - Date.now()))
     return () => clearTimeout(timer)
   }, [session])
 
@@ -67,26 +110,37 @@ export default function App() {
   }
 
   async function completeSession(result) {
+    if (!result?.access_token) return
     const [profile, health] = await Promise.all([
       request('/perfil', { token: result.access_token }), request('/health'),
     ])
     setSession({ profile, health, token: result.access_token, expiresAt: Date.now() + result.expires_in * 1000 })
     const activity = new URLSearchParams(window.location.search).get('actividad')
     const activityId = Number(activity)
+    const params = new URLSearchParams()
     const citaId = Number(new URLSearchParams(window.location.search).get('cita'))
-    navigate(Number.isSafeInteger(citaId) && citaId > 0 ? '/mi-espacio?cita=' + citaId : Number.isSafeInteger(activityId) && activityId > 0
-      ? '/mi-espacio?actividad=' + activityId : '/mi-espacio', true)
+    if (Number.isSafeInteger(citaId) && citaId > 0) params.set('cita', String(citaId))
+    else if (Number.isSafeInteger(activityId) && activityId > 0) params.set('actividad', String(activityId))
+    else {
+      const section = new URLSearchParams(window.location.search).get('seccion')
+      if (section) params.set('seccion', section)
+    }
+    const query = params.toString()
+    navigate('/mi-espacio' + (query ? '?' + query : ''), true)
   }
 
   function logout() {
     requestLeave(() => {
-      setSession(null)
-      window.location.replace('/iniciar-sesion')
+      request('/logout', { method: 'POST' }).finally(() => {
+        setSession(null)
+        window.location.replace('/iniciar-sesion')
+      })
     })
   }
 
   let page
-  if (path === '/') page = <HomePage onNavigate={onNavigate} />
+  if (!sessionReady) page = <main id="main-content" aria-busy="true" />
+  else if (path === '/') page = <HomePage onNavigate={onNavigate} />
   else if (path === '/recuperar-contrasena' || path === '/restablecer-contrasena') page = <RecoveryPage key={path} reset={path === '/restablecer-contrasena'} onNavigate={onNavigate} />
   else if (path === '/registro') page = <RegisterPage onNavigate={onNavigate} onGoogleSession={completeSession} />
   else if (path === '/mi-espacio' && session) {
