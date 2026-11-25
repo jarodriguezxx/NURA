@@ -35,5 +35,5 @@ memoria y no alterar el diseño del login ni los paneles.
 
 Nota de operación: 029 se probó en bases temporales `nura_auth_test_*` (retiradas)
 y después se aplicó, con autorización, a `auth_db` local tras backup restaurable.
-Neon permanece intacta. Otras instalaciones deben respaldar y validar su destino
+Neon se actualizó el 25 nov para la publicación solicitada, tras snapshot completo restaurado/ensayado y comprobación HTTPS de sesión/logout en API y Agenda. Otras instalaciones deben respaldar y validar su destino
 antes de ejecutar la migración.
