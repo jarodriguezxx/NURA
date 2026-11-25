@@ -5,7 +5,7 @@ import DiaryFilters from './DiaryFilters.jsx'
 import { deleteDiary, listDiary, saveDiary } from '../../../services/diario.js'
 
 export default function DiarySection({ token, Home }) {
-  return <DiaryAccount key={token} token={token} Home={Home} />
+  return <DiaryAccount token={token} Home={Home} />
 }
 
 function DiaryAccount({ token, Home }) {
@@ -19,7 +19,10 @@ function DiaryAccount({ token, Home }) {
   const [retry, setRetry] = useState(0)
   const [busy, setBusy] = useState(false)
   const loadingMore = useRef(false)
+  // Refrescar entradas cuando se retoma a la lista, tras retry, o cuando se muestra el inicio.
+  // Se omite al abrir el formulario de registro para no "refrescar constantemente" por renovación de sesión.
   useEffect(() => {
+    if (view === 'registro') return
     let active = true
     setLoading(true)
     setError('')
@@ -28,7 +31,7 @@ function DiaryAccount({ token, Home }) {
     }).catch(failure => { if (active) setError(failure.message) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [token, retry, filters])
+  }, [token, retry, filters, view])
 
   async function save(entry, solicitud) {
     const saved = await saveDiary(token, entry, solicitud)

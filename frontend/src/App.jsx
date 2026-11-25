@@ -58,15 +58,15 @@ export default function App() {
     if (!session) return
     const renew = async () => {
       if (document.visibilityState !== 'visible' || activityRequest.current ||
-          Date.now() - lastActivityRenewal.current < 5_000) return
+          Date.now() - lastActivityRenewal.current < 120_000) return
       activityRequest.current = true
       try {
         const result = await request('/session/activity', { method: 'POST' })
         const profile = await request('/perfil', { token: result.access_token })
-        setSession(current => current ? {
-          ...current, token: result.access_token, profile,
-          expiresAt: Date.now() + result.expires_in * 1000,
-        } : current)
+        setSession(current => {
+          if (!current || current.token === result.access_token) return current
+          return { ...current, token: result.access_token, profile, expiresAt: Date.now() + result.expires_in * 1000 }
+        })
         lastActivityRenewal.current = Date.now()
       } catch {
         setSession(null)
@@ -75,7 +75,7 @@ export default function App() {
         activityRequest.current = false
       }
     }
-    const activityEvents = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'touchmove', 'wheel', 'focus']
+    const activityEvents = ['pointerdown', 'keydown', 'touchstart', 'wheel', 'focus']
     const onActivity = () => { void renew() }
     activityEvents.forEach(name => window.addEventListener(name, onActivity, { passive: true }))
     return () => activityEvents.forEach(name => window.removeEventListener(name, onActivity))
