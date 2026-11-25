@@ -77,6 +77,8 @@ test('contrato de interfaz: dos listas, dos acciones y catálogo dinámico', asy
   const ui = await source('components/comunidad/Foro.jsx')
   const manager = await source('components/comunidad/ForumTagsManager.jsx')
   assert.ok(panel.includes("['Pendientes por aprobar', 'Otros']"))
+  assert.ok(panel.includes('key={`reports:${content.tipo}:${content.id}:${content.version}`}'))
+  assert.ok(panel.includes('key={`decision:${content.tipo}:${content.id}:${content.version}`}'))
   assert.ok(!panel.includes("'Rechazados'"))
   assert.ok(!panel.includes("'Ocultos'"))
   assert.ok(actions.includes("[['aprobar', 'Aprobar'], ['quitar', 'Quitar']]"))

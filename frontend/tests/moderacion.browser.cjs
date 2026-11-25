@@ -12,6 +12,9 @@ async function run() {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
+    page.on('console', message => {
+      if (message.type() === 'error' && message.text().includes('same key')) errors.push(message.text())
+    })
     const tabs = page.getByRole('navigation', { name: 'Secciones de Comunidad', exact: true })
     const forum = page.getByRole('region', { name: 'Foro', exact: true })
     const panel = page.getByRole('region', { name: 'Moderación del Foro', exact: true })

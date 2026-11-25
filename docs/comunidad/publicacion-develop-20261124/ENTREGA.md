@@ -1,6 +1,7 @@
 # Entrega a quien administra producción
 
 ## Código
+- Commit principal publicado y verificado en `origin/develop`: `933ce83`.
 - Base inicial `53ad24e`; antes del push se incorporó el nuevo develop
   `091b7bc5fca57ef3f7f458775e66f3778a3f4d3b`, conservando chatbotv2 y colores del calendario.
 - Incluye los ajustes sociales anteriores y los nuevos: Facebook nueve/página sin
@@ -48,6 +49,11 @@ no servir esta versión del Foro con el esquema anterior ni restaurar Docker sob
 - En la repetición tras rebase se detectó otra carrera del test: coincidía el
   texto del textarea antes de finalizar el POST del comentario. Se espera ahora
   la respuesta 201 y el listitem real antes de aprobar, sin cambiar el producto.
+- Cierre posterior: el log de Vite reveló claves React repetidas entre el detalle
+  de reportes y el formulario de decisión. Se separan con prefijos reports/decision
+  y la regresión de moderación verifica que no aparezca ese error de consola.
+  No cambia datos, permisos ni decisiones. Build/lint, 28 Node y los seis scripts
+  Edge PASS después de la corrección, sin avisos de claves repetidas.
 - El fixture incorpora también los esquemas recientes del remoto necesarios para
   cursos/calendarios, sin tocar esas funciones de la aplicación.
 - Instalación original local activa en 5173/8000/8001 con Docker. 024 aplicada tras
