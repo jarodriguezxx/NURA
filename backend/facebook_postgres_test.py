@@ -76,7 +76,7 @@ class FacebookPostgresTests(unittest.TestCase):
                          "019_actividades_reserva_pago.sql", "020_actividades_comprobantes.sql",
                           "021_taller_dossier.sql", "022_foro_revision_previa.sql", "023_foro_motivo_opcional.sql", "024_foro_etiquetas.sql",
                           "022_recordatorios_gmail.sql", "023_recuperacion_contrasena.sql", "025_actividades_fechas_pago.sql",
-                          "026_calendario_personal.sql", "028_calendario_google.sql"):
+                          "026_calendario_personal.sql", "028_calendario_google.sql", "029_auth_session.sql"):
                 conn.execute((ROOT / "migrations" / name).read_text(encoding="utf-8"))
             conn.execute("INSERT INTO public.admins (id_admin, nombre, correo, contrasena) VALUES (77, %s, %s, %s)",
                          ("Administración prueba", "admin@nura-demo.com", HASHER.hash(PASSWORD)))

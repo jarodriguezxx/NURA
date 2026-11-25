@@ -77,6 +77,7 @@ def run():
             conn.execute('ALTER TABLE usuario ADD COLUMN contrasena text')
             conn.execute('UPDATE usuario SET contrasena=%s', (PasswordHasher().hash('Diary-test-2026!'),))
             conn.execute((base/'migrations/003_perfil_usuario.sql').read_text(encoding='utf-8'))
+            conn.execute((base/'migrations/029_auth_session.sql').read_text(encoding='utf-8'))
             conn.execute((base/'migrations/004_especialistas_admin.sql').read_text(encoding='utf-8'))
             conn.execute((base/'migrations/007_nutriologa_perfil.sql').read_text(encoding='utf-8'))
             assert conn.execute('SELECT estado FROM especialistas WHERE id_usuario=303').fetchone()[0] is True

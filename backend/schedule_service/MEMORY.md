@@ -1,6 +1,6 @@
 # Memoria: agenda
 ## Estado actual
-- 24 nov: Agenda ahora rechaza JWT con `sid` cuya sesión en auth_db fue revocada o lleva >5 min inactiva. Depende de migración auth_db 029; no aplicar a producción sin autorización.
+- 24 nov: Agenda ahora rechaza JWT con `sid` cuya sesión en auth_db fue revocada o lleva >5 min inactiva. Depende de 029 en auth_db, aplicada en Neon el 25 nov con respaldo/restauracion verificados para la publicacion autorizada.
 - 22 nov: rechazo de reagenda se distingue de cancelacion: aviso compartido con fecha y pago original, historial paciente y ultimo rechazo profesional. API agrega estado/horario/pago original al listado autorizado. 166 Python, 10 Node y navegador ambos perfiles PASS; sin migraciones, publicacion por develop.
 - Avisos de cancelacion: omitir alternativas de reagenda no aceptadas (rechazada/vencida/cancelada/fallida); el rechazo conserva cita/pago originales. No confundir una alternativa descartada con cancelar la cita.
 - 21 nov: avisos.py, preferencias por usuario y cola transaccional (024), integrados al job existente. Confirmacion/cancelacion/cambio/recordatorio, sin datos clinicos ni Meet en correo. Recuperacion revoca tokens anteriores via auth_db; 165 pruebas PASS. Migracion local y Neon; publicacion por develop.
