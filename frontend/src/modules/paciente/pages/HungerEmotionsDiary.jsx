@@ -13,7 +13,7 @@ import { EMOCIONES, MOMENTOS, TIPOS_HAMBRE, localDateTimeKey } from '../diario/d
 
 const label = 'mb-2 block text-sm font-semibold text-[#40373C]'
 const input = 'w-full rounded-[12px] border border-[#D6CDD3] bg-[#FFFEFD] px-4 py-3.5 text-sm text-[#40373C] outline-none focus:border-[#7A426E] focus:ring-4 focus:ring-[#EEE3EB]'
-const note = 'mt-2 text-xs leading-relaxed text-[#827780]'
+const note = 'mt-2 text-[13px] leading-relaxed text-[#827780]'
 const primary = 'inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[16px] bg-[#581E4B] px-7 text-sm font-semibold text-white transition hover:bg-[#71305F]'
 const ghost = 'inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[16px] border border-[#D6CDD3] px-5 text-sm font-semibold text-[#581E4B] hover:bg-[#FCFAF2]'
 const chipsOn = 'border-[#7A426E] bg-[#7A426E] text-white'
@@ -21,9 +21,9 @@ const chipsOff = 'border-[#E6DCE2] bg-[#FCFAFB] text-[#62545E] hover:border-[#7A
 const errorBanner = 'rounded-[12px] bg-[#F9EDF1] px-4 py-3 text-sm font-semibold text-[#A02C41]'
 
 const steps = [
-  { title: 'Contexto y alimento', subtitle: 'Cuéntanos un poquito sobre este momento.' },
-  { title: 'Antes y durante la comida', subtitle: 'Conecta con tu cuerpo y reconoce cuán presente estuviste.' },
-  { title: 'Después de comer', subtitle: 'Date un momento para nombrar cómo te sientes, sin juicios.' },
+  { title: 'Contexto y alimento', subtitle: 'Cuéntanos un poquito sobre ese momento.' },
+  { title: 'Antes y durante la comida', subtitle: 'Conectaste con tu cuerpo y reconociste cuán presente estuviste.' },
+  { title: 'Después de comer', subtitle: 'Date un momento para nombrar cómo te sentiste, sin juicios.' },
 ]
 
 function Scale({ title, value, onChange, min, max, low, high, mid }) {
@@ -36,7 +36,7 @@ function Scale({ title, value, onChange, min, max, low, high, mid }) {
       </div>
       <input id={rangeId} aria-describedby={rangeId + '-help'} aria-valuetext={`${value} de ${max}${value === min ? ' · ' + low : value === max ? ' · ' + high : ''}`} type="range" min={min} max={max} value={value}
         onChange={event => onChange(Number(event.target.value))} className="mt-2 w-full accent-[#7A426E]" />
-      <div id={rangeId + '-help'} className="mt-1 flex justify-between gap-4 text-[11px] text-[#827780]">
+      <div id={rangeId + '-help'} className="mt-1 flex justify-between gap-4 text-xs text-[#827780]">
         <span>{min} · {low}</span>
         {mid && <span className="text-center">{mid}</span>}
         <span className="text-right">{max} · {high}</span>
@@ -68,7 +68,7 @@ function StepBadge({ index, active, done, title }) {
         {done ? <IconCheck size={16} /> : index + 1}
       </span>
       <span>
-        <small className="block text-[10px] font-semibold uppercase tracking-[0.11em] opacity-80">Paso {index + 1}</small>
+        <small className="block text-xs font-semibold uppercase tracking-[0.11em] opacity-80">Paso {index + 1}</small>
         {title}
       </span>
     </div>
@@ -208,7 +208,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
       </div>
 
       <progress aria-label={`Paso ${step + 1} de 3 del registro diario`} value={step + 1} max="3"
-        className="h-2 w-full accent-[#581E4B]" />
+        className="nura-step-progress h-2 w-full" />
 
       <section className={'rounded-[28px] border border-[#ECE4E7] bg-white p-5 shadow-sm sm:p-7'}>
         <div className="mb-6 flex items-start gap-4">
@@ -256,10 +256,10 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
 
         {step === 1 && (
           <>
-            <Scale title="¿Cuánta hambre sientes?" value={form.hambre} onChange={value => change('hambre', value)}
-              min={0} max={10} low="Nada de hambre" high="Hambre extrema" />
+            <Scale title="¿Cuánta hambre sentiste?" value={form.hambre} onChange={value => change('hambre', value)}
+              min={0} max={10} low="Nada de hambre" high="Mucha Hambre" />
             <fieldset className="mt-7">
-              <legend className={label}>¿Qué tipo de hambre percibes?</legend>
+              <legend className={label}>¿Qué tipo de hambre percibiste?</legend>
               <div className="grid gap-3 sm:grid-cols-3">
                 {TIPOS_HAMBRE.map(tipo => (
                   <button type="button" key={tipo} onClick={() => change('tipoHambre', tipo)} aria-pressed={form.tipoHambre === tipo}
@@ -275,14 +275,14 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
               <p className={note}>Fisiológica: gradual · Emocional: repentina · Visual/social: estímulos o convivencia</p>
             </fieldset>
             <fieldset className="mt-7">
-              <legend className={label}>¿Cómo te sientes? Puedes elegir varias opciones.</legend>
+              <legend className={label}>¿Cómo te sentiste? Puedes elegir varias opciones.</legend>
               <div className="flex flex-wrap gap-2">
                 {EMOCIONES.map(emocion => (
                   <button type="button" key={emocion} aria-pressed={form.emociones.includes(emocion)}
                     onClick={() => change('emociones', form.emociones.includes(emocion)
                       ? form.emociones.filter(item => item !== emocion)
                       : [...form.emociones, emocion])}
-                    className={'rounded-full border px-4 py-2 text-xs font-medium transition ' +
+                    className={'rounded-full border px-4 py-2 text-[13px] font-medium transition ' +
                       (form.emociones.includes(emocion) ? chipsOn : chipsOff)}
                   >
                     {emocion}
@@ -315,8 +315,8 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
 
         {step === 2 && (
           <>
-            <Scale title="¿Qué tan satisfecha o llena te sientes?" value={form.satisfaccion} onChange={value => change('satisfaccion', value)}
-              min={0} max={10} low="Sigo con hambre" mid="5 · Satisfecha" high="Malestar físico" />
+            <Scale title="¿Qué tan satisfecha o llena te sentiste?" value={form.satisfaccion} onChange={value => change('satisfaccion', value)}
+              min={0} max={10} low="Seguía con hambre" mid="5 · Satisfecha" high="Malestar físico" />
             <div className="mt-7">
               <label htmlFor="diary-pensamientos" className={label}>¿Qué pensamientos aparecieron después de comer?</label>
               <textarea id="diary-pensamientos" maxLength={5000} rows={4} value={form.pensamientos} onChange={event => change('pensamientos', event.target.value)}

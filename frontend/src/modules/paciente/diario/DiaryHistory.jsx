@@ -10,7 +10,7 @@ import {
 } from '@tabler/icons-react'
 import { formatoDia, formatoHora, ordenarEntradas } from './diarioModel.js'
 
-const labelHeading = 'text-[10px] font-semibold uppercase tracking-[0.12em] text-[#617223]'
+const labelHeading = 'text-xs font-semibold uppercase tracking-[0.12em] text-[#617223]'
 
 function EscalaLeida({ title, value, max, low, high }) {
   return (
@@ -22,7 +22,7 @@ function EscalaLeida({ title, value, max, low, high }) {
       <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#EEE7EC]">
         <div className="h-full rounded-full bg-[#7A426E]" style={{ width: `${(value / max) * 100}%` }} />
       </div>
-      <div className="mt-1 flex justify-between text-[11px] text-[#827780]">
+      <div className="mt-1 flex justify-between text-xs text-[#827780]">
         <span>{low}</span>
         <span>{high}</span>
       </div>
@@ -71,7 +71,7 @@ export default function DiaryHistory({ entries, onBack, onEdit, onDelete, busy, 
               <div className="mt-4 flex flex-wrap gap-2">
                 {seleccionada.emociones.length
                   ? seleccionada.emociones.map(emocion => (
-                    <span key={emocion} className="rounded-full bg-[#EEE7EC] px-3 py-1.5 text-[11px] font-medium text-[#766C72]">{emocion}</span>
+                    <span key={emocion} className="rounded-full bg-[#EEE7EC] px-3 py-1.5 text-xs font-medium text-[#766C72]">{emocion}</span>
                   ))
                   : <small className="text-xs text-[#827780]">No registraste emociones ese día.</small>}
               </div>
@@ -131,7 +131,7 @@ export default function DiaryHistory({ entries, onBack, onEdit, onDelete, busy, 
             const nuevaEtiqueta = index === 0 || formatoDia(entrada.fecha) !== formatoDia(ordenadas[index - 1].fecha)
             return (
               <div key={entrada.id} className="space-y-2">
-                {nuevaEtiqueta && <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.11em] text-[#766C72]">{formatoDia(entrada.fecha)}</p>}
+                {nuevaEtiqueta && <p className="px-1 text-xs font-semibold uppercase tracking-[0.11em] text-[#766C72]">{formatoDia(entrada.fecha)}</p>}
                 <button type="button" onClick={() => { if (onOpen) onOpen(entrada); else { setConfirming(false); setSelectedId(entrada.id) } }}
                   className="flex w-full items-center gap-4 rounded-2xl border border-[#ECE4E7] bg-white p-5 text-left transition hover:bg-[#FCFAF2]">
                   <div className="min-w-0 flex-1">

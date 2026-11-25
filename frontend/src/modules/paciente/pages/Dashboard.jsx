@@ -192,7 +192,7 @@ export default function Dashboard({ profile, onLogout, token }) {
             <button type="button" className="nura-btn nura-btn-soft mt-6" onClick={() => setSection('Actividades próximas')}>
               Explorar actividades <IconArrowRight size={16} aria-hidden="true" />
             </button>
-            <IconLeaf size={220} stroke={0.6} className="pointer-events-none absolute -top-10 right-0 hidden text-lila-300/50 md:block" aria-hidden />
+            <IconLeaf size={120} stroke={0.6} className="pointer-events-none absolute right-0 top-1/2 hidden -translate-y-1/2 text-lila-300/50 md:block" aria-hidden />
           </section>
 
           <div className="flex justify-center">

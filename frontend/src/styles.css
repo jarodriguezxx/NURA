@@ -1,3 +1,5 @@
+@import "@fontsource-variable/fraunces/standard";
+@import "@fontsource-variable/fraunces/standard-italic";
 @import "@fontsource-variable/inter";
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
@@ -6,6 +8,7 @@
 /* ============ NURA · sistema de diseño ============ */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Fraunces Variable", Georgia, serif;
 
   --color-lila-50: #f7f3fc;
   --color-lila-100: #ede5f7;
@@ -150,6 +153,13 @@
 /* Barra de progreso */
 .nura-progress { height: 6px; border-radius: 999px; background: rgba(91,62,138,.12); overflow: hidden; }
 .nura-progress > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #b79be0, #8e6bc2); }
+
+/* Barra de 3 pasos del diario: Chromium no aplica accent-color a <progress>,
+   así que el relleno se pinta aquí (violeta vivo, en lugar del verde nativo). */
+.nura-step-progress { appearance: none; border: 0; border-radius: 999px; background: rgba(91,62,138,.12); }
+.nura-step-progress::-webkit-progress-bar { border-radius: 999px; background: rgba(91,62,138,.12); }
+.nura-step-progress::-webkit-progress-value { border-radius: 999px; background: #7c5cc4; }
+.nura-step-progress::-moz-progress-bar { border-radius: 999px; background: #7c5cc4; }
 
 /* ============ Base existente (sin cambios) ============ */
 body { margin: 0; min-width: 320px; }

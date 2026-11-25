@@ -15,7 +15,7 @@ export const dotSesion = 'bg-[#375B94]'
 export const dotPendiente = 'bg-[#A02C41]'
 const dayFill = color => ({ 'bg-salvia-600': '#C7DD8B', 'bg-lila-500': '#D8B9EE', [dotSesion]: '#B4D2F4', [dotPendiente]: '#EFACB8' })[color] || '#DFD9DF'
 
-export const chip = 'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold'
+export const chip = 'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold'
 export const chipEstado = chip + ' bg-lila-100 text-lila-700 dark:bg-[#3a2f4d] dark:text-[#e6d9f7]'
 export const blockTitle = 'font-serif text-lg font-semibold text-ink dark:text-[#f1e6ee]'
 export const muted = 'text-sm text-muted dark:text-[#a89ca2]'
@@ -157,7 +157,7 @@ export default function CalendarioSeccion({
               <span className={`grid size-8 place-items-center rounded-full text-sm font-semibold ${key === today ? 'bg-[#581E4B] text-white' : background ? 'text-[#302938]' : 'text-ink dark:text-[#f1e6ee]'}`}>
                 {date.getDate()}
               </span>
-              {total > 0 && <span className="min-w-5 rounded bg-white/85 px-1 py-0.5 text-[10px] font-bold leading-tight text-[#302938]" aria-hidden="true">{total}</span>}
+              {total > 0 && <span className="min-w-5 rounded bg-white/85 px-1 py-0.5 text-xs font-bold leading-tight text-[#302938]" aria-hidden="true">{total}</span>}
             </button>
           })}
         </div>

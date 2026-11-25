@@ -1,24 +1,24 @@
 .login-page { --login-plum: #581e4b; --login-olive: #617223; min-height: 100vh; color: #40373c; }
 .login-header { max-width: 1440px; padding: 20px clamp(24px, 5vw, 76px); margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-.login-brand { display: flex; align-items: center; gap: 14px; text-decoration: none; font: bold 30px Georgia, serif; color: var(--login-plum); }
+.login-brand { display: flex; align-items: center; gap: 14px; text-decoration: none; font: bold 30px "Fraunces Variable", Georgia, serif; color: var(--login-plum); }
 .login-brand .brand-logo { width: 64px; height: 64px; }
 .login-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; text-decoration: none; color: var(--login-plum); }
 .login-back:hover, .login-forgot:hover, .login-register a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .login-main { max-width: 1240px; margin: 22px auto 38px; padding: 20px 40px; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(50px, 7vw, 112px); }
 .login-welcome { padding-block: 28px; }
 .login-eyebrow { display: inline-flex; align-items: center; gap: 10px; color: var(--login-olive); font-size: 12px; font-weight: 600; letter-spacing: .11em; }
-.login-welcome h2 { margin: 26px 0; color: var(--login-plum); font: 500 clamp(46px, 4.5vw, 66px)/1.08 Georgia, serif; letter-spacing: -.035em; }
+.login-welcome h2 { margin: 26px 0; color: var(--login-plum); font: 500 clamp(46px, 4.5vw, 66px)/1.08 "Fraunces Variable", Georgia, serif; letter-spacing: -.035em; }
 .login-welcome h2 em { font-style: normal; color: #7a426e; }
 .login-welcome > p { max-width: 410px; color: #766c72; font-size: 18px; line-height: 1.8; }
 .login-promise { display: flex; align-items: center; gap: 16px; margin: 36px 0 28px; }
 .login-promise > span { background: #ecefdf; color: var(--login-olive); width: 58px; height: 58px; border-radius: 18px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.login-promise strong { font-family: Georgia, serif; font-size: 19px; color: #4d3946; }
+.login-promise strong { font-family: "Fraunces Variable", Georgia, serif; font-size: 19px; color: #4d3946; }
 .login-promise p { font-size: 13px; line-height: 1.6; color: #766c72; margin-top: 5px; }
 .login-principles { display: flex; flex-wrap: wrap; gap: 18px; color: var(--login-olive); font-size: 12px; }
 .login-principles span { display: inline-flex; align-items: center; gap: 5px; }
 .login-card { padding: 34px 36px 22px; border-radius: 30px; background: #fff; border: 1px solid #ece4e7; }
 .login-card-eyebrow { font-size: 10px; letter-spacing: .12em; font-weight: 600; color: var(--login-olive); }
-.login-card h1 { font: 600 35px/1.2 Georgia, serif; color: var(--login-plum); margin: 12px 0 9px; letter-spacing: -.02em; }
+.login-card h1 { font: 600 35px/1.2 "Fraunces Variable", Georgia, serif; color: var(--login-plum); margin: 12px 0 9px; letter-spacing: -.02em; }
 .login-description { color: #766c72; font-size: 13px; line-height: 1.6; }
 .login-demo-note { margin-top: 18px; padding: 10px 12px; border-radius: 10px; background: #f4f2e9; color: #69624b; font-size: 11px; line-height: 1.6; }
 .login-alert { display: flex; gap: 10px; align-items: flex-start; margin-top: 18px; padding: 14px; border-radius: 12px; background: #f9edf1; color: #a02c41; font-size: 12px; line-height: 1.6; }

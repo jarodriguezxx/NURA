@@ -1,6 +1,6 @@
 /* Shared account widgets for patient and professional profiles. */
 .account-avatar { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.account-avatar-frame { display: grid; width: 92px; height: 92px; place-items: center; overflow: hidden; border: 5px solid #fbf7fa; border-radius: 50%; background: #eee1ea; color: #71305f; font-family: Georgia, serif; font-size: 31px; }
+.account-avatar-frame { display: grid; width: 92px; height: 92px; place-items: center; overflow: hidden; border: 5px solid #fbf7fa; border-radius: 50%; background: #eee1ea; color: #71305f; font-family: "Fraunces Variable", Georgia, serif; font-size: 31px; }
 .account-avatar-image { width: 82px; height: 82px; border-radius: 50%; object-fit: cover; }
 .account-primary, .account-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 10px 18px; border: 1px solid #581e4b; border-radius: 13px; background: #581e4b; color: white; font-size: 13px; font-weight: 600; cursor: pointer; }
 .account-primary:hover { background: #71305f; }
