@@ -1,24 +1,30 @@
 """Intenciones del asistente NURA.
 
-Cada intención es una función con SQL fijo y parametrizado. La pregunta del usuario
-NUNCA se convierte en SQL: solo sirve para elegir una de estas funciones. Cada intención
-declara qué roles pueden usarla; esa es la matriz de permisos del chatbot.
+Cada intención es una función con SQL fijo y parametrizado (o sin base de datos, como los saludos
+y la navegación). La pregunta del usuario NUNCA se convierte en SQL: solo sirve para elegir una de
+estas funciones. Cada intención declara qué roles pueden usarla; esa es la matriz de permisos del chat.
 
-Etapa actual: reconocimiento por palabras clave (sin IA). Más adelante un modelo podrá elegir
-la intención, pero siempre dentro de INTENCIONES y pasando por la misma validación de roles.
+Cada función devuelve un `Resultado`: texto (con **negritas**), tarjetas y botones de navegación.
+
+Etapa actual: reconocimiento por palabras clave. La IA (ia.py) solo entra como respaldo y siempre
+dentro de INTENCIONES, pasando por la misma validación de roles.
 """
 import re
-import unicodedata
 
 from app.modules.actividades.routes import UPCOMING
 from app.modules.talleres.database import connection
 from app.modules.talleres.service import OCUPA_CUPO
 from app.modules.diario.sharing import nutritionist
 
-from .citas import listar_citas
+from .citas import listar_citas, pacientes_con_citas
+from .facebook import ultima_publicacion
+from .navegacion import es_navegacion, navegar, saludar, tipo_de_cortesia
+from .resultado import Resultado, boton, negrita, tarjeta
+from .texto import normalizar  # noqa: F401  (se reexporta: la ruta y las pruebas la usan desde aquí)
 
 # Roles que pueden usar el chat (el administrador queda fuera del alcance inicial).
 ROLES_CHAT = {"paciente", "nutriologa", "psicologa"}
+TODOS_LOS_ROLES = {"paciente", "nutriologa", "psicologa"}
 
 MAX_RESULTADOS = 6
 MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
@@ -34,12 +40,6 @@ PALABRAS_ACTIVIDADES = ("curso", "taller", "evento", "conferencia", "actividad",
 
 # Especialidades: clave normalizada -> (singular, plural). La especialidad sale de usuario.tipo.
 ESPECIALIDADES = {"nutriologa": ("Nutrióloga", "Nutriólogas"), "psicologa": ("Psicóloga", "Psicólogas")}
-RE_PACIENTES = re.compile(r"\bpacientes?\b")
-# Para no confundir «cursos para pacientes» con «¿cuántos pacientes tengo?».
-PALABRAS_MIS_PACIENTES = {"mis", "tengo", "asignados", "asignadas", "seguimiento", "cuantos", "cuantas", "total"}
-PALABRAS_NUMERO = {"cuantos", "cuantas", "total"}
-MAX_PACIENTES = 10
-RE_CITA = re.compile(r"\b(citas?|consultas?)\b")
 RE_ESPECIALISTA = re.compile(r"\b(especialistas?|nutriolog[ao]s?|psicolog[ao]s?)\b")
 RE_NUTRIOLOGA = re.compile(r"\bnutriolog[ao]s?\b")
 RE_PSICOLOGA = re.compile(r"\bpsicolog[ao]s?\b")
@@ -48,11 +48,16 @@ RE_MI_ESPECIALISTA = re.compile(r"\bmi (especialista|nutriolog[ao]|psicolog[ao])
 PALABRAS_SIN_NOMBRE = {"del", "los", "las", "por", "con", "una", "uno", "mis", "que", "dos"}
 MAX_ESPECIALISTAS = 50
 
-
-def normalizar(texto):
-    """Minúsculas y sin acentos, para comparar sin depender de cómo escribió la persona."""
-    descompuesto = unicodedata.normalize("NFKD", texto.lower())
-    return "".join(c for c in descompuesto if not unicodedata.combining(c))
+RE_PACIENTES = re.compile(r"\bpacientes?\b")
+# Para no confundir «cursos para pacientes» con «¿cuántos pacientes tengo?».
+PALABRAS_MIS_PACIENTES = {"mis", "tengo", "asignados", "asignadas", "seguimiento", "cuantos", "cuantas", "total"}
+PALABRAS_NUMERO = {"cuantos", "cuantas", "total"}
+MAX_PACIENTES = 10
+RE_CITA = re.compile(r"\b(citas?|consultas?)\b")
+# «¿Cuál es la última publicación?», «publicación más reciente de Facebook»
+RE_ULTIMA_PUBLICACION = re.compile(
+    r"\b(ultim[oa]s? (publicacion|publicaciones|post|posts)|(publicacion|publicaciones|post) mas recientes?|"
+    r"que (publicaron|hay de nuevo) en (facebook|la comunidad))\b")
 
 
 def _fecha(valor):
@@ -75,11 +80,11 @@ def _lugares(cantidad):
 
 
 def listar_actividades(cuenta, texto, contexto=None):
-    """Cursos, talleres, eventos y conferencias publicados y vigentes.
+    """Cursos, talleres, eventos y conferencias publicados y vigentes, como tarjetas que llevan a su pestaña.
 
     Usa la misma regla de visibilidad que la pestaña «Actividades próximas» (UPCOMING) y
     solo columnas que ese catálogo ya muestra (incluida la sede). Nunca el enlace de inscritas,
-    las carpetas de Drive ni creada_por.
+    las carpetas de Drive ni creada_por. Si no hay nada, no se ofrece ningún botón.
     """
     preguntan_lugar = re.search(r"\b(donde|lugar|sede|direccion|ubicacion)\b", texto) is not None
     coincidencias = [(valor, plural) for clave, valor, plural in TIPOS if clave in texto]
@@ -100,16 +105,16 @@ def listar_actividades(cuenta, texto, contexto=None):
         ).fetchall()
 
     if not filas:
-        return f"Por ahora no hay {plural} disponibles en NURA.", False
+        return Resultado(f"Por ahora no hay {plural} disponibles en {negrita('NURA')}.", False)
 
-    lineas = []
+    tarjetas = []
     for fila in filas[:MAX_RESULTADOS]:
         if fila["fecha_inicio"]:
             cuando = _fecha(fila["fecha_inicio"])
             if fila["hora_inicio"]:
                 cuando += f", {fila['hora_inicio'].strftime('%H:%M')}"
         elif fila["calendario"]:
-            cuando = "varias fechas (calendario por sesión)"
+            cuando = "varias fechas"
         else:
             cuando = "fecha por confirmar"
         modalidad = fila["modalidad"]
@@ -117,13 +122,18 @@ def listar_actividades(cuenta, texto, contexto=None):
             modalidad += f" ({fila['sede']})"
         elif preguntan_lugar and modalidad == "En línea":
             modalidad += " (el enlace se comparte con las inscritas)"
-        detalles = [cuando, modalidad, _lugares(fila["lugares_disponibles"]), _precio(fila["precio_centavos"])]
-        lineas.append(f"• {fila['nombre']} ({fila['tipo_programa']}) — " + " · ".join(detalles))
+        tarjetas.append(tarjeta(fila["nombre"], "actividades", detalle=f"{fila['tipo_programa']} · {cuando}",
+                                etiquetas=[modalidad, _lugares(fila["lugares_disponibles"]), _precio(fila["precio_centavos"])]))
 
-    respuesta = f"Esto es lo que encontré en NURA ({plural} disponibles):\n" + "\n".join(lineas)
+    texto_respuesta = f"Estos son los {plural} disponibles en {negrita('NURA')}. Toca uno para verlo:"
+    if plural == "actividades":
+        texto_respuesta = f"Estas son las actividades disponibles en {negrita('NURA')}. Toca una para verla:"
+    elif plural == "conferencias":
+        texto_respuesta = f"Estas son las conferencias disponibles en {negrita('NURA')}. Toca una para verla:"
     if len(filas) > MAX_RESULTADOS:
-        respuesta += "\nHay más publicadas en NURA; te muestro las más próximas."
-    return respuesta, True
+        texto_respuesta += "\nHay más publicadas; el botón de abajo te lleva a todas."
+    articulo = "todas las" if plural in ("actividades", "conferencias") else "todos los"
+    return Resultado(texto_respuesta, True, tuple(tarjetas), (boton("actividades", f"Ver {articulo} {plural}"),))
 
 
 def listar_especialistas(cuenta, texto, contexto=None):
@@ -167,13 +177,13 @@ def listar_especialistas(cuenta, texto, contexto=None):
 
     plural = ESPECIALIDADES[especialidad][1].lower() if especialidad else "especialistas"
     if not filas:
-        return f"Por ahora no hay {plural} activas registradas en NURA.", False
+        return Resultado(f"Por ahora no hay {plural} activas registradas en {negrita('NURA')}.", False)
 
     if por_nombre:
         filas = por_nombre
-        encabezado = "Esto es lo que encontré en NURA:"
+        encabezado = f"Esto es lo que encontré en {negrita('NURA')}:"
     else:
-        encabezado = f"{plural.capitalize()} activas en NURA:"
+        encabezado = f"{plural.capitalize()} activas en {negrita('NURA')}:"
 
     es_paciente = normalizar(str(cuenta["tipo"]).strip()) == "paciente"
     if es_paciente and RE_MI_ESPECIALISTA.search(texto):
@@ -187,8 +197,8 @@ def listar_especialistas(cuenta, texto, contexto=None):
             # La asignación de psicóloga todavía no está definida: se dice con claridad.
             encabezado = "Todavía no puedo saber cuál es tu especialista asignada.\n" + encabezado
 
-    lineas = [f"• {fila['nombre']} — {ESPECIALIDADES[fila['clave']][0]} · {fila['correo']}" for fila in filas]
-    return encabezado + "\n" + "\n".join(lineas), True
+    lineas = [f"• {negrita(fila['nombre'])} — {ESPECIALIDADES[fila['clave']][0]} · {fila['correo']}" for fila in filas]
+    return Resultado(encabezado + "\n" + "\n".join(lineas), True)
 
 
 def resumen_pacientes(cuenta, texto, contexto=None):
@@ -205,7 +215,7 @@ def resumen_pacientes(cuenta, texto, contexto=None):
             "SELECT 1 FROM public.especialistas WHERE id_usuario = %s AND estado", (cuenta["id_usuario"],)
         ).fetchone()
         if activa is None:
-            return "Tu cuenta de especialista no está activa en NURA.", False
+            return Resultado("Tu cuenta de especialista no está activa en NURA.", False)
         total = conn.execute(
             "SELECT count(*) AS n FROM public.usuario WHERE lower(trim(tipo)) = 'paciente'"
         ).fetchone()["n"]
@@ -217,34 +227,56 @@ def resumen_pacientes(cuenta, texto, contexto=None):
         ]
 
     if total == 0:
-        return "Todavía no hay pacientes registradas en NURA.", False
+        return Resultado(f"Todavía no hay pacientes registradas en {negrita('NURA')}.", False)
+    ir_a_pacientes = (boton("pacientes", "Ir a Pacientes"),)
     plural = "paciente registrada" if total == 1 else "pacientes registradas"
     if quiere_numero:
-        return f"Hay {total} {plural} en NURA. Puedes consultarlas en Pacientes.", True
+        return Resultado(
+            f"Hay {negrita(total)} {plural} en {negrita('NURA')}, y por ahora todas se consideran a tu cargo.",
+            True,
+            botones=ir_a_pacientes,
+        )
 
-    respuesta = f"Pacientes registradas en NURA ({total}):\n"
-    respuesta += "\n".join(f"• {nombre}" for nombre in nombres)
+    respuesta = f"Pacientes en seguimiento ({negrita(total)}); por ahora se consideran todas las registradas en NURA:\n"
+    respuesta += "\n".join(f"• {negrita(nombre)}" for nombre in nombres)
     if total > len(nombres):
-        respuesta += f"\n…y {total - len(nombres)} más; consúltalas en la pestaña Pacientes."
-    return respuesta, True
+        respuesta += f"\n…y {total - len(nombres)} más; consúltalas con el botón de abajo."
+    return Resultado(respuesta, True, botones=ir_a_pacientes)
 
 
-# nombre de la intención -> roles permitidos y función que la ejecuta
+# nombre de la intención -> roles permitidos, función que la ejecuta y descripción (la usa la IA para elegir)
 INTENCIONES = {
+    "saludo": {
+        "roles": TODOS_LOS_ROLES, "ejecutar": saludar,
+        "descripcion": "Saludos, agradecimientos y despedidas: hola, buenos días, gracias, adiós.",
+    },
+    "navegar": {
+        "roles": TODOS_LOS_ROLES, "ejecutar": navegar,
+        "descripcion": "La persona quiere ir a una sección de la plataforma o no sabe dónde hacer algo: "
+                       "agendar una cita, ver la comunidad, abrir su perfil, inscribirse a un curso.",
+    },
+    "ultima_publicacion": {
+        "roles": TODOS_LOS_ROLES, "ejecutar": ultima_publicacion,
+        "descripcion": "La última publicación de la página de Facebook de NURA (Comunidad), con enlace para verla.",
+    },
     "resumen_pacientes": {
         "roles": {"nutriologa"}, "ejecutar": resumen_pacientes,
         "descripcion": "Solo para especialistas: cuántas pacientes tiene a su cargo y cuáles están en seguimiento.",
     },
+    "pacientes_con_citas": {
+        "roles": {"nutriologa", "psicologa"}, "ejecutar": pacientes_con_citas,
+        "descripcion": "Solo para especialistas: qué pacientes tienen próximas citas, con fecha, hora y enlace de la videollamada.",
+    },
     "listar_citas": {
-        "roles": {"paciente", "nutriologa", "psicologa"}, "ejecutar": listar_citas,
+        "roles": TODOS_LOS_ROLES, "ejecutar": listar_citas,
         "descripcion": "Las citas de la persona: cuándo es la próxima, qué citas tiene hoy o mañana, el horario y el estado.",
     },
     "listar_actividades": {
-        "roles": {"paciente", "nutriologa", "psicologa"}, "ejecutar": listar_actividades,
+        "roles": TODOS_LOS_ROLES, "ejecutar": listar_actividades,
         "descripcion": "Cursos, talleres, eventos o conferencias disponibles: fechas, precio, cupos y dónde se realizan.",
     },
     "listar_especialistas": {
-        "roles": {"paciente", "nutriologa", "psicologa"}, "ejecutar": listar_especialistas,
+        "roles": TODOS_LOS_ROLES, "ejecutar": listar_especialistas,
         "descripcion": "Las nutriólogas y psicólogas de NURA: quiénes son, su correo y cuál es la nutrióloga de la persona.",
     },
 }
@@ -253,7 +285,19 @@ INTENCIONES = {
 def detectar_intencion(pregunta):
     """Devuelve el nombre de una intención de INTENCIONES, o None si no la reconoce."""
     texto = normalizar(pregunta)
-    # Las citas van primero: «cita con la nutrióloga» es una pregunta de agenda, no de especialistas.
+    # Un saludo solo cuenta si el mensaje es únicamente eso: «hola, ¿qué cursos hay?» sigue su camino.
+    if tipo_de_cortesia(texto):
+        return "saludo"
+    # Va antes que la navegación: «¿dónde veo la última publicación?» pide la publicación, no solo la pestaña.
+    if RE_ULTIMA_PUBLICACION.search(texto):
+        return "ultima_publicacion"
+    # «Quiero agendar una cita» o «¿cómo veo la comunidad?» piden ir a un lugar, no consultar datos.
+    if es_navegacion(texto):
+        return "navegar"
+    # «¿Qué pacientes tienen próximas citas?» es de especialistas; una paciente recibe «no tienes permisos».
+    if RE_PACIENTES.search(texto) and RE_CITA.search(texto):
+        return "pacientes_con_citas"
+    # Las citas van antes que las especialistas: «cita con la nutrióloga» es una pregunta de agenda.
     if RE_CITA.search(texto):
         return "listar_citas"
     # Pacientes: solo si habla de «mis pacientes», cuántos, asignados o seguimiento. Una paciente que

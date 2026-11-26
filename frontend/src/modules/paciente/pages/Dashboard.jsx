@@ -7,14 +7,15 @@ import {
   IconHome2,
   IconLeaf,
   IconPlus,
-  IconSchool,
   IconSparkles,
+  IconSchool,
   IconUsersGroup,
 } from '@tabler/icons-react'
 import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
 import { readDashboardSection, writeDashboardSection, replaceDashboardSection } from '../../../services/dashboardSection.js'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import ForumNotifications from '../../../components/comunidad/ForumNotifications.jsx'
+import { pill as pillClass } from '../../../components/ui.js'
 import PatientAgenda from '../agenda/PatientAgenda.jsx'
 import CommunityFeed from '../comunidad/CommunityFeed.jsx'
 import DiarySection from '../diario/DiarySection.jsx'
@@ -24,7 +25,8 @@ import MisTalleres from '../talleres/MisTalleres.jsx'
 import UpcomingActivities from '../actividades/UpcomingActivities.jsx'
 import CalendarioInicio from '../inicio/CalendarioInicio.jsx'
 import { agendaZone, bookAppointment, listAppointments, listSpecialists } from '../../../services/agenda.js'
-import ChatAssistant from '../../chatbot/ChatAssistant.jsx'
+import FloatingAssistant from '../../chatbot/FloatingAssistant.jsx'
+import { abrirAsistente } from '../../chatbot/abrirAsistente.js'
 
 const sections = [
   { name: 'Inicio', icon: IconHome2 },
@@ -33,10 +35,19 @@ const sections = [
   { name: 'Comunidad', icon: IconUsersGroup },
   { name: 'Actividades próximas', icon: IconCalendarEvent },
   { name: 'Mis actividades', icon: IconSchool },
-  { name: 'Asistente', icon: IconSparkles },
 ]
 const sectionNames = sections.map(item => item.name)
 
+// Destinos lógicos del asistente -> pestaña de este panel.
+const DESTINOS_ASISTENTE = {
+  inicio: 'Inicio', agenda: 'Agenda', diario: 'Diario', comunidad: 'Comunidad',
+  actividades: 'Actividades próximas', mis_actividades: 'Mis actividades', perfil: 'Mi perfil',
+}
+
+const cardClass = 'nura-card p-6'
+const cardIconClass = 'flex size-11 items-center justify-center rounded-[14px] bg-lila-100 text-lila-700 dark:bg-[#3a2f4d] dark:text-[#e6d9f7]'
+const cardTitleClass = 'mt-5 text-[19px] font-medium leading-[1.25] text-ink'
+const actionClass = 'inline-flex items-center gap-2 pt-3 text-[13px] font-medium text-lila-500 hover:underline'
 const footerClass = 'mt-10 text-center text-xs text-muted'
 
 function DiaryHome({ entries, total, onRegister, onHistory }) {
@@ -44,32 +55,40 @@ function DiaryHome({ entries, total, onRegister, onHistory }) {
   const keyOf = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
   const registroHoy = entries.some(entry => entry.fecha.startsWith(keyOf(hoy)))
   return (
-    <section aria-label="Opciones del diario" className="grid gap-3 sm:grid-cols-2 sm:gap-5">
-      <button type="button" onClick={onRegister} aria-labelledby="diary-register-option"
-        className="nura-card flex w-full items-center gap-4 p-5 text-left transition-colors hover:border-lila-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-lila-500">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-lila-100 text-lila-700 dark:bg-[#3a2f4d] dark:text-[#e6d9f7]" aria-hidden="true">
-          <IconHeart size={22} stroke={1.5} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span id="diary-register-option" className="block text-base font-semibold leading-snug text-ink">Registrar un momento</span>
-          <span className="mt-1 block text-sm leading-relaxed text-muted">Cómo te sientes antes y después de comer.</span>
-          <span className="mt-2 block text-sm font-medium text-lila-500">Comenzar mi registro</span>
-        </span>
-        <IconArrowRight className="shrink-0 text-lila-500" size={19} aria-hidden="true" />
-      </button>
-      <button type="button" onClick={onHistory} aria-labelledby="diary-history-option"
-        className="nura-card flex w-full items-center gap-4 p-5 text-left transition-colors hover:border-lila-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-lila-500">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-lila-100 text-lila-700 dark:bg-[#3a2f4d] dark:text-[#e6d9f7]" aria-hidden="true">
-          <IconChartLine size={22} stroke={1.5} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span id="diary-history-option" className="block text-base font-semibold leading-snug text-ink">Mi historial</span>
-          <span className="mt-1 block text-sm leading-relaxed text-muted">{total} {total === 1 ? 'registro guardado' : 'registros guardados'}{registroHoy ? ' · Ya registraste hoy.' : '.'}</span>
-          <span className="mt-2 block text-sm font-medium text-lila-500">Ver mi historial</span>
-        </span>
-        <IconArrowRight className="shrink-0 text-lila-500" size={19} aria-hidden="true" />
-      </button>
-    </section>
+    <>
+      <section className="relative overflow-hidden rounded-[30px] bg-[#F1ECEF] p-6 sm:p-8">
+        <div className="relative z-10 max-w-2xl">
+          <span className={pillClass}>Mi diario</span>
+          <h2 className="mt-4 font-serif text-3xl font-semibold leading-tight text-[#581E4B] sm:text-4xl">Escuchar mi día, un momento a la vez.</h2>
+          <p className="mt-3 max-w-xl text-sm leading-6 text-[#6F636B]">
+            Registra cómo te sientes antes, durante y después de comer. Sin conteos, sin juicios: solo la amabilidad de observarte.
+          </p>
+        </div>
+        <IconHeart size={160} stroke={1} className="pointer-events-none absolute -bottom-6 -right-6 text-[#7A426E]/10" aria-hidden />
+      </section>
+      <div className="mt-5 grid gap-5 md:grid-cols-2">
+        <article className={cardClass}>
+          <span className={cardIconClass} aria-hidden="true"><IconHeart size={20} stroke={1.5} /></span>
+          <h3 className={cardTitleClass}>Registrar un momento</h3>
+          <p className="mt-2 text-sm leading-relaxed text-[#766C72]">
+            Un registro amable en 3 pasos: contexto, cómo llegaste y cómo te sentiste después.
+          </p>
+          <button className={actionClass} onClick={onRegister}>
+            Comenzar mi registro <IconArrowRight size={16} aria-hidden="true" />
+          </button>
+        </article>
+        <article className={cardClass}>
+          <span className={cardIconClass} aria-hidden="true"><IconChartLine size={20} stroke={1.5} /></span>
+          <h3 className={cardTitleClass}>Mi historial</h3>
+          <p className="mt-2 text-sm leading-relaxed text-[#766C72]">{total} {total === 1 ? 'registro' : 'registros'} en tu historial. {registroHoy ? 'Ya registraste hoy; tómate el día con calma.' : 'Hoy puede ser un buen momento para escribir.'}</p>
+
+          <button className={actionClass} onClick={onHistory}>
+            Ver mi historial <IconArrowRight size={16} aria-hidden="true" />
+          </button>
+        </article>
+      </div>
+
+    </>
   )
 }
 
@@ -79,9 +98,13 @@ export default function Dashboard({ profile, onLogout, token }) {
     const id = Number(new URLSearchParams(window.location.search).get('actividad'))
     return Number.isSafeInteger(id) && id > 0 ? id : null
   })
-  const [citaInicial] = useState(() => { const id = Number(new URLSearchParams(window.location.search).get('cita')); return Number.isSafeInteger(id) && id > 0 ? id : null })
+  const [citaInicial] = useState(() => {
+    const id = Number(new URLSearchParams(window.location.search).get('cita'))
+    return Number.isSafeInteger(id) && id > 0 ? id : null
+  })
   const defaultSection = citaInicial ? 'Agenda' : actividadInicial ? 'Mis actividades' : 'Inicio'
   const [section, setSectionState] = useState(() => readDashboardSection(sectionNames, defaultSection))
+
   function setSectionDirect(next) {
     setSectionState(next)
     writeDashboardSection(next, { clearContext: true })
@@ -114,21 +137,18 @@ export default function Dashboard({ profile, onLogout, token }) {
   const displayedProfile = { ...profile, nombre: patientDetails.nombre }
   const name = patientDetails.nombre.split(' ')[0]
 
-  const refreshAgenda = useCallback(async (quiet = false) => {
+  const refreshAgenda = useCallback(async () => {
     if (!zone) { setAgendaError('Tu navegador no informó una zona horaria IANA.'); return }
-    if (quiet !== true) {
-      setAgendaLoading(true)
-      setAgendaError('')
-    }
+    setAgendaLoading(true)
+    setAgendaError('')
     try {
       const [catalog, data] = await Promise.all([listSpecialists(token), listAppointments(token, zone)])
       setSpecialists(catalog.especialistas)
       setAppointments(data.citas)
-      setAgendaError('')
       return data.citas
     } catch (failure) {
-      if (quiet !== true) setAgendaError(failure.message)
-    } finally { if (quiet !== true) setAgendaLoading(false) }
+      setAgendaError(failure.message)
+    } finally { setAgendaLoading(false) }
   }, [token, zone])
 
   useEffect(() => {
@@ -172,12 +192,11 @@ export default function Dashboard({ profile, onLogout, token }) {
       )}
       title={section === 'Inicio' ? <>Hola, <em className="font-normal not-italic text-[#7A426E]">{name}.</em></> : section}
       description={
-        section === 'Diario' ? 'Elige qué quieres hacer.' : section === 'Inicio'
+        section === 'Inicio'
           ? ''
           : section === 'Mi perfil' ? 'Tu espacio, tus metas y tu manera de cuidarte.'
             : section === 'Mis actividades' ? 'Consulta tus inscripciones, materiales y evidencias.'
-              : section === 'Asistente' ? 'Pregunta con tus propias palabras y te respondo con tu información en NURA.'
-                : 'Tu acompañamiento, en un solo lugar.'
+              : 'Tu acompañamiento, en un solo lugar.'
       }
       sections={sections}
       active={section}
@@ -208,6 +227,7 @@ export default function Dashboard({ profile, onLogout, token }) {
             <IconLeaf size={120} stroke={0.6} className="pointer-events-none absolute right-0 top-1/2 hidden -translate-y-1/2 text-lila-300/50 md:block" aria-hidden />
           </section>
 
+
           <CalendarioInicio
             token={token}
             zone={zone}
@@ -219,6 +239,29 @@ export default function Dashboard({ profile, onLogout, token }) {
             onGoAgenda={() => setSection('Agenda')}
             onGoDiary={() => setSection('Diario')}
           />
+          {/* Tarjeta que presenta al asistente; el botón abre la burbuja flotante. */}
+          <section aria-labelledby="tarjeta-nuri"
+            className="relative overflow-hidden rounded-3xl border border-lila-300/40 bg-gradient-to-br from-[#efe7fb] via-white/80 to-[#e6efd9]/70 p-5 shadow-[0_14px_30px_-22px_rgba(106,74,163,.45)] dark:from-[#2d2440] dark:via-[#241d33] dark:to-[#232b22] md:px-7 md:py-6">
+            <IconSparkles size={110} stroke={0.8} className="pointer-events-none absolute -bottom-6 right-40 hidden text-lila-300/40 md:block" aria-hidden />
+            <div className="relative flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              <div className="flex items-center gap-4">
+                <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#b497ea] to-[#6a4aa3] text-white shadow-lg shadow-[#6a4aa3]/30">
+                  <IconSparkles size={22} stroke={1.6} />
+                </span>
+                <div className="max-w-xl">
+                  <span className="text-xs font-semibold tracking-[0.11em] text-lila-500">TU ASISTENTE EN NURA</span>
+                  <h2 id="tarjeta-nuri" className="text-lg font-medium text-heading">Conoce a Nuri</h2>
+                  <p className="mt-1 text-sm leading-snug text-muted">
+                    Pregúntale por tus citas, las actividades o tu nutrióloga, y te lleva a la sección que necesites.
+                  </p>
+                </div>
+              </div>
+              <button type="button" onClick={abrirAsistente}
+                className="nura-btn shrink-0 self-start bg-lila-500 text-white shadow-[0_10px_24px_-10px_rgba(106,74,163,.7)] hover:bg-lila-700 md:self-center">
+                Hablar con Nuri <IconArrowRight size={16} aria-hidden="true" />
+              </button>
+            </div>
+          </section>
         </>
       )}
 
@@ -230,14 +273,7 @@ export default function Dashboard({ profile, onLogout, token }) {
         <UpcomingActivities token={token} profile={displayedProfile} onMyActivities={() => setSection('Mis actividades')} />
       )}
       {section === 'Mis actividades' && (
-        <MisTalleres token={token} actividadInicial={actividadInicial}
-          onExplore={() => setSection('Actividades próximas')}
-          onAbrirListado={() => {
-            setActividadInicial(null)
-            const url = new URL(window.location.href)
-            url.searchParams.delete('actividad')
-            window.history.replaceState({}, '', url.pathname + url.search + url.hash)
-          }} />
+        <MisTalleres token={token} onExplore={() => setSection('Actividades próximas')} />
       )}
       {section === 'Comunidad' && (
         <CommunityFeed token={token} />
@@ -245,9 +281,9 @@ export default function Dashboard({ profile, onLogout, token }) {
       {section === 'Mi perfil' && (
         <PatientProfile token={token} account={profile} details={patientDetails} onSave={guardarPerfil} onAccountDeleted={onLogout} />
       )}
-      {section === 'Asistente' && (
-        <ChatAssistant profile={displayedProfile} token={token} messages={chatMessages} onMessages={setChatMessages} />
-      )}
+      {/* Burbuja del asistente: siempre montada, así conserva la conversación y su lugar al cambiar de pestaña. */}
+      <FloatingAssistant profile={displayedProfile} token={token} messages={chatMessages} onMessages={setChatMessages}
+        destinos={DESTINOS_ASISTENTE} onNavigate={setSection} />
       <footer className={footerClass}>NURA · Acompañamiento nutricional y psicológico</footer>
     </DashboardLayout>
   )
