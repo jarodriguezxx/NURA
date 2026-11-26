@@ -512,7 +512,7 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
     {loading && <p role="status" className="agenda-muted">Cargando tus citas…</p>}
     {error && <p role="alert" className="agenda-form-error">{error} <button className="agenda-text-button" onClick={onRefresh}>Volver a intentar</button></p>}
     {!zone && <p role="alert" className="agenda-form-error">Tu navegador no informó una zona horaria IANA. Configúrala para usar la agenda.</p>}
-    {!loading && !error && <><p className="agenda-demo-note">Se muestran hasta 100 citas más recientes; puede haber anteriores. Esto no es un expediente clínico.</p>
+    {!loading && !error && <>
     {(pendingPayments.length > 0 || pendingChanges > 0) && <section className="agenda-card agenda-attention" aria-labelledby="agenda-attention-title">
       <h2 id="agenda-attention-title">Por revisar</h2>
       {pendingPayments.map(item => <div className="agenda-attention-row" key={item.id_cita}>
