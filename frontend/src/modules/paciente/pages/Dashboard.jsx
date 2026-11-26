@@ -111,7 +111,13 @@ export default function Dashboard({ profile, onLogout, token }) {
     goals: profile.metas ?? [], ocupacion: profile.ocupacion || '', descripcion: profile.descripcion || '',
     telefono: profile.telefono || '',
   }))
-  const displayedProfile = { ...profile, nombre: patientDetails.nombre }
+  const [avatarTiene, setAvatarTiene] = useState(null)
+  const [avatarVersion, setAvatarVersion] = useState(0)
+  function cambiarFoto(tieneAvatar) {
+    setAvatarTiene(Boolean(tieneAvatar))
+    setAvatarVersion(previous => previous + 1)
+  }
+  const displayedProfile = { ...profile, nombre: patientDetails.nombre, tiene_avatar: avatarTiene ?? profile.tiene_avatar }
   const name = patientDetails.nombre.split(' ')[0]
 
   const refreshAgenda = useCallback(async (quiet = false) => {
@@ -161,7 +167,7 @@ export default function Dashboard({ profile, onLogout, token }) {
   }
 
   return (
-    <DashboardLayout
+    <DashboardLayout token={token} avatarVersion={avatarVersion}
       notifications={<ForumNotifications token={token} />}
       onProfile={() => requestLeave(() => { setAgendaDialog(null); setSectionDirect('Mi perfil') })}
 
@@ -243,7 +249,7 @@ export default function Dashboard({ profile, onLogout, token }) {
         <CommunityFeed token={token} />
       )}
       {section === 'Mi perfil' && (
-        <PatientProfile token={token} account={profile} details={patientDetails} onSave={guardarPerfil} onAccountDeleted={onLogout} />
+        <PatientProfile token={token} account={displayedProfile} details={patientDetails} onSave={guardarPerfil} onAvatarChanged={cambiarFoto} onAccountDeleted={onLogout} />
       )}
       {section === 'Asistente' && (
         <ChatAssistant profile={displayedProfile} token={token} messages={chatMessages} onMessages={setChatMessages} />

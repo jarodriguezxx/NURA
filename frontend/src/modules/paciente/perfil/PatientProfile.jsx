@@ -11,12 +11,11 @@ import CalendarSubscription from './CalendarSubscription.jsx'
 
 const suggestedGoals = ['Comer con más calma', 'Cuidar mi descanso', 'Conocer mis emociones']
 
-export default function PatientProfile({ account, details, onSave, token, onAccountDeleted }) {
+export default function PatientProfile({ account, details, onSave, token, onAvatarChanged, onAccountDeleted }) {
   const [draft, setDraft] = useState(null)
   const [errors, setErrors] = useState({})
   const [notice, setNotice] = useState('')
   const [alerta, setAlerta] = useState('')
-  const [avatars, setAvatars] = useState(null)
   const [alerts, setAlerts] = useState({ diario: true, citas: true, talleres: true, comunidad: false })
   const [alertaFrecuencia, setAlertaFrecuencia] = useState('Resumen diario')
   const nameInput = useRef(null)
@@ -92,10 +91,10 @@ export default function PatientProfile({ account, details, onSave, token, onAcco
   }
 
   function cambiarFoto(tieneAvatar) {
-    setAvatars(prev => ({ ...prev, tieneAvatar: Boolean(tieneAvatar) }))
+    onAvatarChanged?.(Boolean(tieneAvatar))
   }
 
-  const shownAvatar = avatars?.tieneAvatar ?? Boolean(account.tiene_avatar)
+  const shownAvatar = Boolean(account.tiene_avatar)
 
   return <div className="patient-profile">
     {notice && <div role="status" className="profile-notice"><IconCheck size={19} aria-hidden="true" /><span>{notice}</span><button onClick={() => setNotice('')} aria-label="Cerrar aviso"><IconX size={18} /></button></div>}

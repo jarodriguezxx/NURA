@@ -91,6 +91,11 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
   const [moderationError, setModerationError] = useState('')
   const [communityTab, setCommunityTab] = useState('Facebook')
   const [avatarTiene, setAvatarTiene] = useState(null)
+  const [avatarVersion, setAvatarVersion] = useState(0)
+  function cambiarFoto(tieneAvatar) {
+    setAvatarTiene(Boolean(tieneAvatar))
+    setAvatarVersion(previous => previous + 1)
+  }
   const [sobre, setSobre] = useState(null)
   const [sobreMensaje, setSobreMensaje] = useState('')
   const [sobreError, setSobreError] = useState('')
@@ -154,7 +159,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
     }
   }
   return (
-    <DashboardLayout
+    <DashboardLayout token={token} avatarVersion={avatarVersion}
       contentClassName={profile.rol === 'Nutrióloga' ? 'professional-dark-theme' : ''}
       notifications={<ForumNotifications token={token} canModerate={profile.rol === 'Nutrióloga'}
         onModerationCount={setPendingReports} onModerationError={setModerationError}
@@ -171,7 +176,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
       sections={sections}
       active={section}
       onSelect={next => { if (next !== section) requestLeave(() => { setCommunityTab('Facebook'); setSectionDirect(next) }) }}
-      profile={profile}
+      profile={{ ...profile, tiene_avatar: avatarTiene ?? profile.tiene_avatar }}
       onLogout={onLogout}
     >
       {section === 'Inicio' && (
@@ -262,7 +267,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
         <div className="grid gap-5 max-w-[720px]">
           <section className={cardClass}>
             <div className="flex flex-wrap items-start justify-between gap-5">
-              <ProfileAvatar token={token} nombre={profile.nombre} hasAvatar={avatarTiene ?? Boolean(profile.tiene_avatar)} actions={sobre !== null} onChanged={setAvatarTiene} />
+              <ProfileAvatar token={token} nombre={profile.nombre} hasAvatar={avatarTiene ?? Boolean(profile.tiene_avatar)} actions={sobre !== null} onChanged={cambiarFoto} />
               <div className="min-w-[240px] flex-1">
                 <h2 className="font-serif text-[24px] font-semibold text-[#581E4B]">{profile.nombre}</h2>
                 <span className={noteLabelClass}>ROL</span>

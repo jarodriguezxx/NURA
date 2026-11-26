@@ -1,4 +1,5 @@
 # Memoria: frontend
+- 26 nov: cabecera muestra avatar propio por Bearer/blob; subida/reemplazo/quitar propagan estado y versión desde perfil paciente/especialista, con iniciales si falta/falla. Blobs revocados y respuestas tardías descartadas. Lint/build y 4 escenarios Edge de foto/navegación/recarga/errores PASS sin cuentas reales; docs/avatar-cabecera/.
 - 26 nov: retirado por solicitud el recuadro motivacional «Tu bienestar es un proceso…» del formulario del Diario; conservados pasos, campos y confirmación de guardado. Publicado junto al ajuste móvil el 26 nov.
 - 26 nov: Diario móvil con pasos compactos en una fila Contexto/Durante/Después, títulos completos en formulario/lectores, aviso profesional compacto y estados actual/completado. Lint/build y 5 tamaños Edge con avance/retroceso/validación PASS, sin guardados reales. Publicado 26 nov, recursos y ambas APIs comprobados; docs/diario-pasos-movil/.
 - 26 nov: retirada por solicitud la leyenda de Agenda paciente «Se muestran hasta 100 citas… Esto no es un expediente clínico». Solo texto; límite de consulta y funciones conservados.
