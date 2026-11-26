@@ -48,7 +48,7 @@ export default function HomeReviews() {
     <section id="resenas" className="home-section home-reviews" aria-labelledby="home-reviews-title">
       <p className="home-kicker">Experiencias de la comunidad</p>
       <h2 id="home-reviews-title">Reseñas</h2>
-      <p className="home-section-copy">Conoce lo que otras personas comparten sobre su experiencia en NURA.</p>
+      <p className="home-section-copy">Conoce lo que otras personas comparten sobre su experiencia en Flor de higo.</p>
       {loadError && <p role="status">Las reseñas no están disponibles en este momento.</p>}
       {!reviews && !loadError && <p role="status">Cargando reseñas…</p>}
       {reviews?.length === 0 && <p>Aún no hay reseñas publicadas.</p>}

@@ -47,12 +47,12 @@ export default function RecoveryPage({ reset, onNavigate }) {
   const missing = reset && !/^[A-Za-z0-9_-]{40,128}$/.test(token)
   return <div className="login-page">
     <header className="login-header">
-      <a className="login-brand" href="/" onClick={onNavigate}><BrandLogo decorative /><span>NURA</span></a>
+      <a className="login-brand" href="/" onClick={onNavigate}><BrandLogo decorative /><span className="brand-wordmark">Flor de higo<small>Florece desde tu interior</small></span></a>
       <a className="login-back" href="/iniciar-sesion" onClick={onNavigate}><IconArrowLeft size={17} /> Volver al acceso</a>
     </header>
     <main id="main-content" tabIndex={-1} className="recovery-main">
       <section className="login-card" aria-labelledby="recovery-title">
-        <p className="login-card-eyebrow">TU CUENTA NURA</p>
+        <p className="login-card-eyebrow">TU CUENTA Flor de higo</p>
         <h1 id="recovery-title" tabIndex={-1}>{reset ? 'Nueva contraseña' : 'Recupera tu acceso'}</h1>
         <p className="login-description">{reset ? 'Elige una contraseña de entre 12 y 128 caracteres.' : 'Escribe el correo de tu cuenta. Te enviaremos un enlace válido durante 20 minutos.'}</p>
         {error && <p role="alert" className="login-alert">{error}</p>}

@@ -35,9 +35,9 @@ export default function GoogleAccountLink({ token, email }) {
       <div>
         <strong>Google</strong>
         {linked === true
-          && <small>Vinculada a tu cuenta NURA. Ya puedes iniciar sesión con Google usando {email}.</small>}
+          && <small>Vinculada a tu cuenta Flor de higo. Ya puedes iniciar sesión con Google usando {email}.</small>}
         {linked === false
-          && <small>Vincula tu cuenta de Google ({email}). Se conservan tu perfil y tu contraseña de NURA.</small>}
+          && <small>Vincula tu cuenta de Google ({email}). Se conservan tu perfil y tu contraseña de Flor de higo.</small>}
         {linked === null && !error
           && <small>Consultando tu conexión…</small>}
       </div>
@@ -45,8 +45,8 @@ export default function GoogleAccountLink({ token, email }) {
       {linked === false && <button type="button" className="google-status google-status-action" onClick={vincular}>Conectar</button>}
     </div>
     {open && linked === false && <div className="google-account-form">
-      <p role="status">Vincula la cuenta de Google que usa {email}. Se conservarán tu perfil y tu contraseña de NURA.</p>
-      <label htmlFor={inputId}>Confirma tu contraseña actual de NURA</label>
+      <p role="status">Vincula la cuenta de Google que usa {email}. Se conservarán tu perfil y tu contraseña de Flor de higo.</p>
+      <label htmlFor={inputId}>Confirma tu contraseña actual de Flor de higo</label>
       <input id={inputId} type="password" autoComplete="current-password" value={password} disabled={busy}
         onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); if (password && !busy) setConfirmed(true) } }}
         onChange={event => { setPassword(event.target.value); setConfirmed(false) }} />

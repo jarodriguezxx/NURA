@@ -65,7 +65,7 @@ export default function RegisterPage({ onNavigate, onGoogleSession }) {
   return <div className="register-page">
     <FloatingBubbles />
     <header className="register-header">
-      <a className="register-brand" href="/" onClick={onNavigate} aria-label="NURA, inicio"><BrandLogo decorative /><span>NURA</span></a>
+      <a className="register-brand" href="/" onClick={onNavigate} aria-label="Flor de higo, inicio"><BrandLogo decorative /><span className="brand-wordmark">Flor de higo<small>Florece desde tu interior</small></span></a>
       <a className="register-back" href="/" onClick={onNavigate}><IconArrowLeft size={17} aria-hidden="true" /> Volver al inicio</a>
     </header>
 
@@ -112,6 +112,6 @@ export default function RegisterPage({ onNavigate, onGoogleSession }) {
         <div className="register-card-footer"><IconLeaf size={16} aria-hidden="true" /><span>Tu bienestar, a tu ritmo.</span></div>
       </section>
     </main>
-    <footer className="register-footer">NURA · Un espacio para nutrir mente y cuerpo.</footer>
+    <footer className="register-footer">Flor de higo · Florece desde tu interior</footer>
   </div>
 }

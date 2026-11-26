@@ -176,7 +176,7 @@ export default function Dashboard({ profile, onLogout, token }) {
           ? ''
           : section === 'Mi perfil' ? 'Tu espacio, tus metas y tu manera de cuidarte.'
             : section === 'Mis actividades' ? 'Consulta tus inscripciones, materiales y evidencias.'
-              : section === 'Asistente' ? 'Pregunta con tus propias palabras y te respondo con tu información en NURA.'
+              : section === 'Asistente' ? 'Pregunta con tus propias palabras y te respondo con tu información en Flor de higo.'
                 : 'Tu acompañamiento, en un solo lugar.'
       }
       sections={sections}
@@ -248,7 +248,7 @@ export default function Dashboard({ profile, onLogout, token }) {
       {section === 'Asistente' && (
         <ChatAssistant profile={displayedProfile} token={token} messages={chatMessages} onMessages={setChatMessages} />
       )}
-      <footer className={footerClass}>NURA · Acompañamiento nutricional y psicológico</footer>
+      <footer className={footerClass}>Flor de higo · Florece desde tu interior</footer>
     </DashboardLayout>
   )
 }

@@ -161,7 +161,7 @@ export default function UpcomingActivities({ token, profile, onMyActivities }) {
 
   return (
     <div className="space-y-6">
-      <p className="max-w-2xl text-muted">Descubre las próximas experiencias de NURA y solicita acceso a las que te interesen.</p>
+      <p className="max-w-2xl text-muted">Descubre las próximas experiencias de Flor de higo y solicita acceso a las que te interesen.</p>
       <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); setSearch(query.trim()); setRetry((value) => value + 1) }}>
         <div className="min-w-0 flex-1"><label className={label} htmlFor="upcoming-search">Buscar actividad</label><input id="upcoming-search" type="search" maxLength={120} className={input} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nombre de la actividad" /></div>
         <button type="submit" className={ghost} disabled={loading}><IconSearch size={17} aria-hidden /> Buscar</button>
@@ -174,7 +174,7 @@ export default function UpcomingActivities({ token, profile, onMyActivities }) {
           <article key={item.id} className={card + ' flex flex-col gap-4'}>
             <div className="flex items-center justify-between gap-3"><span className={pill}><IconSchool size={15} aria-hidden /> {item.tipo_programa}</span>{(item.inscrita || item.solicitud) && <span className="text-xs text-muted">{item.inscrita ? 'Inscrita' : states[item.solicitud]}</span>}</div>
             <h2 className="text-xl font-medium text-ink">{item.nombre}</h2>
-            <p className="line-clamp-3 break-words text-sm text-muted">{item.descripcion || 'Conoce más sobre esta experiencia de NURA.'}</p>
+            <p className="line-clamp-3 break-words text-sm text-muted">{item.descripcion || 'Conoce más sobre esta experiencia de Flor de higo.'}</p>
             <ActivityInfo activity={item} />
             <button type="button" id={'upcoming-open-' + item.id} className={actionLink + ' mt-auto'} onClick={() => { setSelectedId(item.id); setError(''); setNotice('') }}>Ver actividad<IconArrowRight size={17} aria-hidden /></button>
           </article>

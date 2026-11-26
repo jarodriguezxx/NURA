@@ -111,7 +111,7 @@ function OpenMeet({ cita, token, className }) {
     setError('')
     const tab = window.open('about:blank', '_blank')
     if (!tab) {
-      setError('Permite las ventanas emergentes de NURA y vuelve a pulsar Abrir Meet.')
+      setError('Permite las ventanas emergentes de Flor de higo y vuelve a pulsar Abrir Meet.')
       return
     }
     tab.opener = null

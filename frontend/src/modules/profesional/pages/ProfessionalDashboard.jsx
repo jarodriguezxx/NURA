@@ -311,7 +311,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
           </section>
         </div>
       )}
-      <footer className={footerClass}>NURA · Acompañamiento nutricional y psicológico</footer>
+      <footer className={footerClass}>Flor de higo · Florece desde tu interior</footer>
     </DashboardLayout>
   )
 }

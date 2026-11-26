@@ -48,9 +48,9 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
       {/* Barra superior */}
       <header className="sticky top-0 z-30 border-b border-white/60 bg-white/55 backdrop-blur-xl dark:border-white/10 dark:bg-[#1c1820]/60">
         <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center justify-between gap-4 px-5 lg:h-[72px] lg:px-10">
-          <div className="flex items-center gap-2.5">
-            <BrandLogo className="h-8 w-8" decorative />
-            <span className="text-xl font-light tracking-[0.14em] text-ink dark:text-[#f1e6ee]">NURA</span>
+          <div className="dashboard-brand flex shrink-0 items-center gap-2.5">
+            <BrandLogo className="h-10 w-9" decorative />
+            <span className="brand-wordmark dashboard-wordmark text-ink dark:text-[#f1e6ee]">Flor de higo<small>Florece desde tu interior</small></span>
           </div>
 
           {/* Pestañas (escritorio) */}

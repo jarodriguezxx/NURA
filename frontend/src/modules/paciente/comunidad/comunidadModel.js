@@ -1,6 +1,6 @@
 // Etiqueta neutra del muro privado de la comunidad (RF-15).
 export const GRUPO = {
-  nombre: 'NURA',
+  nombre: 'Flor de higo',
   integrantes: 9,
 }
 

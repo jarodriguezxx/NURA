@@ -2,6 +2,7 @@ import { uploadLimitMB } from '../../../services/uploadLimits.js'
 import { useEffect, useState } from 'react'
 import SelectorArchivo from '../../../components/SelectorArchivo.jsx'
 import { precioActividad } from '../../../components/precioActividad.js'
+import { fechaHoraPago } from '../../../components/plazoPagoActividad.js'
 import { actionLink, card, primary } from '../../../components/ui.js'
 import { estadoPago, subirComprobante } from '../../../services/actividades.js'
 
@@ -62,7 +63,7 @@ export default function PagoActividad({ token, actividad, onActualizado, onMyAct
         {pago.motivo && solicitud === 'Requiere otro comprobante' && (
           <p className="whitespace-pre-wrap break-words rounded-xl bg-lila-100 p-3 text-sm text-[#581E4B]">Motivo · {pago.motivo}</p>
         )}
-        {puedeSubir && !pagoAbierto && <p role="status" className="text-sm text-muted">El periodo de pago comienza el {new Date(pago.pago_desde).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Mazatlan' })} (hora de Mazatlán).</p>}
+        {puedeSubir && !pagoAbierto && <p role="status" className="text-sm text-muted">El periodo de pago comienza el {fechaHoraPago(pago.pago_desde)} (hora de Mazatlán).</p>}
         {puedeSubir && pagoAbierto && (
           <form onSubmit={enviar} className="space-y-3">
             <SelectorArchivo id="comprobante-actividad" archivo={archivo} onCambio={setArchivo}
@@ -95,10 +96,10 @@ export default function PagoActividad({ token, actividad, onActualizado, onMyAct
           <p className="text-sm font-semibold text-ink">{solicitud === 'Aceptada' ? 'Pago confirmado' : solicitud}</p>
           <p className="font-serif text-xl font-semibold text-ink">{precioActividad(pago.precio_reservado_centavos)}</p>
           {puedeSubir && pago.reserva_pago_hasta && (
-            <p className="text-sm text-muted">Lugar reservado hasta el{' '}
+            <p className="text-sm text-muted">Envía tu comprobante antes del{' '}
               <time dateTime={pago.reserva_pago_hasta}>
-                {new Date(pago.reserva_pago_hasta).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}
-              </time>
+                {fechaHoraPago(pago.reserva_pago_hasta)}
+              </time> (hora de Mazatlán)
             </p>
           )}
         </div>

@@ -54,7 +54,7 @@ function Burbuja({ mensaje }) {
     <div className={'flex items-end gap-2.5 ' + (propia ? 'justify-end' : 'justify-start')}>
       {!propia && <Avatar tamano="sm" />}
       <p className={base + estilo}>
-        <span className="sr-only">{propia ? 'Tú: ' : 'NURA: '}</span>
+        <span className="sr-only">{propia ? 'Tú: ' : 'Flor de higo: '}</span>
         {mensaje.texto}
       </p>
     </div>
@@ -70,7 +70,7 @@ function Escribiendo() {
         <span className="size-2 animate-bounce rounded-full bg-lila-300 [animation-delay:150ms]" />
         <span className="size-2 animate-bounce rounded-full bg-lila-300 [animation-delay:300ms]" />
       </div>
-      <span className="sr-only">NURA está escribiendo</span>
+      <span className="sr-only">Flor de higo está escribiendo</span>
     </div>
   )
 }
@@ -126,13 +126,13 @@ export default function ChatAssistant({ profile, token, messages, onMessages }) 
   }
 
   return (
-    <section aria-label="Asistente NURA" className="nura-card flex h-[calc(100vh-17rem)] max-h-[720px] min-h-[480px] flex-col overflow-hidden !p-0">
+    <section aria-label="Asistente Flor de higo" className="nura-card flex h-[calc(100vh-17rem)] max-h-[720px] min-h-[480px] flex-col overflow-hidden !p-0">
       {/* Encabezado */}
       <header className="flex items-center gap-3 border-b border-line px-5 py-4">
         <Avatar tamano="md" />
         <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-medium text-heading">Asistente NURA</h2>
-          <p className="truncate text-xs text-muted">Consulta tu información registrada en NURA</p>
+          <h2 className="text-[15px] font-medium text-heading">Asistente Flor de higo</h2>
+          <p className="truncate text-xs text-muted">Consulta tu información registrada en Flor de higo</p>
         </div>
         <span className="nura-chip">Versión inicial</span>
         {messages.length > 0 && (
@@ -151,7 +151,7 @@ export default function ChatAssistant({ profile, token, messages, onMessages }) 
             <Avatar tamano="lg" />
             <p className="mt-4 text-lg font-medium text-heading">Hola, {nombre}</p>
             <p className="mt-1 text-sm leading-relaxed text-muted">
-              Pregúntame por tus citas, los cursos, talleres, eventos o especialistas de NURA. Solo respondo con la información que está registrada en NURA.
+              Pregúntame por tus citas, los cursos, talleres, eventos o especialistas de Flor de higo. Solo respondo con la información que está registrada en Flor de higo.
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
               {pendientes.slice(0, MAX_INICIO).map(sugerencia => (

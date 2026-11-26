@@ -32,7 +32,7 @@ export default function App() {
   }, [requestLeave])
 
   useEffect(() => {
-    document.title = path === '/recuperar-contrasena' ? 'NURA · Recuperar acceso' : path === '/restablecer-contrasena' ? 'NURA · Nueva contraseña' : path === '/' ? 'NURA · Nutrir mente y cuerpo' : path === '/registro' ? 'NURA · Crear cuenta' : path === '/mi-espacio' && session ? 'NURA · Mi espacio' : 'NURA · Iniciar sesión'
+    document.title = path === '/recuperar-contrasena' ? 'Flor de higo · Recuperar acceso' : path === '/restablecer-contrasena' ? 'Flor de higo · Nueva contraseña' : path === '/' ? 'Flor de higo · Florece desde tu interior' : path === '/registro' ? 'Flor de higo · Crear cuenta' : path === '/mi-espacio' && session ? 'Flor de higo · Mi espacio' : 'Flor de higo · Iniciar sesión'
   }, [path, session])
 
   useEffect(() => {

@@ -34,6 +34,7 @@ import SelectorArchivo from '../../../components/SelectorArchivo.jsx'
 import PagosActividad from './PagosActividad.jsx'
 import CalendarioActividad from '../../../components/CalendarioActividad.jsx'
 import { precioActividad } from '../../../components/precioActividad.js'
+import { avisoReservaPago, fechaHoraPago } from '../../../components/plazoPagoActividad.js'
 import VistaPreviaCurso from '../../../components/VistaPreviaCurso.jsx'
 import VistaParticipanteCurso from '../../../components/VistaParticipanteCurso.jsx'
 import { chipConteo, chipDuracion, chipModalidad, chipPalabra } from '../../../components/chips.js'
@@ -110,7 +111,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
     try {
       const resultado = await decideRequest(token, tallerId, solicitud.id, accion)
       if (resultado.solicitud === 'Pendiente de pago') {
-        setAviso(solicitud.nombre + ' tiene un lugar reservado por 48 horas y su pago está pendiente.')
+        setAviso(avisoReservaPago(solicitud.nombre, resultado))
       } else {
         setAviso(accion === 'aceptar'
         ? `${solicitud.nombre} ya está inscrita en la actividad.`
@@ -418,7 +419,9 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
           </div>
           <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">
             {requierePago
-              ? 'Al aprobar una solicitud, reservas un lugar durante 48 horas y el pago queda pendiente.'
+              ? (taller.fecha_pago_inicio && taller.fecha_pago_fin
+                ? `Al aprobar una solicitud, reservas un lugar y el pago queda pendiente. El periodo de pago es del ${Fecha(taller.fecha_pago_inicio)} al ${Fecha(taller.fecha_pago_fin)}, incluido el último día (hora de Mazatlán). Cada reserva conserva el plazo asignado al aprobarla.`
+                : 'Al aprobar una solicitud, reservas un lugar durante 48 horas y el pago queda pendiente.')
               : 'Al aceptar una solicitud, se confirma la inscripción.'}
           </p>
           <ul className="mt-4 divide-y divide-[#ECE4E7]">
@@ -469,7 +472,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
                 <div className="text-[#766C72]">
                   <p>{precioActividad(reserva.precio_reservado_centavos)}</p>
                   {reserva.estado_pago === 'Requiere otro comprobante' && <p>Se pidió otro comprobante</p>}
-                  <p>Vence el <time dateTime={reserva.reserva_pago_hasta}>{new Date(reserva.reserva_pago_hasta).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}</time></p>
+                  <p>Enviar comprobante antes del <time dateTime={reserva.reserva_pago_hasta}>{fechaHoraPago(reserva.reserva_pago_hasta) || 'plazo indicado en la reserva'}</time> (hora de Mazatlán)</p>
                 </div>
               </li>
             ))}

@@ -55,7 +55,7 @@ function HomeGallery() {
       aria-roledescription="carrusel" onFocus={() => setFocused(true)} onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
       }}>
-      <h2 id="home-explore-title">Explora NURA</h2>
+      <h2 id="home-explore-title">Explora Flor de higo</h2>
       <div id="home-highlight-content" aria-live={rotating ? 'off' : 'polite'}
         onPointerEnter={(event) => { if (event.pointerType === 'mouse') setHovered(true) }}
         onPointerLeave={() => setHovered(false)}>
@@ -111,9 +111,9 @@ export default function HomePage({ onNavigate }) {
   return (
     <div className="nura-home">
       <header className="home-header home-shell">
-        <a className="home-brand" href="/" onClick={onNavigate} aria-label="NURA, inicio">
+        <a className="home-brand" href="/" onClick={onNavigate} aria-label="Flor de higo, inicio">
           <BrandLogo className="home-brand-logo" decorative />
-          <span>NURA<small>Nutrir mente y cuerpo</small></span>
+          <span>Flor de higo<small>Florece desde tu interior</small></span>
         </a>
         <button ref={menuButton} type="button" className="home-menu-toggle"
           aria-expanded={menuOpen} aria-controls="home-navigation"
@@ -142,13 +142,13 @@ export default function HomePage({ onNavigate }) {
           <div className="home-intro">
             <span className="home-kicker"><IconPlant2 size={17} aria-hidden="true" /> Bienestar integral</span>
             <h1 id="home-title" tabIndex={-1}>Bienestar para<br /><em>tu día a día.</em></h1>
-            <p>NURA reúne acompañamiento nutricional, bienestar emocional y actividades para que construyas una relación más amable con tu alimentación.</p>
+            <p>Flor de higo reúne acompañamiento nutricional, bienestar emocional y actividades para que construyas una relación más amable con tu alimentación.</p>
             <div className="home-actions">
               <a className="home-button" href="/registro" onClick={onNavigate}>
                 Comienza tu camino <IconArrowRight size={17} aria-hidden="true" />
               </a>
               <a className="home-text-link" href="#explorar">
-                Explora NURA <IconArrowDown size={16} aria-hidden="true" />
+                Explora Flor de higo <IconArrowDown size={16} aria-hidden="true" />
               </a>
             </div>
           </div>
@@ -161,7 +161,7 @@ export default function HomePage({ onNavigate }) {
         <section id="actividades" className="home-section" aria-labelledby="home-activities-title">
           <p className="home-kicker">Aprende a tu ritmo</p>
           <h2 id="home-activities-title">Cursos y talleres</h2>
-          <p className="home-section-copy">Conoce algunos temas que encontrarás en las actividades de NURA.</p>
+          <p className="home-section-copy">Conoce algunos temas que encontrarás en las actividades de Flor de higo.</p>
           <div className="home-activities">
             {activities.map(({ kind, title, text, image }) => (
               <article className="home-activity" key={title}>
@@ -215,7 +215,7 @@ export default function HomePage({ onNavigate }) {
           <div className="home-contact-intro">
             <div className="home-brand home-contact-brand">
               <BrandLogo className="home-brand-logo" decorative />
-              <span>NURA<small>Nutrir mente y cuerpo</small></span>
+              <span>Flor de higo<small>Florece desde tu interior</small></span>
             </div>
             <h3>¿En qué podemos ayudarte?</h3>
             <ul>
@@ -247,7 +247,7 @@ export default function HomePage({ onNavigate }) {
 
       <footer className="home-landing-footer">
         <div className="home-shell">
-          <span><strong>NURA</strong> · Nutrir mente y cuerpo</span>
+          <span><strong>Flor de higo</strong> · Florece desde tu interior</span>
           <nav className="home-actions" aria-label="Enlaces del pie de página">
             <a href="#contacto" className="home-text-link">Contáctanos</a>
             <a href="#home-title" className="home-text-link">Volver al inicio <IconArrowDown size={15} className="home-up" aria-hidden="true" /></a>

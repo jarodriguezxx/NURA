@@ -154,7 +154,7 @@ export default function PatientProfile({ account, details, onSave, token, onAcco
           {!editing && <>
           <section className="profile-card" aria-labelledby="profile-accounts-title">
             <div className="profile-section-heading"><span className="profile-section-icon"><IconBrandGoogle size={21} stroke={1.5} aria-hidden="true" /></span><div><span className="profile-eyebrow">TUS CONEXIONES</span><h2 id="profile-accounts-title">Cuentas conectadas</h2></div></div>
-            <p className="profile-muted">Conecta Google para entrar con el mismo correo de tu cuenta NURA.</p>
+            <p className="profile-muted">Conecta Google para entrar con el mismo correo de tu cuenta Flor de higo.</p>
             <div className="profile-linked-accounts">
               <GoogleAccountLink token={token} email={account.correo} />
               <CalendarSubscription key={account.correo} token={token} />
