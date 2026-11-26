@@ -21,9 +21,9 @@ const chipsOff = 'border-[#E6DCE2] bg-[#FCFAFB] text-[#62545E] hover:border-[#7A
 const errorBanner = 'rounded-[12px] bg-[#F9EDF1] px-4 py-3 text-sm font-semibold text-[#A02C41]'
 
 const steps = [
-  { title: 'Contexto y alimento', subtitle: 'Cuéntanos un poquito sobre ese momento.' },
-  { title: 'Antes y durante la comida', subtitle: 'Conectaste con tu cuerpo y reconociste cuán presente estuviste.' },
-  { title: 'Después de comer', subtitle: 'Date un momento para nombrar cómo te sentiste, sin juicios.' },
+  { title: 'Contexto y alimento', shortTitle: 'Contexto', subtitle: 'Cuéntanos un poquito sobre ese momento.' },
+  { title: 'Antes y durante la comida', shortTitle: 'Durante', subtitle: 'Conectaste con tu cuerpo y reconociste cuán presente estuviste.' },
+  { title: 'Después de comer', shortTitle: 'Después', subtitle: 'Date un momento para nombrar cómo te sentiste, sin juicios.' },
 ]
 
 function Scale({ title, value, onChange, min, max, low, high, mid }) {
@@ -45,33 +45,35 @@ function Scale({ title, value, onChange, min, max, low, high, mid }) {
   )
 }
 
-function StepBadge({ index, active, done, title }) {
+function StepBadge({ index, active, done, title, shortTitle }) {
   return (
-    <div
+    <li
+      aria-label={`Paso ${index + 1}: ${title}${done ? ', completado' : ''}`}
+      aria-current={active ? 'step' : undefined}
       className={
-        'flex min-h-12 items-center gap-3 rounded-[14px] border px-3 py-2 text-left text-[13px] transition ' +
+        'flex min-h-[64px] min-w-0 flex-col items-center justify-center gap-1 rounded-[14px] border px-2 py-2 text-center text-xs transition sm:min-h-12 sm:flex-row sm:justify-start sm:gap-3 sm:px-3 sm:text-left sm:text-[13px] ' +
         (active
           ? 'border-[#7A426E] bg-[#F5EDF3] font-semibold text-[#581E4B]'
           : done
             ? 'border-[#EAF0D8] bg-[#EAF0D8] text-[#617223]'
             : 'border-[#ECE4E7] bg-white text-[#827780]')
       }
-      aria-current={active ? 'step' : undefined}
     >
       <span
         className={
-          'flex size-8 shrink-0 items-center justify-center rounded-full ' +
+          'flex size-6 shrink-0 items-center justify-center rounded-full sm:size-8 ' +
           (active ? 'bg-[#7A426E] text-white' : done ? 'bg-[#617223] text-white' : 'border border-[#D6CDD3] text-[#827780]')
         }
         aria-hidden="true"
       >
         {done ? <IconCheck size={16} /> : index + 1}
       </span>
-      <span>
-        <small className="block text-xs font-semibold uppercase tracking-[0.11em] opacity-80">Paso {index + 1}</small>
-        {title}
+      <span aria-hidden="true">
+        <small className="hidden text-xs font-semibold uppercase tracking-[0.11em] opacity-80 sm:block">Paso {index + 1}</small>
+        <span className="sm:hidden">{shortTitle}</span>
+        <span className="hidden sm:inline">{title}</span>
       </span>
-    </div>
+    </li>
   )
 }
 
@@ -193,19 +195,19 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-8">
+    <div className="diary-registration mx-auto max-w-4xl space-y-4 pb-8 sm:space-y-6">
       <button type="button" disabled={saving} onClick={() => requestLeave(onBack)} className="inline-flex items-center gap-2 text-sm font-semibold text-[#581E4B] hover:underline">
         <IconArrowLeft size={18} aria-hidden /> Volver a mi diario
       </button>
-      <p className="flex items-center gap-2 text-sm text-[#62545E]">
-        <IconLock size={18} aria-hidden /> Tu nutrióloga puede consultar tus registros en el expediente.
+      <p className="flex items-start gap-2 rounded-xl bg-[#F4F2E9] px-3 py-2.5 text-xs leading-relaxed text-[#62545E] sm:items-center sm:bg-transparent sm:p-0 sm:text-sm">
+        <IconLock size={16} className="mt-0.5 shrink-0 sm:mt-0" aria-hidden /> Tu nutrióloga puede consultar tus registros en el expediente.
       </p>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        {steps.map(({ title }, index) => (
-          <StepBadge key={title} index={index} title={title} active={index === step} done={index < step} />
+      <ol aria-label="Pasos del registro" className="diary-step-list grid grid-cols-3 gap-2 sm:gap-3">
+        {steps.map(({ title, shortTitle }, index) => (
+          <StepBadge key={title} index={index} title={title} shortTitle={shortTitle} active={index === step} done={index < step} />
         ))}
-      </div>
+      </ol>
 
       <progress aria-label={`Paso ${step + 1} de 3 del registro diario`} value={step + 1} max="3"
         className="nura-step-progress h-2 w-full" />
@@ -345,15 +347,6 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
           )}
         </div>
       </section>
-
-      <div className="rounded-[24px] bg-[#EAF0D8] p-5">
-        <div className="flex items-start gap-3">
-          <IconHeart size={22} className="mt-0.5 shrink-0 text-[#617223]" aria-hidden />
-          <p className="text-sm leading-6 text-[#526020]">
-            Tu bienestar es un proceso, no una calificación. Este diario está pensado para acompañarte con amabilidad.
-          </p>
-        </div>
-      </div>
     </div>
   )
 }

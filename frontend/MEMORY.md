@@ -1,4 +1,6 @@
 # Memoria: frontend
+- 26 nov: retirado por solicitud el recuadro motivacional «Tu bienestar es un proceso…» del formulario del Diario; conservados pasos, campos y confirmación de guardado. Cambio local pendiente junto al ajuste móvil.
+- 26 nov: Diario móvil con pasos compactos en una fila Contexto/Durante/Después, títulos completos en formulario/lectores, aviso profesional compacto y estados actual/completado. Lint/build y 5 tamaños Edge con avance/retroceso/validación PASS, sin guardados reales. Local pendiente de publicación; docs/diario-pasos-movil/.
 - 26 nov: retirada por solicitud la leyenda de Agenda paciente «Se muestran hasta 100 citas… Esto no es un expediente clínico». Solo texto; límite de consulta y funciones conservados.
 - 26 nov: Registro también sin círculos, crema y ramas compartidas con acceso; móvil con formulario primero, h1 visible/enfocable y campos 16px. Lint/build y 12 vistas Edge con validaciones/envío simulado PASS; sin cuentas reales. Publicado 26 nov y APIs/recursos verificados; docs/registro-identidad-floral/.
 - 26 nov: acceso con ramas/hojas de higuera y flores rosa aprobadas; asset transparente local, decoración no interactiva/aria-hidden fuera del formulario. Márgenes desde 1360px; móvil <=680px con un detalle debajo. 8 tamaños Edge, controles contraseña y lint/build PASS. Publicado 26 nov; docs/decoracion-botanica-acceso/.
