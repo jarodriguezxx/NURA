@@ -1,3 +1,5 @@
+import './loginBotanical.css'
+
 const ilustracion = '/brand/flor-de-higo-rama.png'
 
 export default function LoginBotanical({ compact = false }) {

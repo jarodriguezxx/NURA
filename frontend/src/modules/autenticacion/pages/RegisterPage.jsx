@@ -4,7 +4,7 @@ import { request } from '../../../services/api.js'
 import GoogleSignIn from '../components/GoogleSignIn.jsx'
 import BrandLogo from '../../../components/BrandLogo.jsx'
 import '../register.css'
-import FloatingBubbles from '../../../components/FloatingBubbles.jsx'
+import LoginBotanical from '../components/LoginBotanical.jsx'
 
 const initialValues = { nombre: '', correo: '', password: '', confirmacion: '' }
 
@@ -63,7 +63,7 @@ export default function RegisterPage({ onNavigate, onGoogleSession }) {
   ]
 
   return <div className="register-page">
-    <FloatingBubbles />
+    <LoginBotanical />
     <header className="register-header">
       <a className="register-brand" href="/" onClick={onNavigate} aria-label="Flor de higo, inicio"><BrandLogo decorative /><span className="brand-wordmark">Flor de higo<small>Florece desde tu interior</small></span></a>
       <a className="register-back" href="/" onClick={onNavigate}><IconArrowLeft size={17} aria-hidden="true" /> Volver al inicio</a>
@@ -72,7 +72,7 @@ export default function RegisterPage({ onNavigate, onGoogleSession }) {
     <main id="main-content" tabIndex={-1} className="register-main">
       <section className="register-welcome" aria-labelledby="register-welcome-title">
         <span className="register-eyebrow"><IconLeaf size={18} aria-hidden="true" /> UN NUEVO COMIENZO</span>
-        <h1 id="register-welcome-title" tabIndex={-1}>Tu bienestar<br />merece un<br /><em>espacio propio.</em></h1>
+        <h2 id="register-welcome-title">Tu bienestar<br />merece un<br /><em>espacio propio.</em></h2>
         <p>Da el primer paso hacia una relación más amable con tu cuerpo y tu mente. Aquí no hay juicios, solo acompañamiento.</p>
         <div className="register-promise"><span><IconHeartHandshake size={30} stroke={1.5} aria-hidden="true" /></span><div><strong>Acompañarte, no exigirte.</strong><p>Nutrición y psicología con una mirada humana.</p></div></div>
         <div className="register-principles"><span><IconCheck size={16} aria-hidden="true" /> Sin juicios</span><span><IconCheck size={16} aria-hidden="true" /> A tu ritmo</span><span><IconCheck size={16} aria-hidden="true" /> Con respeto</span></div>
@@ -80,7 +80,7 @@ export default function RegisterPage({ onNavigate, onGoogleSession }) {
 
       <section className="register-card" aria-labelledby="register-title">
         <p className="register-card-eyebrow">TU BIENESTAR EMPIEZA CONTIGO</p>
-        <h2 id="register-title">Crea tu cuenta</h2>
+        <h1 id="register-title" tabIndex={-1}>Crea tu cuenta</h1>
         <p className="register-description">Nos alegra que estés aquí. Empecemos por conocerte.</p>
 
         {preview && <div ref={resultRef} tabIndex={-1} className="register-feedback" role="status" aria-atomic="true"><IconCheck size={22} aria-hidden="true" /><div><strong>Tu cuenta está lista.</strong><p>Ya puedes iniciar sesión con tu correo y contraseña.</p></div></div>}
@@ -112,6 +112,7 @@ export default function RegisterPage({ onNavigate, onGoogleSession }) {
         <div className="register-card-footer"><IconLeaf size={16} aria-hidden="true" /><span>Tu bienestar, a tu ritmo.</span></div>
       </section>
     </main>
+    <LoginBotanical compact />
     <footer className="register-footer">Flor de higo · Florece desde tu interior</footer>
   </div>
 }
