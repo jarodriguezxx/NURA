@@ -1,5 +1,7 @@
 # Memoria: frontend
 
+- 26 nov: revisión para publicar develop 99e1dc7: lint/build, 15 pruebas Agenda/contraste y navegador aislado de renovación conservando el formulario del Diario PASS; sin migraciones. Ver docs/publicacion-20261126/operacion.md.
+
 - 25 nov: Inicio paciente: «Agendar cita» bajo «Explorar actividades», a la izquierda; Explorar usa color principal, Agendar suave. Acción Agendar en Agenda usa el mismo color principal.
 - 25 nov: login decorado con fondo marfil, hojas lineales y acento ciruela/salvia; sin círculos ni cambios a portada/registro.
 - 25 nov: Agenda paciente: «Solicitudes y cambios» desplegable, cerrado por defecto, con etiqueta abrir/ocultar; oculta citas propuestas de más de 72 h, conserva historial y «Revisar» abre/focaliza el panel. Textos de ayuda/avisos legibles en oscuro. 13 pruebas, build/lint PASS.
