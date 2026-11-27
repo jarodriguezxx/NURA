@@ -86,7 +86,7 @@
   letter-spacing: .09em;
   text-transform: uppercase;
 }
-.home-intro h1, .home-section h2, .home-section h3 { color: var(--home-plum); font-family: "Fraunces Variable", Georgia, serif; }
+.home-intro h1, .home-section h2, .home-section h3 { color: var(--home-plum); font-family: var(--font-sans); }
 .home-intro h1 { margin: 14px 0 18px; font-size: clamp(2.7rem, 5vw, 4.65rem); font-weight: 600; line-height: 1.02; letter-spacing: -.04em; }
 .home-intro h1 em { color: #894461; }
 .home-intro > p, .home-section-copy { max-width: 62ch; color: var(--home-muted); line-height: 1.65; }
@@ -295,7 +295,7 @@
 .home-up { transform: rotate(180deg); }
 
 .home-registration { padding: 80px 24px 100px; min-height: 70vh; max-width: 740px; margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 24px; }
-.home-registration h1 { color: #581e4b; font: 600 clamp(42px, 6vw, 66px)/1.08 "Fraunces Variable", Georgia, serif; margin: 0; }
+.home-registration h1 { color: #581e4b; font: 600 clamp(42px, 6vw, 66px)/1.08 var(--font-sans); margin: 0; }
 
 @media (max-width: 900px) {
   .home-menu-toggle { display: inline-flex; }

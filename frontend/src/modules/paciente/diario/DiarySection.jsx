@@ -69,8 +69,8 @@ function DiaryAccount({ token, Home }) {
   function resetFilters() { setFilters({ desde: '', hasta: '', momento: '' }) }
   if (loading && view !== 'historial') return <p role="status">Cargando tu diario…</p>
   if (error && !entries.length && view === 'inicio') return <div><p role="alert">{error}</p><button className="agenda-primary mt-4" onClick={() => setRetry(value => value + 1)}>Volver a intentar</button></div>
-  return <div>
-    {error && <p role="alert" className="mb-4 text-[#A02C41]">{error}</p>}
+  return <div className="diary">
+    {error && <p role="alert" className="diary-danger mb-4">{error}</p>}
     {view === 'registro' ? <HungerEmotionsDiary key={editing?.id || 'nuevo'} initialEntry={editing}
       onBack={() => setView(editing ? 'historial' : 'inicio')} onSaved={save}
       onViewHistory={() => { resetFilters(); setView('historial') }} />

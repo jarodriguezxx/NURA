@@ -58,7 +58,6 @@ export default function LoginPage({ onLogin, onNavigate, onGoogleSession }) {
 
     <main id="main-content" tabIndex={-1} className="login-main">
       <section className="login-welcome" aria-labelledby="login-welcome-title">
-        <span className="login-eyebrow"><IconLeaf size={18} aria-hidden="true" /> TU ESPACIO, SIEMPRE CONTIGO</span>
         <h2 id="login-welcome-title">De vuelta<br />a tu<br /><em>espacio seguro.</em></h2>
         <p>Tu bienestar no expira: aquí te esperan tus citas, tu registro de bienestar y un acompañamiento humano, sin juicios.</p>
       </section>

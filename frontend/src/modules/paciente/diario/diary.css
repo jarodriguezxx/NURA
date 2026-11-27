@@ -1,0 +1,63 @@
+.diary { color: var(--ui-text); }
+.diary-card { border: 1px solid var(--ui-line); background: var(--ui-surface); color: var(--ui-text); }
+.diary-heading { color: var(--ui-heading); }
+.diary-label { color: var(--ui-text); }
+.diary-muted { color: var(--ui-muted); }
+.diary-link { color: var(--ui-link); text-underline-offset: 3px; }
+.diary-border { border-color: var(--ui-line); }
+.diary-input {
+  min-width: 0;
+  border: 1px solid var(--ui-control-line);
+  background: var(--ui-field);
+  color: var(--ui-text);
+}
+.diary-input::placeholder { color: var(--ui-muted); opacity: 1; }
+.diary-input:focus-visible { outline: 3px solid var(--ui-link); outline-offset: 3px; }
+.diary-input option { background: var(--ui-field); color: var(--ui-text); }
+.dark .diary-input { color-scheme: dark; }
+.diary-primary, .diary-secondary {
+  display: inline-flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--ui-primary);
+  border-radius: 16px;
+  padding: 12px 22px;
+  background: var(--ui-primary);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.diary-primary:hover { background: var(--ui-primary-hover); }
+.diary-secondary { background: transparent; border-color: var(--ui-control-line); color: var(--ui-link); }
+.diary-secondary:hover { background: var(--ui-raised); }
+.diary-danger { color: var(--ui-danger); }
+.diary-error { background: var(--ui-danger-bg); color: var(--ui-danger); }
+.diary-notice, .diary-delete-confirm { background: var(--ui-raised); border-color: var(--ui-line); color: var(--ui-text); }
+.diary-success-icon { background: var(--ui-success-bg); color: var(--ui-success); }
+.diary-badge, .diary-track { background: var(--ui-raised); color: var(--ui-link); }
+.diary-track-fill { background: var(--ui-link); }
+.diary-range { accent-color: var(--ui-link); }
+.diary-step { border-color: var(--ui-line); background: var(--ui-surface); color: var(--ui-muted); }
+.diary-step-icon { border: 1px solid var(--ui-control-line); color: var(--ui-muted); }
+.diary-step[data-state="active"] { border-color: var(--ui-link); background: var(--ui-selected); color: var(--ui-selected-text); font-weight: 600; }
+.diary-step[data-state="active"] .diary-step-icon { background: var(--ui-primary); border-color: var(--ui-primary); color: #fff; }
+.diary-step[data-state="done"] { border-color: var(--ui-control-line); background: var(--ui-success-bg); color: var(--ui-success); }
+.diary-step[data-state="done"] .diary-step-icon { border-color: var(--ui-control-line); color: var(--ui-success); }
+.diary-choice {
+  border: 1px solid var(--ui-control-line);
+  background: var(--ui-field);
+  color: var(--ui-muted);
+  transition: background-color .15s, border-color .15s;
+}
+.diary-choice:hover { border-color: var(--ui-link); background: var(--ui-raised); color: var(--ui-text); }
+.diary-choice[aria-pressed="true"] { border-color: var(--ui-link); background: var(--ui-selected); color: var(--ui-selected-text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--ui-link); }
+.diary-history-item { background: var(--ui-surface); border-color: var(--ui-line); }
+.diary-history-item:hover { background: var(--ui-raised); }
+.diary-popover { background: var(--ui-surface); border-color: var(--ui-line); color: var(--ui-text); }
+.diary :focus-visible { outline-color: var(--ui-link); }
+.dark .diary .nura-step-progress,
+.dark .diary .nura-step-progress::-webkit-progress-bar { background: var(--ui-line); }
+.dark .diary .nura-step-progress::-webkit-progress-value { background: var(--ui-link); }
+.dark .diary .nura-step-progress::-moz-progress-bar { background: var(--ui-link); }

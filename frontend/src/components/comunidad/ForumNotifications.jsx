@@ -108,9 +108,7 @@ export default function ForumNotifications({ token, canModerate = false, onRevie
         <p className="text-sm text-ink">{pending === null ? 'Consultando revisión…' : `${pending} pendientes de revisión o reportes`}</p>
         <button type="button" className={ghost + ' mt-2'} onClick={() => { setOpen(false); onReview?.() }}>Revisar Foro</button>
       </div>}
-      <p className="mt-4 text-xs text-muted">Los motivos siguientes son privados y solo se muestran a su autor.</p>
       {error && <p role="alert" className="community-error mt-3 text-sm">{error}</p>}
-      {!loading && !error && items.length === 0 && <p className="mt-4 text-sm text-muted">No tienes avisos de moderación.</p>}
       <ul className="mt-3 space-y-3">{items.map(item => <li key={item.id} className="rounded-xl border border-line p-3">
         <p className="text-sm font-semibold text-ink">Tu {item.tipo === 'publicacion' ? 'publicación' : 'comentario'} #{item.contenido_id} no está disponible</p>
         <p className="mt-2 whitespace-pre-wrap break-words text-sm text-ink">Motivo: {item.motivo}</p>

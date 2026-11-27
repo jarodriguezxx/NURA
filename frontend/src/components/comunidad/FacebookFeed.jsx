@@ -176,7 +176,6 @@ export default function FacebookFeed({ token, canManage = false }) {
         {pinsError && <p role="alert" className="community-error mt-3 text-sm">{pinsError}</p>}
         {notice && <p role="status" className="community-success mt-3 text-sm">{notice}</p>}
       </aside>}
-      <p className="text-xs leading-5 text-muted">Solo lectura. No compartimos tu Foro ni datos de Flor de higo con Facebook. Las imágenes se cargan desde los servidores de Meta.</p>
     </section>
   )
 }

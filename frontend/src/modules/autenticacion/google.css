@@ -36,3 +36,24 @@
 .google-account-alert { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; border-radius: 15px; background: #f8e9ea; padding: 12px 16px; color: #8a2743; font-size: .82rem; }
 .google-account-alert span { display: flex; align-items: center; gap: 8px; }
 .google-account-alert button { border: 0; background: transparent; color: #581e4b; font: inherit; font-size: .8rem; text-decoration: underline; cursor: pointer; }
+
+/* Conexiones del perfil; el acceso público sigue usando su tema claro. */
+.dark .google-row { background: var(--ui-raised); border-color: var(--ui-line); color: var(--ui-text); }
+.dark .google-row-logo,
+.dark .google-status[data-estado="vinculado"] { background: var(--ui-success-bg); color: var(--ui-success); }
+.dark .google-row small,
+.dark .google-account-form p { color: var(--ui-muted); }
+.dark .google-status { background: var(--ui-selected); color: var(--ui-selected-text); }
+.dark .google-status-action,
+.dark .google-confirm { background: var(--ui-primary); color: #fff; }
+.dark .google-status-action:hover,
+.dark .google-confirm:hover { background: var(--ui-primary-hover); }
+.dark .google-account-form label,
+.dark .google-account-alert button,
+.dark .google-error button { color: var(--ui-link); }
+.dark .google-account-form input { background: var(--ui-field); border-color: var(--ui-control-line); color: var(--ui-text); }
+.dark .google-account-alert { background: var(--ui-danger-bg); color: var(--ui-danger); }
+.dark .google-placeholder { background: var(--ui-raised); border-color: var(--ui-control-line); color: var(--ui-text); }
+.dark .google-help,
+.dark .google-separator { color: var(--ui-muted); }
+.dark .google-error { color: var(--ui-danger); }

@@ -14,7 +14,7 @@ function BellIcon() {
   )
 }
 
-export default function DashboardLayout({ subtitle, tag, sections, active, onSelect, profile, onProfile, onLogout, token, avatarVersion = 0, status, title, description, headerActions, notifications, contentClassName = '', children }) {
+export default function DashboardLayout({ subtitle, tag, sections, active, onSelect, profile, onProfile, onLogout, token, avatarVersion = 0, status, title, headerActions, notifications, contentClassName = '', children }) {
   const heading = useRef(null)
   const previousSection = useRef(active)
   const menuRef = useRef(null)
@@ -159,7 +159,6 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
             <h1 ref={heading} tabIndex={-1} className="text-3xl font-medium leading-tight tracking-tight text-ink dark:text-[#f1e6ee] lg:text-[44px]">
               {title}
             </h1>
-            <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted dark:text-[#a89ca2]">{description}</p>
           </div>
           {headerActions}
         </div>}
