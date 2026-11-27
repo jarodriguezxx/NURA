@@ -9,6 +9,7 @@ import Dashboard from './modules/paciente/pages/Dashboard.jsx'
 import ProfessionalDashboard from './modules/profesional/pages/ProfessionalDashboard.jsx'
 import AdminDashboard from './modules/admin/pages/AdminDashboard.jsx'
 import { request } from './services/api.js'
+import { renewSession, subscribeSessionRenewal } from './services/sessionRenewal.js'
 import ThemeProvider from './components/ThemeProvider.jsx'
 
 export default function App() {
@@ -54,6 +55,19 @@ export default function App() {
     return () => { cancelled = true }
   }, [])
 
+  useEffect(() => subscribeSessionRenewal(({ previousToken, session: renewed, expired }) => {
+    if (!session || session.token !== previousToken) return
+    if (expired) {
+      setSession(null)
+      navigate('/iniciar-sesion', true)
+      return
+    }
+    setSession(current => current?.token === previousToken
+      ? { ...current, token: renewed.access_token, expiresAt: Date.now() + renewed.expires_in * 1000 }
+      : current)
+    lastActivityRenewal.current = Date.now()
+  }), [session])
+
   useEffect(() => {
     if (!session) return
     const renew = async () => {
@@ -61,16 +75,10 @@ export default function App() {
           Date.now() - lastActivityRenewal.current < 120_000) return
       activityRequest.current = true
       try {
-        const result = await request('/session/activity', { method: 'POST' })
-        const profile = await request('/perfil', { token: result.access_token })
-        setSession(current => {
-          if (!current || current.token === result.access_token) return current
-          return { ...current, token: result.access_token, profile, expiresAt: Date.now() + result.expires_in * 1000 }
-        })
+        await renewSession(session.token)
         lastActivityRenewal.current = Date.now()
       } catch {
-        setSession(null)
-        navigate('/iniciar-sesion', true)
+        // A network failure is not a revoked session. The expiry timer remains.
       } finally {
         activityRequest.current = false
       }

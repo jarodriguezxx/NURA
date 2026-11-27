@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   IconArrowRight,
   IconCalendarEvent,
@@ -104,6 +104,7 @@ export default function Dashboard({ profile, onLogout, token }) {
   const [chatMessages, setChatMessages] = useState([])
   const [agendaLoading, setAgendaLoading] = useState(true)
   const [agendaError, setAgendaError] = useState('')
+  const agendaRequestId = useRef(0)
   const zone = agendaZone()
   const [agendaDialog, setAgendaDialog] = useState(() => citaInicial ? { kind: 'details', id: citaInicial } : null)
   const [patientDetails, setPatientDetails] = useState(() => ({
@@ -121,6 +122,7 @@ export default function Dashboard({ profile, onLogout, token }) {
   const name = patientDetails.nombre.split(' ')[0]
 
   const refreshAgenda = useCallback(async (quiet = false) => {
+    const requestId = ++agendaRequestId.current
     if (!zone) { setAgendaError('Tu navegador no informó una zona horaria IANA.'); return }
     if (quiet !== true) {
       setAgendaLoading(true)
@@ -128,13 +130,14 @@ export default function Dashboard({ profile, onLogout, token }) {
     }
     try {
       const [catalog, data] = await Promise.all([listSpecialists(token), listAppointments(token, zone)])
+      if (requestId !== agendaRequestId.current) return
       setSpecialists(catalog.especialistas)
       setAppointments(data.citas)
       setAgendaError('')
       return data.citas
     } catch (failure) {
-      if (quiet !== true) setAgendaError(failure.message)
-    } finally { if (quiet !== true) setAgendaLoading(false) }
+      if (quiet !== true && requestId === agendaRequestId.current) setAgendaError(failure.message)
+    } finally { if (quiet !== true && requestId === agendaRequestId.current) setAgendaLoading(false) }
   }, [token, zone])
 
   useEffect(() => {

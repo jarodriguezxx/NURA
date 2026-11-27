@@ -15,7 +15,7 @@ export async function request(path, { token, timeoutMs = 15000, ...options } = {
   }
   let data
   try { data = await response.json() } catch { throw new Error('El servidor devolvió una respuesta inesperada.') }
-  if (!response.ok) throw new Error(messageFrom(data))
+  if (!response.ok) throw Object.assign(new Error(messageFrom(data)), { status: response.status })
   return data
 }
 

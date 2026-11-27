@@ -123,10 +123,10 @@ export default function CalendarioSeccion({
 
     {loading && <p role="status" className={muted + ' mt-4'}>Cargando tus citas…</p>}
     {error && <p role="alert" className="mt-4 rounded-xl border border-rosa-200 bg-rosa-50 px-4 py-3 text-sm text-[#8B2C41] dark:border-white/10 dark:bg-[#2a2330] dark:text-[#f2c9d4]">
-      {error} <button type="button" className="font-semibold underline" onClick={onRefresh}>Volver a intentar</button>
+      {error} Los datos pueden estar desactualizados. <button type="button" className="font-semibold underline" onClick={onRefresh}>Volver a intentar</button>
     </p>}
 
-    {!loading && !error && <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+    {!loading && <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
       <div>
         <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-muted dark:text-[#a89ca2]" aria-hidden="true">
           {weekdays.map(nombre => <span key={nombre}>{nombre}</span>)}
@@ -171,7 +171,7 @@ export default function CalendarioSeccion({
         <p role="status" className={muted + ' mt-1'}>
           {counts.citas || counts.sesiones || counts.pendientes
             ? `${counts.citas} ${counts.citas === 1 ? 'cita' : 'citas'} · ${counts.sesiones} ${counts.sesiones === 1 ? 'sesión' : 'sesiones'}${counts.pendientes ? ` · ${counts.pendientes} ${counts.pendientes === 1 ? 'pendiente' : 'pendientes'}` : ''}`
-            : emptyText}
+            : error ? 'No pudimos actualizar tus citas. Vuelve a intentar para confirmar los horarios.' : emptyText}
         </p>
 
         {notes.map((nota, posicion) => <p key={posicion} role="status" className={muted + ' mt-3'}>{nota}</p>)}
