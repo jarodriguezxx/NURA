@@ -128,6 +128,9 @@ export default function CalendarioSeccion({
 
     {!loading && <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
       <div>
+        <p className="mb-2.5 text-xs text-muted dark:text-[#a89ca2]">
+          Selecciona un día para ver el detalle. Cada barra representa un evento o pendiente según su categoría.
+        </p>
         <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-muted dark:text-[#a89ca2]" aria-hidden="true">
           {weekdays.map(nombre => <span key={nombre}>{nombre}</span>)}
         </div>
@@ -141,29 +144,29 @@ export default function CalendarioSeccion({
               pendientes: markers?.pendientes?.length || 0,
             }
             const fuera = date.getMonth() !== month.getMonth()
-            const colors = [...new Set((markers?.citas || []).map(cita => citaDots(cita)))]
-            if (cantidad.sesiones) colors.push(dotSesion)
-            if (cantidad.pendientes) colors.push(dotPendiente)
-            const fills = colors.map(dayFill)
-            const background = fills.length > 1
-              ? `linear-gradient(135deg, ${fills.map((color, i) => `${color} ${i * 100 / fills.length}% ${(i + 1) * 100 / fills.length}%`).join(', ')})`
-              : fills[0]
+            const bars = [
+              ...(markers?.citas || []).map(cita => citaDots(cita)),
+              ...Array(cantidad.sesiones).fill(dotSesion),
+              ...Array(cantidad.pendientes).fill(dotPendiente),
+            ]
+            const visibles = bars.slice(0, 4)
+            const resto = bars.length - visibles.length
             const total = cantidad.citas + cantidad.sesiones + cantidad.pendientes
             return <button key={key} type="button" aria-pressed={selected === key} aria-current={key === today ? 'date' : undefined}
-              style={background ? { background } : undefined}
               aria-label={`${longDate(key)} de ${date.getFullYear()}, ${cantidad.citas} ${cantidad.citas === 1 ? 'cita' : 'citas'}, ${cantidad.sesiones} ${cantidad.sesiones === 1 ? 'sesión' : 'sesiones'} de actividades${cantidad.pendientes ? `, ${cantidad.pendientes} pendiente${cantidad.pendientes === 1 ? '' : 's'}` : ''}`}
               onClick={() => onSelectDay(key)}
-              className={`flex min-h-14 flex-col items-center gap-1 rounded-2xl border px-1 pb-1.5 pt-1.5 transition-colors ${fuera && !background ? 'opacity-40' : ''} ${selected === key ? 'border-[#581E4B] bg-lila-100 ring-2 ring-inset ring-[#581E4B] dark:bg-[#3a2f4d]' : 'border-transparent hover:ring-2 hover:ring-inset hover:ring-[#65515F]'}`}>
-              <span className={`grid size-8 place-items-center rounded-full text-sm font-semibold ${key === today ? 'bg-[#581E4B] text-white' : background ? 'text-[#302938]' : 'text-ink dark:text-[#f1e6ee]'}`}>
+              className={`flex min-h-[76px] flex-col items-center gap-1 rounded-2xl border px-1 pb-1.5 pt-1.5 transition-colors ${fuera && !total ? 'opacity-40' : ''} ${selected === key ? 'border-[#581E4B] bg-lila-100 ring-2 ring-inset ring-[#581E4B] dark:bg-[#3a2f4d]' : 'border-transparent hover:ring-2 hover:ring-inset hover:ring-[#65515F]'}`}>
+              <span className={`grid size-8 place-items-center rounded-full text-sm font-semibold ${key === today ? 'bg-[#581E4B] text-white' : 'text-ink dark:text-[#f1e6ee]'}`}>
                 {date.getDate()}
               </span>
-              {total > 0 && <span className="min-w-5 rounded bg-white/85 px-1 py-0.5 text-xs font-bold leading-tight text-[#302938]" aria-hidden="true">{total}</span>}
+              {bars.length > 0 && <span className="flex w-full flex-col gap-[3px] px-1.5" aria-hidden="true">
+                {visibles.map((color, posicion) => <i key={posicion} className="block h-1 w-full rounded-full"
+                  style={{ backgroundColor: dayFill(color) }} />)}
+                {resto > 0 && <span className="text-center text-[10px] font-semibold leading-none text-muted dark:text-[#a89ca2]">+{resto}</span>}
+              </span>}
             </button>
           })}
         </div>
-        <p className="mt-3 flex items-center gap-2 text-xs text-muted dark:text-[#a89ca2]">
-          Selecciona un día para ver el detalle. Los días con varios tipos muestran franjas de color.
-        </p>
       </div>
 
       <aside className="rounded-[22px] border border-line bg-white/70 p-4 dark:border-white/10 dark:bg-[#2a2330]" aria-label="Detalle del día seleccionado">

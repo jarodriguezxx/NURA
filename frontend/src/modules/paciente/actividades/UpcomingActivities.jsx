@@ -161,7 +161,7 @@ export default function UpcomingActivities({ token, profile, onMyActivities }) {
 
   return (
     <div className="space-y-6">
-      <p className="max-w-2xl text-muted">Descubre las próximas experiencias de Flor de higo y solicita acceso a las que te interesen.</p>
+      <p className="max-w-2xl text-muted">Descubre las próximas experiencias de Flor de higo y solicita acceso a las que te interesen. Solo se muestran actividades que aún no comienzan.</p>
       <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); setSearch(query.trim()); setRetry((value) => value + 1) }}>
         <div className="min-w-0 flex-1"><label className={label} htmlFor="upcoming-search">Buscar actividad</label><input id="upcoming-search" type="search" maxLength={120} className={input} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nombre de la actividad" /></div>
         <button type="submit" className={ghost} disabled={loading}><IconSearch size={17} aria-hidden /> Buscar</button>

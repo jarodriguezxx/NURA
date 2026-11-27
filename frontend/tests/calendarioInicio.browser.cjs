@@ -171,12 +171,21 @@ async function run() {
     await calendario.getByRole('button', { name: 'Mes anterior' }).click()
     assert.equal(await titulo.innerText(), mesActual, 'vuelve al mes actual')
 
-    // 7. Mis actividades muestra fechas y sesiones programadas.
-    await menu.getByRole('button', { name: 'Mis actividades', exact: true }).click()
+    // 7. Actividades es una sección única con pestañas; ?vista= sobrevive la recarga.
+    await menu.getByRole('button', { name: 'Actividades', exact: true }).click()
+    const vistas = page.getByRole('navigation', { name: 'Vistas de actividades' })
+    await vistas.getByRole('button', { name: 'Mis actividades', exact: true }).click()
+    assert.match(page.url(), /seccion=Actividades/, 'la URL apunta a Actividades')
+    assert.match(page.url(), /vista=Mis/, 'la URL conserva la pestaña activa')
     const tarjeta = page.getByRole('article').filter({ hasText: 'Respiración y calma ante la ansiedad' })
     await tarjeta.waitFor()
     assert.match(await tarjeta.innerText(), /\d{1,2} (nov|dic|ene) \d{4}/, 'muestra fecha de inicio y fin')
     assert.match(await tarjeta.innerText(), /2 sesiones · próxima/, 'muestra total y próxima sesión')
+    await page.reload()
+    await vistas.waitFor()
+    assert.equal(await vistas.getByRole('button', { name: 'Mis actividades', exact: true }).getAttribute('aria-pressed'),
+      'true', 'la pestaña activa se conserva al recargar')
+    await page.getByRole('article').filter({ hasText: 'Respiración y calma ante la ansiedad' }).waitFor()
 
     // 8. Sin desbordamiento horizontal en móvil.
     await menu.getByRole('button', { name: 'Inicio', exact: true }).click()

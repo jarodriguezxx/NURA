@@ -123,15 +123,20 @@ export default function App() {
       request('/perfil', { token: result.access_token }), request('/health'),
     ])
     setSession({ profile, health, token: result.access_token, expiresAt: Date.now() + result.expires_in * 1000 })
-    const activity = new URLSearchParams(window.location.search).get('actividad')
-    const activityId = Number(activity)
+    const search = new URLSearchParams(window.location.search)
+    const activityId = Number(search.get('actividad'))
     const params = new URLSearchParams()
-    const citaId = Number(new URLSearchParams(window.location.search).get('cita'))
+    const citaId = Number(search.get('cita'))
     if (Number.isSafeInteger(citaId) && citaId > 0) params.set('cita', String(citaId))
     else if (Number.isSafeInteger(activityId) && activityId > 0) params.set('actividad', String(activityId))
     else {
-      const section = new URLSearchParams(window.location.search).get('seccion')
-      if (section) params.set('seccion', section)
+      const section = search.get('seccion')
+      if (section) {
+        params.set('seccion', section)
+        // Conserva la pestaña de Actividades al restaurar la sesión.
+        const vista = search.get('vista')
+        if (vista) params.set('vista', vista)
+      }
     }
     const query = params.toString()
     navigate('/mi-espacio' + (query ? '?' + query : ''), true)

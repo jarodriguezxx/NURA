@@ -20,7 +20,7 @@ import ProfessionalAgenda from '../agenda/ProfessionalAgenda.jsx'
 import PatientsSection from '../expediente/PatientsSection.jsx'
 import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
 import { readDashboardSection, writeDashboardSection, replaceDashboardSection } from '../../../services/dashboardSection.js'
-import TalleresAdmin from '../talleres/TalleresAdmin.jsx'
+import GestionTalleres from '../talleres/GestionTalleres.jsx'
 import ComunidadProfesional from '../gestion/ComunidadProfesional.jsx'
 import CalendarioProfesional from '../inicio/CalendarioProfesional.jsx'
 import { fetchWorkshops } from '../../../services/talleres.js'
@@ -250,7 +250,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
         setAppointmentRecord(null); setSectionDirect('Agenda y Citas')
       }} />}
       {section === 'Actividades' && (
-        <TalleresAdmin token={token} />
+        <GestionTalleres token={token} />
       )}
       {section === 'Comunidad' && (
         <ComunidadProfesional token={token} profile={profile} tab={communityTab} onTabChange={setCommunityTab} />

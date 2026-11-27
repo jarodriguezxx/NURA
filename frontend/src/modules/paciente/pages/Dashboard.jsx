@@ -20,8 +20,7 @@ import CommunityFeed from '../comunidad/CommunityFeed.jsx'
 import DiarySection from '../diario/DiarySection.jsx'
 import PatientProfile from '../perfil/PatientProfile.jsx'
 import { updateProfile } from '../../../services/perfil.js'
-import MisTalleres from '../talleres/MisTalleres.jsx'
-import UpcomingActivities from '../actividades/UpcomingActivities.jsx'
+import ActividadesPaciente, { VISTAS_ACTIVIDAD } from '../actividades/ActividadesPaciente.jsx'
 import CalendarioInicio from '../inicio/CalendarioInicio.jsx'
 import { agendaZone, bookAppointment, listAppointments, listSpecialists } from '../../../services/agenda.js'
 import ChatAssistant from '../../chatbot/ChatAssistant.jsx'
@@ -31,11 +30,28 @@ const sections = [
   { name: 'Agenda', icon: IconCalendarEvent },
   { name: 'Diario', icon: IconHeart },
   { name: 'Comunidad', icon: IconUsersGroup },
-  { name: 'Actividades próximas', icon: IconCalendarEvent },
-  { name: 'Mis actividades', icon: IconSchool },
+  { name: 'Actividades', icon: IconSchool },
   { name: 'Asistente', icon: IconSparkles },
 ]
 const sectionNames = sections.map(item => item.name)
+
+const VISTA_PARAM = 'vista'
+
+// Pestaña inicial de Actividades: ?actividad manda, luego ?vista y por último
+// los enlaces antiguos (?seccion=Actividades próximas|Mis actividades).
+function leerVistaActividades(conActividad) {
+  if (conActividad) return 'Mis actividades'
+  const params = new URLSearchParams(window.location.search)
+  const vista = params.get(VISTA_PARAM)
+  if (VISTAS_ACTIVIDAD.includes(vista)) return vista
+  const seccion = params.get('seccion')
+  if (seccion === 'Mis actividades') return 'Mis actividades'
+  return 'Disponibles'
+}
+
+function esSeccionLegada(seccion) {
+  return seccion === 'Actividades próximas' || seccion === 'Mis actividades'
+}
 
 const footerClass = 'mt-10 text-center text-xs text-muted'
 
@@ -80,13 +96,59 @@ export default function Dashboard({ profile, onLogout, token }) {
     return Number.isSafeInteger(id) && id > 0 ? id : null
   })
   const [citaInicial] = useState(() => { const id = Number(new URLSearchParams(window.location.search).get('cita')); return Number.isSafeInteger(id) && id > 0 ? id : null })
-  const defaultSection = citaInicial ? 'Agenda' : actividadInicial ? 'Mis actividades' : 'Inicio'
+  const defaultSection = citaInicial ? 'Agenda'
+    : actividadInicial || esSeccionLegada(new URLSearchParams(window.location.search).get('seccion')) ? 'Actividades' : 'Inicio'
   const [section, setSectionState] = useState(() => readDashboardSection(sectionNames, defaultSection))
+  const [vistaActividades, setVistaActividades] = useState(() => leerVistaActividades(Boolean(actividadInicial)))
+
+  function fijarURLActividades(vista) {
+    const url = new URL(window.location.href)
+    url.searchParams.set('seccion', 'Actividades')
+    url.searchParams.set(VISTA_PARAM, vista)
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+  }
+  // Cambio de pestaña dentro de Actividades: conserva la URL para que la vista
+  // sobreviva a una recarga.
+  function cambiarVistaActividades(vista) {
+    setVistaActividades(vista)
+    fijarURLActividades(vista)
+  }
+  // Entrada desde otra sección (menú, «Explorar actividades» o enlace legado).
+  function abrirActividades(vista) {
+    requestLeave(() => {
+      setAgendaDialog(null)
+      setVistaActividades(vista)
+      setSectionState('Actividades')
+      writeDashboardSection('Actividades', { clearContext: true })
+      fijarURLActividades(vista)
+    })
+  }
   function setSectionDirect(next) {
     setSectionState(next)
     writeDashboardSection(next, { clearContext: true })
+    if (next !== 'Actividades') {
+      const url = new URL(window.location.href)
+      if (url.searchParams.has(VISTA_PARAM)) {
+        url.searchParams.delete(VISTA_PARAM)
+        window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+      }
+    }
   }
   function setSection(next) { requestLeave(() => setSectionDirect(next)) }
+  // Normaliza enlaces antiguos (?seccion=Actividades próximas|Mis actividades)
+  // y completa ?vista= cuando la URL queda incompleta.
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    const seccion = url.searchParams.get('seccion')
+    if (section === 'Actividades' && esSeccionLegada(seccion)) {
+      url.searchParams.set('seccion', 'Actividades')
+      url.searchParams.set(VISTA_PARAM, vistaActividades)
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+    } else if (section === 'Actividades' && url.searchParams.get(VISTA_PARAM) !== vistaActividades) {
+      url.searchParams.set(VISTA_PARAM, vistaActividades)
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+    }
+  }, [section, vistaActividades])
   useEffect(() => {
     const restoreSection = () => {
       if (window.location.pathname !== '/mi-espacio') return
@@ -179,7 +241,16 @@ export default function Dashboard({ profile, onLogout, token }) {
           <IconPlus size={20} aria-hidden="true" /> Agendar cita
         </button>
       )}
-      title={section === 'Inicio' ? <>Hola, <em className="ui-link font-normal not-italic">{name}.</em></> : section}
+      title={section === 'Inicio' ? <>Hola, <em className="font-normal not-italic text-[#7A426E]">{name}.</em></> : section}
+      description={
+        section === 'Diario' ? 'Elige qué quieres hacer.' : section === 'Inicio'
+          ? ''
+          : section === 'Mi perfil' ? 'Tu espacio, tus metas y tu manera de cuidarte.'
+            : section === 'Actividades'
+              ? 'Explora las disponibles y consulta tus inscripciones.'
+              : section === 'Asistente' ? 'Pregunta con tus propias palabras y te respondo con tu información en Flor de higo.'
+                : 'Tu acompañamiento, en un solo lugar.'
+      }
       sections={sections}
       active={section}
       onSelect={(next) => { if (next !== section) requestLeave(() => { setAgendaDialog(null); setSectionDirect(next) }) }}
@@ -194,7 +265,7 @@ export default function Dashboard({ profile, onLogout, token }) {
               <button
                 type="button"
                 className="nura-btn bg-lila-500 text-white shadow-[0_10px_24px_-10px_rgba(106,74,163,.7)] hover:bg-lila-700"
-                onClick={() => setSection('Actividades próximas')}
+                onClick={() => abrirActividades('Disponibles')}
               >
                 Explorar actividades <IconArrowRight size={16} aria-hidden="true" />
               </button>
@@ -227,12 +298,10 @@ export default function Dashboard({ profile, onLogout, token }) {
       {section === 'Agenda' && (
         <PatientAgenda appointments={appointments} specialists={specialists} token={token} zone={zone} loading={agendaLoading} error={agendaError} onRefresh={refreshAgenda} onBook={reserve} dialog={agendaDialog} onDialog={setAgendaDialog} />
       )}
-      {section === 'Actividades próximas' && (
-        <UpcomingActivities token={token} profile={displayedProfile} onMyActivities={() => setSection('Mis actividades')} />
-      )}
-      {section === 'Mis actividades' && (
-        <MisTalleres token={token} actividadInicial={actividadInicial}
-          onExplore={() => setSection('Actividades próximas')}
+      {section === 'Actividades' && (
+        <ActividadesPaciente token={token} profile={displayedProfile}
+          vista={vistaActividades} onVista={cambiarVistaActividades}
+          actividadInicial={actividadInicial}
           onAbrirListado={() => {
             setActividadInicial(null)
             const url = new URL(window.location.href)
