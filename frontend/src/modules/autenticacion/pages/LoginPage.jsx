@@ -66,8 +66,6 @@ export default function LoginPage({ onLogin, onNavigate, onGoogleSession }) {
       <section className="login-card" aria-labelledby="login-title">
         <p className="login-card-eyebrow">TU BIENESTAR TE ESPERA</p>
         <h1 id="login-title" tabIndex={-1}>Inicia sesión</h1>
-        <p className="login-description">Nos alegra verte de nuevo. Retoma tu espacio cuando quieras.</p>
-        <p className="login-demo-note">Usa el correo y la contraseña de tu cuenta Flor de higo.</p>
 
         {error && (
           <div id="login-error" ref={errorRef} tabIndex={-1} className="login-alert" role="alert" aria-atomic="true">

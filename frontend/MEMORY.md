@@ -1,4 +1,5 @@
 # Memoria: frontend
+- 26 nov: retiradas de Iniciar sesión las dos leyendas «Nos alegra verte de nuevo…» y «Usa el correo y la contraseña…»; búsqueda global no encontró copias en otras vistas. Instrucciones de recuperación y campos conservadas.
 - 26 nov: formulario Diario (3 pasos y confirmación) con paleta semántica acotada clara/oscura para tarjetas, texto/ayudas, campos/placeholders, selecciones, escalas, errores y foco. Lint/build y 6 recorridos Edge con guardado simulado PASS; contraste mínimo 4.66:1. Sin registros reales; docs/diario-tema-oscuro/.
 - 26 nov: por solicitud retirados bloques de promesa (icono/manos, título y texto) y «Sin juicios/A tu ritmo/Con respeto» de Iniciar sesión y Crear cuenta. Formularios, marca, flores e introducción principal conservados.
 - 26 nov: Agenda paciente: pestañas oscuro con texto/foco claro; lista en rejilla icono+datos y estado en fila completa debajo, sin comprimir nombre/fecha. Ajustado contraste Cancelada claro. Lint/build y 12 vistas claro/oscuro 320–1440px PASS, contraste mínimo medido 5.05:1; detalle/teclado conservados. Publicado 26 nov, CSS y ambas APIs comprobados; docs/agenda-oscuro-lista/.
