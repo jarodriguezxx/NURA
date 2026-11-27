@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { IconAlertCircle, IconArrowLeft, IconArrowRight, IconCheck, IconEye, IconEyeOff, IconHeartHandshake, IconLeaf, IconLock, IconMail } from '@tabler/icons-react'
+import { IconAlertCircle, IconArrowLeft, IconArrowRight, IconCheck, IconEye, IconEyeOff, IconLeaf, IconLock, IconMail } from '@tabler/icons-react'
 import GoogleSignIn from '../components/GoogleSignIn.jsx'
 import BrandLogo from '../../../components/BrandLogo.jsx'
 import LoginBotanical from '../components/LoginBotanical.jsx'
@@ -61,15 +61,6 @@ export default function LoginPage({ onLogin, onNavigate, onGoogleSession }) {
         <span className="login-eyebrow"><IconLeaf size={18} aria-hidden="true" /> TU ESPACIO, SIEMPRE CONTIGO</span>
         <h2 id="login-welcome-title">De vuelta<br />a tu<br /><em>espacio seguro.</em></h2>
         <p>Tu bienestar no expira: aquí te esperan tus citas, tu registro de bienestar y un acompañamiento humano, sin juicios.</p>
-        <div className="login-promise">
-          <span><IconHeartHandshake size={30} stroke={1.5} aria-hidden="true" /></span>
-          <div><strong>Entrar te toma un momento.</strong><p>Retoma tu ritmo exactamente donde lo dejaste.</p></div>
-        </div>
-        <div className="login-principles">
-          <span><IconCheck size={16} aria-hidden="true" /> Sin juicios</span>
-          <span><IconCheck size={16} aria-hidden="true" /> A tu ritmo</span>
-          <span><IconCheck size={16} aria-hidden="true" /> Con respeto</span>
-        </div>
       </section>
 
       <section className="login-card" aria-labelledby="login-title">

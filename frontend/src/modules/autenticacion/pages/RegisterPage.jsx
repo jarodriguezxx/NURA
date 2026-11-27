@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { IconArrowLeft, IconArrowRight, IconCheck, IconEye, IconEyeOff, IconHeartHandshake, IconLeaf, IconLock, IconMail, IconUser } from '@tabler/icons-react'
+import { IconArrowLeft, IconArrowRight, IconCheck, IconEye, IconEyeOff, IconLeaf, IconLock, IconMail, IconUser } from '@tabler/icons-react'
 import { request } from '../../../services/api.js'
 import GoogleSignIn from '../components/GoogleSignIn.jsx'
 import BrandLogo from '../../../components/BrandLogo.jsx'
@@ -74,8 +74,6 @@ export default function RegisterPage({ onNavigate, onGoogleSession }) {
         <span className="register-eyebrow"><IconLeaf size={18} aria-hidden="true" /> UN NUEVO COMIENZO</span>
         <h2 id="register-welcome-title">Tu bienestar<br />merece un<br /><em>espacio propio.</em></h2>
         <p>Da el primer paso hacia una relación más amable con tu cuerpo y tu mente. Aquí no hay juicios, solo acompañamiento.</p>
-        <div className="register-promise"><span><IconHeartHandshake size={30} stroke={1.5} aria-hidden="true" /></span><div><strong>Acompañarte, no exigirte.</strong><p>Nutrición y psicología con una mirada humana.</p></div></div>
-        <div className="register-principles"><span><IconCheck size={16} aria-hidden="true" /> Sin juicios</span><span><IconCheck size={16} aria-hidden="true" /> A tu ritmo</span><span><IconCheck size={16} aria-hidden="true" /> Con respeto</span></div>
       </section>
 
       <section className="register-card" aria-labelledby="register-title">

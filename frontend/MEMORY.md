@@ -1,4 +1,5 @@
 # Memoria: frontend
+- 26 nov: por solicitud retirados bloques de promesa (icono/manos, título y texto) y «Sin juicios/A tu ritmo/Con respeto» de Iniciar sesión y Crear cuenta. Formularios, marca, flores e introducción principal conservados.
 - 26 nov: Agenda paciente: pestañas oscuro con texto/foco claro; lista en rejilla icono+datos y estado en fila completa debajo, sin comprimir nombre/fecha. Ajustado contraste Cancelada claro. Lint/build y 12 vistas claro/oscuro 320–1440px PASS, contraste mínimo medido 5.05:1; detalle/teclado conservados. Publicado 26 nov, CSS y ambas APIs comprobados; docs/agenda-oscuro-lista/.
 - 26 nov: cabecera muestra avatar propio por Bearer/blob; subida/reemplazo/quitar propagan estado y versión desde perfil paciente/especialista, con iniciales si falta/falla. Blobs revocados y respuestas tardías descartadas. Lint/build y 4 escenarios Edge de foto/navegación/recarga/errores PASS sin cuentas reales; docs/avatar-cabecera/.
 - 26 nov: retirado por solicitud el recuadro motivacional «Tu bienestar es un proceso…» del formulario del Diario; conservados pasos, campos y confirmación de guardado. Publicado junto al ajuste móvil el 26 nov.
