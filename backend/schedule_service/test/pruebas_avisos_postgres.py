@@ -111,3 +111,6 @@ def verificar_avisos(test,client,config,headers):
         with db() as c:
             test.assertEqual(c.execute('SELECT estado FROM cita WHERE id_cita=%s',(original_rechazo,)).fetchone()[0],'confirmada')
             test.assertEqual(c.execute("SELECT estado FROM aviso_cita WHERE id_cita=%s AND tipo='cancelacion'",(propuesta_rechazo,)).fetchone()[0],'omitido')
+
+    from test.pruebas_avisos_pago_postgres import verificar_aceptacion_pago
+    verificar_aceptacion_pago(test,client,config,headers,run_workers,once,concurrent)

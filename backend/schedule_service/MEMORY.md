@@ -1,5 +1,6 @@
 # Memoria: agenda
 ## Estado actual
+- 26 nov: aviso aceptacion_pago al aceptar cita con costo, presencial/virtual; importe/plazo/Ver pago, sin confirmación prematura. Worker respeta preferencia/vigencia y deduplicación; SMTP incierto no reenvía. 7 tests con integración PG/SMTP simulado PASS. 030 y Docker33 preparados; respaldo Agenda 13 tablas restaurado/ensayado, despliegue código antes de migración; docs/aviso-cita-aceptada-pago/.
 - 24 nov: Agenda ahora rechaza JWT con `sid` cuya sesión en auth_db fue revocada o lleva >5 min inactiva. Depende de 029 en auth_db, aplicada en Neon el 25 nov con respaldo/restauracion verificados para la publicacion autorizada.
 - 22 nov: rechazo de reagenda se distingue de cancelacion: aviso compartido con fecha y pago original, historial paciente y ultimo rechazo profesional. API agrega estado/horario/pago original al listado autorizado. 166 Python, 10 Node y navegador ambos perfiles PASS; sin migraciones, publicacion por develop.
 - Avisos de cancelacion: omitir alternativas de reagenda no aceptadas (rechazada/vencida/cancelada/fallida); el rechazo conserva cita/pago originales. No confundir una alternativa descartada con cancelar la cita.
