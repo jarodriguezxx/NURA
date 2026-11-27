@@ -4,3 +4,5 @@ Corrección de respuestas 401 de Agenda: renovación por cookie compartida por t
 Calendario de Inicio paciente/especialista permanece disponible con error de carga y advierte posible información desactualizada. El último refresco del paciente prevalece sobre respuestas anteriores. Errores 404/409 de una cita permanecen limitados a su petición/detalle, sin renovar la sesión.
 
 Verificación: 23 pruebas Node de Agenda/sesión/modo oscuro PASS; lint/build y smoke de autenticación PASS. Edge con API interceptada, 390/1440 px: recuperación 401, cookie expirada, error 503 y rechazo persistente, ocho recorridos PASS. Sin excepciones JavaScript, sin bucles ni JWT en localStorage. Herramienta de navegador privada, fuera de Git. Sin escrituras a cuentas, citas, pagos, Meet o correos reales. Aviso previo de bundle >500 kB permanece.
+
+Publicación: 714302d en develop y Vercel Producción READY. Dominio público comparado con el despliegue exacto; JavaScript con la corrección y APIs principal/Agenda HTTP 200. Sin migraciones.
