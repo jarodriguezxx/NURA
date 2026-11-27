@@ -9,20 +9,21 @@ import {
   IconTrash,
 } from '@tabler/icons-react'
 import { formatoDia, formatoHora, ordenarEntradas } from './diarioModel.js'
+import './diary.css'
 
-const labelHeading = 'text-xs font-semibold uppercase tracking-[0.12em] text-[#617223]'
+const labelHeading = 'diary-heading text-xs font-semibold uppercase tracking-[0.12em]'
 
 function EscalaLeida({ title, value, max, low, high }) {
   return (
     <div className="mt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-semibold text-[#40373C]">{title}</p>
-        <span className="rounded-full bg-[#EEE7EC] px-3 py-1 text-xs font-bold text-[#581E4B]">{value} / {max}</span>
+        <p className="diary-label text-sm font-semibold">{title}</p>
+        <span className="diary-badge rounded-full px-3 py-1 text-xs font-bold">{value} / {max}</span>
       </div>
-      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#EEE7EC]">
-        <div className="h-full rounded-full bg-[#7A426E]" style={{ width: `${(value / max) * 100}%` }} />
+      <div className="diary-track mt-2 h-2 w-full overflow-hidden rounded-full">
+        <div className="diary-track-fill h-full rounded-full" style={{ width: `${(value / max) * 100}%` }} />
       </div>
-      <div className="mt-1 flex justify-between text-xs text-[#827780]">
+      <div className="diary-muted mt-1 flex justify-between text-xs">
         <span>{low}</span>
         <span>{high}</span>
       </div>
@@ -45,17 +46,17 @@ export default function DiaryHistory({ entries, onBack, onEdit, onDelete, busy, 
 
   if (seleccionada) {
     return (
-      <div className="mx-auto max-w-4xl space-y-6 pb-8">
+      <div className="diary mx-auto max-w-4xl space-y-6 pb-8">
         <button type="button" onClick={() => { setConfirming(false); if (readOnly) onBack(); else setSelectedId(null) }}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-[#581E4B] hover:underline">
+          className="diary-link inline-flex items-center gap-2 text-sm font-semibold hover:underline">
           <IconArrowLeft size={18} aria-hidden /> Volver al historial
         </button>
-        <section className="rounded-[28px] border border-[#ECE4E7] bg-white p-6 shadow-sm sm:p-8">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#ECE4E7] pb-5">
+        <section className="diary-card rounded-[28px] p-6 shadow-sm sm:p-8">
+          <div className="diary-border flex flex-wrap items-start justify-between gap-4 border-b pb-5">
             <div>
               <p className={labelHeading}>REGISTRO DE MI DIARIO</p>
-              <h3 id="diary-detail-title" tabIndex={-1} className="mt-2 font-serif text-2xl font-semibold text-[#581E4B]">{seleccionada.pacienteNombre && `${seleccionada.pacienteNombre} · `}{seleccionada.momento}</h3>
-              <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#766C72]">
+              <h3 id="diary-detail-title" tabIndex={-1} className="diary-heading mt-2 text-2xl font-semibold">{seleccionada.pacienteNombre && `${seleccionada.pacienteNombre} · `}{seleccionada.momento}</h3>
+              <p className="diary-muted mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                 <span className="inline-flex items-center gap-1.5"><IconCalendarEvent size={16} aria-hidden /> {formatoDia(seleccionada.fecha)}</span>
                 <span className="inline-flex items-center gap-1.5"><IconClock size={16} aria-hidden /> {formatoHora(seleccionada.fecha)}</span>
                 {seleccionada.lugar && <span className="inline-flex items-center gap-1.5"><IconMapPin size={16} aria-hidden /> {seleccionada.lugar}</span>}
@@ -67,45 +68,45 @@ export default function DiaryHistory({ entries, onBack, onEdit, onDelete, busy, 
             <div>
               <p className={labelHeading}>ANTES Y DURANTE</p>
               <EscalaLeida title="Hambre al empezar" value={seleccionada.hambre} max={10} low="Nada de hambre" high="Hambre extrema" />
-              <p className="mt-4 text-sm text-[#40373C]">Tipo de hambre: <strong className="font-semibold">{seleccionada.tipoHambre}</strong></p>
+              <p className="mt-4 text-sm">Tipo de hambre: <strong className="font-semibold">{seleccionada.tipoHambre}</strong></p>
               <div className="mt-4 flex flex-wrap gap-2">
                 {seleccionada.emociones.length
                   ? seleccionada.emociones.map(emocion => (
-                    <span key={emocion} className="rounded-full bg-[#EEE7EC] px-3 py-1.5 text-xs font-medium text-[#766C72]">{emocion}</span>
+                    <span key={emocion} className="diary-badge rounded-full px-3 py-1.5 text-xs font-medium">{emocion}</span>
                   ))
-                  : <small className="text-xs text-[#827780]">No registraste emociones ese día.</small>}
+                  : <small className="diary-muted text-xs">No registraste emociones ese día.</small>}
               </div>
               {seleccionada.otraEmocion && <p className="mt-3 text-sm">Otra emoción: {seleccionada.otraEmocion}</p>}
               <EscalaLeida title="Atención al comer" value={seleccionada.atencion} max={5} low="Con distracciones" high="Plenamente presente" />
             </div>
             <div>
               <p className={labelHeading}>EL ALIMENTO</p>
-              <p className="mt-3 text-sm leading-relaxed text-[#40373C]">{seleccionada.comida}</p>
+              <p className="mt-3 text-sm leading-relaxed">{seleccionada.comida}</p>
               <p className={labelHeading + ' mt-6'}>DESPUÉS DE COMER</p>
               <EscalaLeida title="Satisfacción" value={seleccionada.satisfaccion} max={10} low="Sigo con hambre" high="Malestar físico" />
               <EscalaLeida title="Culpa percibida" value={seleccionada.culpa} max={5} low="Sin culpa" high="Culpa intensa" />
               <p className={labelHeading + ' mt-6'}>MIS PENSAMIENTOS</p>
-              <p className="mt-3 text-sm leading-relaxed text-[#40373C]">
+              <p className="mt-3 text-sm leading-relaxed">
                 {seleccionada.pensamientos || 'Ese día no escribiste reflexiones; también está bien.'}
               </p>
             </div>
           </div>
 
-          {!readOnly && confirming && <div role="alert" className="mt-6 rounded-2xl border border-[#D6CDD3] p-5">
-            <p className="font-semibold text-[#581E4B]">¿Eliminar este registro?</p>
+          {!readOnly && confirming && <div role="alert" className="diary-delete-confirm mt-6 rounded-2xl border p-5">
+            <p className="diary-heading font-semibold">¿Eliminar este registro?</p>
             <p className="mt-2 text-sm">Esta acción no se puede deshacer.</p>
             <div className="mt-4 flex flex-wrap gap-3">
-              <button id="diary-delete-cancel" disabled={busy} className="agenda-primary" onClick={() => { setConfirming(false); requestAnimationFrame(() => document.getElementById('diary-delete-trigger')?.focus()) }}>Conservar registro</button>
-              <button disabled={busy} className="agenda-primary" onClick={() => onDelete(seleccionada.id)}>{busy ? 'Eliminando…' : 'Sí, eliminar registro'}</button>
+              <button id="diary-delete-cancel" disabled={busy} className="diary-secondary" onClick={() => { setConfirming(false); requestAnimationFrame(() => document.getElementById('diary-delete-trigger')?.focus()) }}>Conservar registro</button>
+              <button disabled={busy} className="diary-primary" onClick={() => onDelete(seleccionada.id)}>{busy ? 'Eliminando…' : 'Sí, eliminar registro'}</button>
             </div>
           </div>}
-          {!readOnly && <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-[#ECE4E7] pt-5">
+          {!readOnly && <div className="diary-border mt-8 flex flex-wrap items-center gap-3 border-t pt-5">
             <button type="button" disabled={busy} onClick={() => onEdit(seleccionada)}
-              className="inline-flex min-h-[50px] items-center gap-2 rounded-[16px] bg-[#581E4B] px-6 text-sm font-semibold text-white disabled:opacity-60">
+              className="diary-primary disabled:opacity-60">
               <IconPencil size={18} aria-hidden /> Editar registro
             </button>
             <button type="button" id="diary-delete-trigger" disabled={busy} onClick={() => setConfirming(true)}
-              className="inline-flex min-h-[50px] items-center gap-2 rounded-[16px] border border-[#D6CDD3] px-5 text-sm font-semibold text-[#A02C41] disabled:opacity-60">
+              className="diary-secondary diary-danger disabled:opacity-60">
               <IconTrash size={18} aria-hidden /> {busy ? 'Procesando…' : 'Eliminar registro'}
             </button>
           </div>}
@@ -116,29 +117,29 @@ export default function DiaryHistory({ entries, onBack, onEdit, onDelete, busy, 
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-8">
-      {!embedded && <button type="button" onClick={onBack} className="inline-flex items-center gap-2 text-sm font-semibold text-[#581E4B] hover:underline">
+    <div className="diary mx-auto max-w-4xl space-y-6 pb-8">
+      {!embedded && <button type="button" onClick={onBack} className="diary-link inline-flex items-center gap-2 text-sm font-semibold hover:underline">
         <IconArrowLeft size={18} aria-hidden /> Volver a mi diario
       </button>}
-      {!embedded && <h2 id="diary-history-title" tabIndex={-1} className="font-serif text-3xl font-semibold text-[#581E4B]">Historial</h2>}
+      {!embedded && <h2 id="diary-history-title" tabIndex={-1} className="diary-heading text-3xl font-semibold">Historial</h2>}
       {controls}
-      {loading ? <p role="status" className="py-8 text-sm text-[#766C72]">Cargando tu historial…</p>
-        : !ordenadas.length ? <section className="rounded-2xl border border-[#ECE4E7] bg-white p-8 text-center">
-          <h3 className="font-serif text-xl text-[#40373C]">{filtered ? 'No hay registros para estos filtros' : readOnly ? 'Esta paciente aún no tiene registros' : 'Tu historial está vacío por ahora'}</h3>
-          <p className="mt-2 text-sm text-[#766C72]">{filtered ? 'Prueba con otras fechas o selecciona todos los momentos.' : readOnly ? 'Los registros de esta paciente se mostrarán aquí automáticamente.' : 'Puedes comenzar un registro desde el inicio de Mi diario.'}</p>
+      {loading ? <p role="status" className="diary-muted py-8 text-sm">Cargando tu historial…</p>
+        : !ordenadas.length ? <section className="diary-card rounded-2xl p-8 text-center">
+          <h3 className="diary-heading text-xl">{filtered ? 'No hay registros para estos filtros' : readOnly ? 'Esta paciente aún no tiene registros' : 'Tu historial está vacío por ahora'}</h3>
+          <p className="diary-muted mt-2 text-sm">{filtered ? 'Prueba con otras fechas o selecciona todos los momentos.' : readOnly ? 'Los registros de esta paciente se mostrarán aquí automáticamente.' : 'Puedes comenzar un registro desde el inicio de Mi diario.'}</p>
         </section> : <div className="space-y-4">
           {ordenadas.map((entrada, index) => {
             const nuevaEtiqueta = index === 0 || formatoDia(entrada.fecha) !== formatoDia(ordenadas[index - 1].fecha)
             return (
               <div key={entrada.id} className="space-y-2">
-                {nuevaEtiqueta && <p className="px-1 text-xs font-semibold uppercase tracking-[0.11em] text-[#766C72]">{formatoDia(entrada.fecha)}</p>}
+                {nuevaEtiqueta && <p className="diary-muted px-1 text-xs font-semibold uppercase tracking-[0.11em]">{formatoDia(entrada.fecha)}</p>}
                 <button type="button" onClick={() => { if (onOpen) onOpen(entrada); else { setConfirming(false); setSelectedId(entrada.id) } }}
-                  className="flex w-full items-center gap-4 rounded-2xl border border-[#ECE4E7] bg-white p-5 text-left transition hover:bg-[#FCFAF2]">
+                  className="diary-history-item flex w-full items-center gap-4 rounded-2xl border p-5 text-left transition">
                   <div className="min-w-0 flex-1">
-                    <h3 className="font-serif text-lg font-bold text-[#40373C]">{entrada.momento}</h3>
-                    <p className="mt-1 truncate text-sm text-[#766C72]">{formatoHora(entrada.fecha)} · {entrada.comida}</p>
+                    <h3 className="diary-heading text-lg font-bold">{entrada.momento}</h3>
+                    <p className="diary-muted mt-1 truncate text-sm">{formatoHora(entrada.fecha)} · {entrada.comida}</p>
                   </div>
-                  <IconChevronRight size={18} className="shrink-0 text-[#581E4B]" aria-hidden />
+                  <IconChevronRight size={18} className="diary-link shrink-0" aria-hidden />
                   <span className="sr-only">Ver detalle</span>
                 </button>
               </div>

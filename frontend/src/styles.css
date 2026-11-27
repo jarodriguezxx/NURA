@@ -8,7 +8,8 @@
 /* ============ NURA · sistema de diseño ============ */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Fraunces Variable", Georgia, serif;
+  /* Compatibilidad con títulos existentes: una sola fuente de interfaz. */
+  --font-serif: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 
   --color-lila-50: #f7f3fc;
   --color-lila-100: #ede5f7;
@@ -35,6 +36,23 @@
   --n-line: rgba(91, 62, 138, .12);
   --n-soft: rgba(255, 255, 255, .55);
   --n-accent: #6f8a55;
+  --ui-surface: #fff;
+  --ui-raised: #fcfafb;
+  --ui-field: #fffefd;
+  --ui-text: #40373c;
+  --ui-heading: #581e4b;
+  --ui-muted: #70666c;
+  --ui-line: #d6cdd3;
+  --ui-control-line: #8d7c89;
+  --ui-primary: #581e4b;
+  --ui-primary-hover: #71305f;
+  --ui-link: #581e4b;
+  --ui-selected: #f5edf3;
+  --ui-selected-text: #581e4b;
+  --ui-success: #3e623a;
+  --ui-success-bg: #eef3e9;
+  --ui-danger: #a02c41;
+  --ui-danger-bg: #f9edf1;
 }
 .dark {
   --n-ink: #ece6f0;
@@ -43,6 +61,23 @@
   --n-line: rgba(255, 255, 255, .1);
   --n-soft: rgba(255, 255, 255, .06);
   --n-accent: #b6cf9a;
+  --ui-surface: #29262e;
+  --ui-raised: #322d38;
+  --ui-field: #231f29;
+  --ui-text: #eae3ed;
+  --ui-heading: #f1e7f4;
+  --ui-muted: #bfb3c5;
+  --ui-line: #554a5e;
+  --ui-control-line: #817388;
+  --ui-primary: #614574;
+  --ui-primary-hover: #735386;
+  --ui-link: #dfc4ee;
+  --ui-selected: #51405e;
+  --ui-selected-text: #f6eefa;
+  --ui-success: #c6ddb6;
+  --ui-success-bg: #2c382b;
+  --ui-danger: #ffb4c0;
+  --ui-danger-bg: #492a32;
 }
 @theme inline {
   --color-ink: var(--n-ink);
@@ -145,6 +180,12 @@
 
 /* ============ Base existente (sin cambios) ============ */
 body { margin: 0; min-width: 320px; }
+body { font-family: var(--font-sans); }
+.ui-link { color: var(--ui-link); }
+.ui-surface { background: var(--ui-surface); border-color: var(--ui-line); color: var(--ui-text); }
+.ui-heading { color: var(--ui-heading); }
+.ui-secondary { background: transparent; border-color: var(--ui-control-line); color: var(--ui-link); }
+.ui-secondary:hover { background: var(--ui-raised); }
 button { cursor: pointer; }
 button:disabled { cursor: wait; opacity: .65; }
 :focus-visible { outline: 3px solid #581e4b; outline-offset: 3px; }

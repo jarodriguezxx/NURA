@@ -167,12 +167,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
       subtitle="Tu panel profesional."
       tag="PANEL PROFESIONAL"
 
-      title={section === 'Inicio' ? <>Hola, <em className="font-normal not-italic text-[#7A426E]">{name}.</em></> : section === 'Pacientes' ? null : section}
-      description={
-        section === 'Inicio'
-          ? 'Tu agenda, tus cursos y la moderación, en un vistazo.'
-          : 'Tu acompañamiento profesional, en un solo lugar.'
-      }
+      title={section === 'Inicio' ? <>Hola, <em className="ui-link font-normal not-italic">{name}.</em></> : section === 'Pacientes' ? null : section}
       sections={sections}
       active={section}
       onSelect={next => { if (next !== section) requestLeave(() => { setCommunityTab('Facebook'); setSectionDirect(next) }) }}

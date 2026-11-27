@@ -53,9 +53,9 @@ function DiaryHome({ entries, total, onRegister, onHistory }) {
         <span className="min-w-0 flex-1">
           <span id="diary-register-option" className="block text-base font-semibold leading-snug text-ink">Registrar un momento</span>
           <span className="mt-1 block text-sm leading-relaxed text-muted">Cómo te sientes antes y después de comer.</span>
-          <span className="mt-2 block text-sm font-medium text-lila-500">Comenzar mi registro</span>
+          <span className="ui-link mt-2 block text-sm font-medium">Comenzar mi registro</span>
         </span>
-        <IconArrowRight className="shrink-0 text-lila-500" size={19} aria-hidden="true" />
+        <IconArrowRight className="ui-link shrink-0" size={19} aria-hidden="true" />
       </button>
       <button type="button" onClick={onHistory} aria-labelledby="diary-history-option"
         className="nura-card flex w-full items-center gap-4 p-5 text-left transition-colors hover:border-lila-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-lila-500">
@@ -65,9 +65,9 @@ function DiaryHome({ entries, total, onRegister, onHistory }) {
         <span className="min-w-0 flex-1">
           <span id="diary-history-option" className="block text-base font-semibold leading-snug text-ink">Mi historial</span>
           <span className="mt-1 block text-sm leading-relaxed text-muted">{total} {total === 1 ? 'registro guardado' : 'registros guardados'}{registroHoy ? ' · Ya registraste hoy.' : '.'}</span>
-          <span className="mt-2 block text-sm font-medium text-lila-500">Ver mi historial</span>
+          <span className="ui-link mt-2 block text-sm font-medium">Ver mi historial</span>
         </span>
-        <IconArrowRight className="shrink-0 text-lila-500" size={19} aria-hidden="true" />
+        <IconArrowRight className="ui-link shrink-0" size={19} aria-hidden="true" />
       </button>
     </section>
   )
@@ -176,15 +176,7 @@ export default function Dashboard({ profile, onLogout, token }) {
           <IconPlus size={20} aria-hidden="true" /> Agendar cita
         </button>
       )}
-      title={section === 'Inicio' ? <>Hola, <em className="font-normal not-italic text-[#7A426E]">{name}.</em></> : section}
-      description={
-        section === 'Diario' ? 'Elige qué quieres hacer.' : section === 'Inicio'
-          ? ''
-          : section === 'Mi perfil' ? 'Tu espacio, tus metas y tu manera de cuidarte.'
-            : section === 'Mis actividades' ? 'Consulta tus inscripciones, materiales y evidencias.'
-              : section === 'Asistente' ? 'Pregunta con tus propias palabras y te respondo con tu información en Flor de higo.'
-                : 'Tu acompañamiento, en un solo lugar.'
-      }
+      title={section === 'Inicio' ? <>Hola, <em className="ui-link font-normal not-italic">{name}.</em></> : section}
       sections={sections}
       active={section}
       onSelect={(next) => { if (next !== section) requestLeave(() => { setAgendaDialog(null); setSectionDirect(next) }) }}

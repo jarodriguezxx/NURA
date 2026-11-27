@@ -201,7 +201,6 @@ export default function AdminDashboard({ profile, token, onLogout }) {
       subtitle="Administra las especialistas y las publicaciones destacadas de Flor de higo."
       tag="PANEL ADMINISTRATIVO"
       title={section}
-      description={section === 'Comunidad' ? 'Destaca las publicaciones públicas que verá la comunidad.' : 'Alta, edición y gobierno de los perfiles de nutricólogas y psicólogas.'}
       sections={sections}
       active={section}
       onSelect={(next) => setSection(next)}

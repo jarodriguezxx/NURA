@@ -1,6 +1,6 @@
 /* Shared account widgets for patient and professional profiles. */
 .account-avatar { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.account-avatar-frame { display: grid; width: 92px; height: 92px; place-items: center; overflow: hidden; border: 5px solid #fbf7fa; border-radius: 50%; background: #eee1ea; color: #71305f; font-family: "Fraunces Variable", Georgia, serif; font-size: 31px; }
+.account-avatar-frame { display: grid; width: 92px; height: 92px; place-items: center; overflow: hidden; border: 5px solid #fbf7fa; border-radius: 50%; background: #eee1ea; color: #71305f; font-family: var(--font-sans); font-size: 31px; }
 .account-avatar-image { width: 82px; height: 82px; border-radius: 50%; object-fit: cover; }
 .account-primary, .account-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 10px 18px; border: 1px solid #581e4b; border-radius: 13px; background: #581e4b; color: white; font-size: 13px; font-weight: 600; cursor: pointer; }
 .account-primary:hover { background: #71305f; }
@@ -38,3 +38,33 @@
 .account-privacy-option:hover { border-color: #d6cdd3; }
 .account-privacy-option:has(input:checked) { border-color: #b394ab; background: #f7eef4; }
 @media (max-width: 600px) { .account-data-list { grid-template-columns: minmax(0, 1fr); } .account-danger-actions button, .account-danger-actions label { flex: 1; } }
+
+.dark .account-avatar-frame { background: var(--ui-selected); border-color: var(--ui-line); color: var(--ui-selected-text); }
+.dark .account-primary { background: var(--ui-primary); border-color: var(--ui-primary); color: #fff; }
+.dark .account-primary:hover { background: var(--ui-primary-hover); }
+.dark .account-secondary { background: transparent; border-color: var(--ui-control-line); color: var(--ui-link); }
+.dark .account-secondary:hover { background: var(--ui-raised); }
+.dark .account-input,
+.dark .account-textarea,
+.dark .account-about-fields textarea { background: var(--ui-field); border-color: var(--ui-control-line); color: var(--ui-text); color-scheme: dark; }
+.dark .account-input::placeholder,
+.dark .account-textarea::placeholder,
+.dark .account-about-fields textarea::placeholder { color: var(--ui-muted); opacity: 1; }
+.dark .account-label,
+.dark .account-data-list dd,
+.dark .account-privacy-option strong { color: var(--ui-text); }
+.dark .account-label span,
+.dark .account-field-help,
+.dark .account-note,
+.dark .account-data-list dt,
+.dark .account-danger-intro,
+.dark .account-danger-list,
+.dark .account-danger-check span,
+.dark .account-google-note,
+.dark .account-privacy-option small { color: var(--ui-muted); }
+.dark .account-error,
+.dark .account-danger-list strong { color: var(--ui-danger); }
+.dark .account-status { color: var(--ui-success); }
+.dark .account-privacy-option { background: var(--ui-raised); border-color: var(--ui-control-line); }
+.dark .account-privacy-option:has(input:checked) { background: var(--ui-selected); border-color: var(--ui-link); }
+.dark .account-privacy-option input { accent-color: var(--ui-link); }
