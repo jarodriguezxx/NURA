@@ -41,7 +41,7 @@
 .agenda-status { display: flex; width: 100%; min-height: 38px; align-items: center; justify-content: center; border-radius: 12px; padding: 8px 12px; background: #eef3e5; color: #53651c; font-size: 14px; font-weight: 700; line-height: 1.3; text-align: center; }
 .agenda-next > .agenda-status { margin: 15px 0 0; }
 .agenda-status.pending { color: #8c5415; background: #fff1d9; }
-.agenda-status.cancelled { color: #766c72; background: #f0edef; }
+.agenda-status.cancelled { color: #665c63; background: #f0edef; }
 .agenda-facts { display: grid; gap: 16px; margin: 22px 0; border-top: 1px solid #ece4e7; padding-top: 22px; color: #766c72; }
 .agenda-facts > div { display: flex; align-items: center; gap: 13px; font-size: 13px; }
 .agenda-facts dt { flex-shrink: 0; }
@@ -57,11 +57,12 @@
 .agenda-reminders button { min-height: 40px; color: #73315f; text-decoration: underline; text-underline-offset: 3px; }
 .agenda-demo-note { margin: 16px 0 0; color: #766c72; font-size: 11px; line-height: 1.7; }
 .agenda-list { min-height: 400px; padding: 24px 20px; }
-.agenda-list-item { display: flex; width: 100%; align-items: center; gap: 12px; padding: 20px 0; border-bottom: 1px solid #ece4e7; text-align: left; }
+.agenda-list-item { display: grid; width: 100%; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 12px 16px; padding: 20px 0; border-bottom: 1px solid #ece4e7; text-align: left; }
 .agenda-list-item:hover { background: #fcfaf2; }
-.agenda-list-description { display: grid; flex: 1; gap: 5px; }
-.agenda-list-description strong { font-size: 13px; font-weight: 600; }
-.agenda-list-description span, .agenda-list-description small { color: #766c72; font-size: 11px; }
+.agenda-list-description { display: grid; min-width: 0; gap: 6px; line-height: 1.5; overflow-wrap: anywhere; }
+.agenda-list-item > .agenda-status { grid-column: 1 / -1; }
+.agenda-list-description strong { font-size: 14px; font-weight: 600; }
+.agenda-list-description span, .agenda-list-description small { color: #766c72; font-size: 12px; }
 .agenda-empty { display: grid; justify-items: start; gap: 18px; padding: 28px; color: #617223; }
 .agenda-empty p { color: #766c72; font-size: 13px; line-height: 1.8; }
 .agenda-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; padding: 12px 16px; border-radius: 12px; color: #3e623a; background: #eef3e9; font-size: 13px; }
@@ -100,7 +101,7 @@
   .agenda-next, .agenda-later { padding: 22px; }
   .agenda-reminders { padding: 12px 16px; }
   .agenda-list { padding: 20px 14px; }
-  .agenda-list-item { flex-wrap: wrap; gap: 10px; }
+  .agenda-list-item { grid-template-columns: 40px minmax(0, 1fr); gap: 10px 12px; }
   .agenda-list-item .agenda-specialty-icon { width: 40px; height: 40px; }
   .agenda-dialog { padding: 20px; }
 }
@@ -419,3 +420,15 @@
   background: #403a43;
   color: #e6dfe5;
 }
+
+/* Pestañas y lista: contraste explícito, independiente de los colores del tema claro. */
+.dark .patient-agenda .agenda-tabs button { color: #c7bdc5; }
+.dark .patient-agenda .agenda-tabs button:hover { background: #39323e; color: #f1e6ee; }
+.dark .patient-agenda .agenda-tabs button.active { border-color: #e4b9dc; background: #422b40; color: #f3d8ea; }
+.dark .patient-agenda .agenda-tabs button:focus-visible,
+.dark .patient-agenda .agenda-list-item:focus-visible { outline: 3px solid #e4b9dc; outline-offset: 3px; }
+.dark .patient-agenda .agenda-list-description strong { color: #f1e6ee; }
+.dark .patient-agenda .agenda-list-description span,
+.dark .patient-agenda .agenda-list-description small { color: #c7bdc5; }
+.dark .patient-agenda .agenda-list-item .agenda-specialty-icon { background: #354126; color: #d4e3a5; }
+.dark .patient-agenda .agenda-list-item .agenda-specialty-icon.psicologia { background: #422b40; color: #e6c6dd; }

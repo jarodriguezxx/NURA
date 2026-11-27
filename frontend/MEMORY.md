@@ -1,4 +1,5 @@
 # Memoria: frontend
+- 26 nov: Agenda paciente: pestañas oscuro con texto/foco claro; lista en rejilla icono+datos y estado en fila completa debajo, sin comprimir nombre/fecha. Ajustado contraste Cancelada claro. Lint/build y 12 vistas claro/oscuro 320–1440px PASS, contraste mínimo medido 5.05:1; detalle/teclado conservados. Publicación solicitada tras comprobación; docs/agenda-oscuro-lista/.
 - 26 nov: cabecera muestra avatar propio por Bearer/blob; subida/reemplazo/quitar propagan estado y versión desde perfil paciente/especialista, con iniciales si falta/falla. Blobs revocados y respuestas tardías descartadas. Lint/build y 4 escenarios Edge de foto/navegación/recarga/errores PASS sin cuentas reales; docs/avatar-cabecera/.
 - 26 nov: retirado por solicitud el recuadro motivacional «Tu bienestar es un proceso…» del formulario del Diario; conservados pasos, campos y confirmación de guardado. Publicado junto al ajuste móvil el 26 nov.
 - 26 nov: Diario móvil con pasos compactos en una fila Contexto/Durante/Después, títulos completos en formulario/lectores, aviso profesional compacto y estados actual/completado. Lint/build y 5 tamaños Edge con avance/retroceso/validación PASS, sin guardados reales. Publicado 26 nov, recursos y ambas APIs comprobados; docs/diario-pasos-movil/.
@@ -49,6 +50,7 @@
 - 21 nov 2026 (fase 2): el cascarón vive en `components/CalendarioSeccion.jsx` (rejilla + hook `useCalendarioEstado`) y `CalendarioInicio.jsx` es un envoltorio; el panel profesional usa `profesional/inicio/{CalendarioProfesional.jsx,inicioModelPro.js}` con marcadores lila/salvia/rojo, pendientes (solicitud, reagenda entrante, comprobante, fallo de Meet, cambio de franja, solicitudes de taller) y accesos a Agenda y Citas/Actividades. `test:pro` 7/7 y `tests/calendarioProfesional.browser.cjs` 9 grupos PASS; conteos coinciden con el panel «Por revisar» de la agenda. Doc en `docs/calendario-profesional/`.
 - 24 nov 2026: integrado `origin/develop` actualizado; conservar etiquetas de estado como tiras de ancho completo, centradas, grandes y en negrita. Reagenda manual profesional disponible para citas confirmadas, con validación del servidor.
 ## Decisiones y errores a evitar
+- Preferencia del usuario (26 nov): publicar los ajustes pequeños solicitados en develop/Vercel en cuanto estén corregidos y comprobados, sin pedir otra confirmación; revisar conflictos y verificar el dominio público.
 - Mantener el lenguaje visual de NURA y la zona IANA local en las horas.
 - Los vencimientos, permisos y conflictos son autoridad de la API; tras error de red no reintentar escrituras automáticamente.
 - No presentar una cita pendiente como confirmada ni un retiro de Meet como finalizado si requiere verificación.
