@@ -1,20 +1,20 @@
 import { useEffect, useState } from 'react'
 import { IconArrowRight } from '@tabler/icons-react'
-import { appointmentTime, displayDeadline, statusLabel } from '../../paciente/agenda/agendaModel.js'
+import { appointmentTime, citasParaCalendario, displayDeadline, statusLabel } from '../../paciente/agenda/agendaModel.js'
 import { useActivitySessions } from '../../../components/AgendaActivitySessions.jsx'
 import CalendarioSeccion, {
-  actionLink, cardRow, cardRowPendiente, chipEstado, dotPendiente, dotSesion, hoyDe,
+  actionLink, cardRow, cardRowPendiente, chipEstado, dotActividad, dotPendiente, dotSesion, hoyDe,
   muted, shortDate, useCalendarioEstado,
 } from '../../../components/CalendarioSeccion.jsx'
 import { listAppointmentPayments, listAvailability, listCounterproposals, listReagendas } from '../../../services/agenda.js'
 import {
-  buildDayIndex, franjaChanges, incomingReagendas, meetFailures, markerCounts,
-  nextSession, pendingReviews, pendingRequests, workshopRequests,
+  activityDateEventsPro, buildDayIndex, franjaChanges, incomingReagendas, meetFailures,
+  markerCounts, nextSession, pendingReviews, pendingRequests, workshopRequests,
 } from './inicioModelPro.js'
 
 const dotCita = {
-  porAceptar: 'bg-lila-500',
-  agendada: 'bg-salvia-600',
+  porAceptar: 'bg-lila-700',
+  agendada: 'bg-lila-200',
 }
 
 // Pendientes del especialista: solicitudes, reagendas entrantes, comprobantes por
@@ -72,19 +72,33 @@ function usePendientes(token, start, end, today) {
   }
 }
 
-function CitaRow({ item }) {
+function CitaRow({ item, onOpen }) {
   const porAceptar = item.estado === 'pendiente'
+  const etiqueta = porAceptar ? 'Solicitud de cita' : `Consulta ${item.modalidad === 'presencial' ? 'presencial' : 'virtual'}`
   return <li className={cardRow}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="flex items-center gap-2 text-sm font-semibold text-ink dark:text-[#f1e6ee]">
         <i className={`size-2.5 rounded-full ${porAceptar ? dotCita.porAceptar : dotCita.agendada}`} aria-hidden="true" />
-        {porAceptar ? 'Solicitud de cita' : `Consulta ${item.modalidad === 'presencial' ? 'presencial' : 'virtual'}`}
+        {onOpen
+          ? <button type="button" className="text-left hover:underline" onClick={() => onOpen(item.id_cita)}>{etiqueta}</button>
+          : etiqueta}
       </span>
       <span className={chipEstado}>{statusLabel(item.estado)}</span>
     </div>
     <p className={muted + ' mt-1'}>
       {item.nombre_paciente || 'Paciente'} · {appointmentTime(item)} (hora local)
     </p>
+  </li>
+}
+
+function FechaProRow({ fecha, onOpen }) {
+  return <li className={cardRow}>
+    <p className="font-semibold text-ink dark:text-[#f1e6ee]">
+      <button type="button" className="text-left hover:underline" onClick={() => onOpen(fecha.id_actividad)}>
+        {fecha.etiqueta} de {fecha.nombre}
+      </button>
+    </p>
+    <p className={muted + ' mt-1'}>{fecha.tipo_programa} · tu actividad · fecha de la actividad</p>
   </li>
 }
 
@@ -146,7 +160,8 @@ function PendienteRow({ item, onGoAgenda, onGoActividades }) {
 }
 
 export default function CalendarioProfesional({
-  token, zone, appointments, talleres, loading, error, onRefresh, onGoAgenda, onGoActividades,
+  token, zone, rol = '', appointments, talleres, loading, error, onRefresh,
+  onGoAgenda, onGoActividades, onGoActivity, onGoCita,
 }) {
   const today = hoyDe(zone)
   const { month, selected, start, end, changeMonth, selectDay, goToday } = useCalendarioEstado(today)
@@ -154,19 +169,22 @@ export default function CalendarioProfesional({
   const { byDate, error: sessionsError, loading: sessionsLoading } = useActivitySessions(token, start, end)
   const pendientes = usePendientes(token, start, end, today)
 
+  const citasVisibles = citasParaCalendario(appointments, [], rol)
   const monthSessions = [...byDate.values()].flat()
-  const solicitudes = pendingRequests(appointments, pendientes.contrapropuestas, pendientes.reagendas, zone)
-  const reagendasEntrantes = incomingReagendas(pendientes.reagendas, appointments, zone)
-  const comprobantes = pendingReviews(pendientes.pagos, appointments, zone)
-  const fallsMeet = meetFailures(appointments, zone)
+  const solicitudes = pendingRequests(citasVisibles, pendientes.contrapropuestas, pendientes.reagendas, zone)
+  const reagendasEntrantes = incomingReagendas(pendientes.reagendas, citasVisibles, zone)
+  const comprobantes = citasVisibles.length ? pendingReviews(pendientes.pagos, citasVisibles, zone) : []
+  const fallsMeet = meetFailures(citasVisibles, zone)
   const cambiosFranja = franjaChanges(pendientes.franjas)
   const solicitudesTaller = workshopRequests(talleres, today)
+  const fechas = activityDateEventsPro(talleres, monthSessions, start, end)
 
   const agendaPendientes = solicitudes.length + reagendasEntrantes.length + comprobantes.length
     + fallsMeet.length + cambiosFranja.length
   const index = buildDayIndex({
-    citas: appointments,
+    citas: citasVisibles,
     sesiones: monthSessions,
+    fechas,
     pagos: [...solicitudes, ...reagendasEntrantes, ...comprobantes, ...fallsMeet],
     cambios: [...cambiosFranja, ...solicitudesTaller],
     today,
@@ -182,7 +200,7 @@ export default function CalendarioProfesional({
 
   const footer = counts.citas || agendaPendientes
     ? { label: 'Ver en Agenda y Citas', onClick: onGoAgenda }
-    : solicitudesTaller.length
+    : solicitudesTaller.length || fechas.length
       ? { label: 'Ver en Actividades', onClick: onGoActividades }
       : null
 
@@ -195,13 +213,16 @@ export default function CalendarioProfesional({
       { color: dotCita.porAceptar, label: 'Cita por aceptar' },
       { color: dotCita.agendada, label: 'Cita agendada' },
       { color: dotSesion, label: 'Sesión de actividad' },
+      { color: dotActividad, label: 'Fecha de actividad' },
       { color: dotPendiente, label: 'Pendiente' },
     ]}
     citaDots={cita => (cita.estado === 'pendiente' ? dotCita.porAceptar : dotCita.agendada)}
     index={index}
     loading={loading} error={error} onRefresh={onRefresh}
     notes={notes}
-    renderCita={cita => <CitaRow item={cita} />}
+    onSesion={sesion => onGoActivity(sesion.id_actividad)}
+    renderCita={cita => <CitaRow item={cita} onOpen={onGoCita} />}
+    renderFecha={fecha => <FechaProRow fecha={fecha} onOpen={onGoActivity} />}
     renderPendiente={item => <PendienteRow item={item} onGoAgenda={onGoAgenda} onGoActividades={onGoActividades} />}
     proxima={proxima}
     footer={footer}

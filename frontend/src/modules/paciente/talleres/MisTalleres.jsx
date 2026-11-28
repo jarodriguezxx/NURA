@@ -1,4 +1,6 @@
 import { uploadLimitMB } from '../../../services/uploadLimits.js'
+import { etiquetaAbrirActividad } from '../actividades/actividadesTexto.js'
+import { actividadTerminada } from '../actividades/vigenciaActividades.js'
 import CalendarioActividad from '../../../components/CalendarioActividad.jsx'
 import { precioActividad } from '../../../components/precioActividad.js'
 import { useEffect, useRef, useState } from 'react'
@@ -110,7 +112,7 @@ function TarjetaActividad({ tallerItem, onAbrir }) {
         </li>
       </ul>
       <button type="button" className={actionLink + ' mt-4'} onClick={onAbrir}>
-        {terminado ? 'Ver actividad (solo lectura) →' : 'Abrir actividad →'}
+        {terminado ? 'Ver actividad (solo lectura) →' : `${etiquetaAbrirActividad(tallerItem.tipo_programa)} →`}
       </button>
     </article>
   )
@@ -219,7 +221,7 @@ function FilaEnvio({ token, envio, onCambio, cerrado = false }) {
   )
 }
 
-export default function MisTalleres({ token, onExplore, actividadInicial, onAbrirListado }) {
+export default function MisTalleres({ token, onExplore, actividadInicial, fichaInicial = null, onAbrirListado }) {
   const [talleres, setTalleres] = useState(null)
   const [vista, setVista] = useState('Vigentes')
   const [busqueda, setBusqueda] = useState('')
@@ -254,6 +256,15 @@ export default function MisTalleres({ token, onExplore, actividadInicial, onAbri
       .finally(() => { if (vigente && version === detalleVersion.current) setActualizando(false) })
     return () => { vigente = false }
   }, [token, tallerId, revision])
+
+  // Entrada desde el calendario del Inicio: resalta y enfoca la ficha pedida.
+  useEffect(() => {
+    if (tallerId === null || fichaInicial === null || actualizando) return
+    if (!(taller?.actividades || []).some(item => item.id_actividad === fichaInicial)) return
+    const nodo = document.getElementById(`ficha-${fichaInicial}`)
+    nodo?.scrollIntoView({ block: 'center' })
+    nodo?.focus({ preventScroll: true })
+  }, [tallerId, fichaInicial, taller, actualizando])
 
   useEffect(() => {
     if (tallerId === null || formulario || enviando || actualizando) return
@@ -371,7 +382,8 @@ export default function MisTalleres({ token, onExplore, actividadInicial, onAbri
             const misEnvios = actividad.mis_envios || []
             const activo = formulario && formulario.id_actividad === actividad.id_actividad
             return (
-              <li key={actividad.id_actividad}>
+              <li key={actividad.id_actividad} id={`ficha-${actividad.id_actividad}`} tabIndex={-1}
+                className="rounded-[26px] focus:outline-2 focus:outline-offset-4 focus:outline-lila-500">
                 <Ficha token={token} ficha={actividad}>
                   {actividad.tipo === 'Chat' && (
                     <ChatFicha token={token} idActividad={actividad.id_actividad} cerrado={cerrado} />
@@ -449,10 +461,12 @@ export default function MisTalleres({ token, onExplore, actividadInicial, onAbri
   }
 
   const inscritas = (talleres || []).filter(actividad => actividad.inscrito)
-  const tipos = [...new Set(inscritas.map(actividad => actividad.tipo_programa))]
-    .sort((a, b) => a.localeCompare(b, 'es-MX'))
   const verHistorial = vista === 'Historial'
-  const actividades = inscritas.filter(actividad => (actividad.estado === 'Cerrado') === verHistorial)
+  const actividades = inscritas.filter(actividad => verHistorial
+    ? actividad.estado === 'Cerrado'
+    : !actividadTerminada(actividad))
+  const tipos = [...new Set(actividades.map(actividad => actividad.tipo_programa))]
+    .sort((a, b) => a.localeCompare(b, 'es-MX'))
   const termino = textoBusqueda(busqueda.trim())
   const resultados = actividades.filter(actividad => {
     const campos = [actividad.nombre, actividad.descripcion, ...(actividad.palabras_clave || [])]

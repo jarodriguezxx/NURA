@@ -73,9 +73,13 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
     return () => window.removeEventListener('popstate', restoreSection)
   }, [requestLeave, section])
   const [appointmentRecord, setAppointmentRecord] = useState(null)
+  const [actividadInicial, setActividadInicial] = useState(null)
+  const [citaInicial, setCitaInicial] = useState(null)
   function setSection(next) {
     if (next !== section) requestLeave(() => {
       setAppointmentRecord(null)
+      setActividadInicial(null)
+      setCitaInicial(null)
       setSectionDirect(next)
     })
   }
@@ -83,6 +87,22 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
     requestLeave(() => {
       setAppointmentRecord({ userId: cita.id_usuario_paciente, visitId: cita.id_cita })
       setSectionDirect('Pacientes')
+    })
+  }
+  function abrirActividadDelCalendario(idActividad) {
+    requestLeave(() => {
+      setAppointmentRecord(null)
+      setCitaInicial(null)
+      setActividadInicial(idActividad)
+      setSectionDirect('Actividades')
+    })
+  }
+  function abrirCitaDelCalendario(idCita) {
+    requestLeave(() => {
+      setAppointmentRecord(null)
+      setActividadInicial(null)
+      setCitaInicial(idCita)
+      setSectionDirect('Agenda y Citas')
     })
   }
   const [citas, setCitas] = useState([])
@@ -313,6 +333,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
           <CalendarioProfesional
             token={token}
             zone={zone}
+            rol={profile.rol}
             appointments={citas}
             talleres={talleres}
             loading={agendaLoading}
@@ -320,19 +341,22 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
             onRefresh={() => refreshAgenda()}
             onGoAgenda={() => setSection('Agenda y Citas')}
             onGoActividades={() => setSection('Actividades')}
+            onGoActivity={abrirActividadDelCalendario}
+            onGoCita={abrirCitaDelCalendario}
           />
           <p className={demoNoteClass}>Los cursos se guardan en PostgreSQL y las evidencias viven en Google Drive.</p>
         </>
       )}
       {section === 'Agenda y Citas' && (
-        <ProfessionalAgenda citas={citas} token={token} zone={zone} loading={agendaLoading} error={agendaError} onRefresh={refreshAgenda}
+        <ProfessionalAgenda citas={citas} token={token} zone={zone} rol={profile.rol} loading={agendaLoading} error={agendaError} onRefresh={refreshAgenda}
+          citaInicial={citaInicial}
           onOpenRecord={profile.rol === 'Nutrióloga' ? openAppointmentRecord : undefined} />
       )}
       {section === 'Pacientes' && <PatientsSection key={token} token={token} appointmentRecord={appointmentRecord} onBackToAgenda={() => {
         setAppointmentRecord(null); setSectionDirect('Agenda y Citas')
       }} />}
       {section === 'Actividades' && (
-        <GestionTalleres token={token} />
+        <GestionTalleres token={token} actividadInicial={actividadInicial} />
       )}
       {section === 'Comunidad' && (
         <ComunidadProfesional token={token} profile={profile} tab={communityTab} onTabChange={setCommunityTab} />

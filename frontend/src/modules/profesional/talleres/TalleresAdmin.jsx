@@ -39,7 +39,7 @@ function Fecha(iso) {
   return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(anio, mes - 1, dia))
 }
 
-export default function TalleresAdmin({ token, tipoInicial = '', vacio = 'Aún no hay actividades' }) {
+export default function TalleresAdmin({ token, tipoInicial = '', vacio = 'Aún no hay actividades', idInicial = null }) {
   const [talleres, setTalleres] = useState(null)
   const [error, setError] = useState('')
   const [eliminar, setEliminar] = useState(null)
@@ -48,7 +48,7 @@ export default function TalleresAdmin({ token, tipoInicial = '', vacio = 'Aún n
   const [estado, setEstado] = useState('')
   const tipo = tipoInicial
   const [form, setForm] = useState(null) // { taller: null para crear }
-  const [abierto, setAbierto] = useState(null)
+  const [abierto, setAbierto] = useState(idInicial)
   const [recargar, setRecargar] = useState(0) // bumped on return so the list refetches
 
   useEffect(() => {

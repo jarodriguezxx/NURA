@@ -30,6 +30,17 @@ export function bookingDateError(date, today) {
 export const specialtyType = value => String(value || '').toLowerCase().includes('psic') ? 'psicologia' : 'nutricion'
 export const specialtyLabel = value => specialtyType(value) === 'psicologia' ? 'Psicología' : 'Nutrición'
 
+// Las rejillas no muestran citas de psicología mientras esa especialidad no esté
+// disponible. No se borran filas: solo se omite el marcador al construir el calendario.
+export const esPsicologia = value => specialtyType(value) === 'psicologia'
+
+export function citasParaCalendario(citas = [], especialistas = [], rol = '') {
+  if (esPsicologia(rol)) return []
+  const tipos = new Map((especialistas || []).map(persona => [persona.id_especialista, specialtyType(persona.especialidad)]))
+  return (citas || []).filter(cita => !esPsicologia(cita.especialidad || cita.especialidad_especialista)
+    && tipos.get(cita.id_especialista) !== 'psicologia')
+}
+
 export const appointmentDate = item => item.inicio_local?.slice(0, 10) || item.inicio_utc.slice(0, 10)
 export const appointmentTime = item => item.inicio_local?.slice(11, 16) || item.inicio_utc.slice(11, 16)
 export const appointmentEnd = item => item.fin_local?.slice(11, 16) || item.fin_utc.slice(11, 16)

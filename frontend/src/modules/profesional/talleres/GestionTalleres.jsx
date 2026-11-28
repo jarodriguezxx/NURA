@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import TalleresAdmin from './TalleresAdmin.jsx'
 
 const buttonTab = 'inline-flex min-h-[44px] items-center rounded-[12px] px-4 text-[13px] font-semibold'
@@ -14,8 +14,12 @@ const VACIO = {
   Conferencias: 'Aún no hay conferencias',
 }
 
-export default function GestionTalleres({ token }) {
+export default function GestionTalleres({ token, actividadInicial = null }) {
   const [tab, setTab] = useState('Todas')
+  // La actividad abierta desde el Inicio se consume una sola vez: cambiar de
+  // pestaña no debe volver a abrir el detalle.
+  const [inicial, setInicial] = useState(actividadInicial)
+  useEffect(() => { if (inicial) setInicial(null) }, [inicial])
 
   return (
     <div className="space-y-5">
@@ -28,7 +32,7 @@ export default function GestionTalleres({ token }) {
           </button>
         ))}
       </nav>
-      <TalleresAdmin key={tab} token={token} tipoInicial={TIPO_DE_TAB[tab] || ''} vacio={VACIO[tab]} />
+      <TalleresAdmin key={tab} token={token} tipoInicial={TIPO_DE_TAB[tab] || ''} vacio={VACIO[tab]} idInicial={inicial} />
     </div>
   )
 }

@@ -1,6 +1,7 @@
 // Modelo del calendario del Inicio: agrupa citas, sesiones de actividades y
 // pendientes accionables por fecha. Solo lectura; las acciones siguen en Agenda.
 import { appointmentDate, dateKey } from '../agenda/agendaModel.js'
+import { actividadTerminada } from '../actividades/vigenciaActividades.js'
 
 // Instante (UTC) → clave de fecha en la zona IANA de la agenda. Sin zona se usa el reloj local.
 export function zoneDayKey(value, zone) {
@@ -69,11 +70,51 @@ export function missingDiaryEntry(entries, today) {
   return !(entries || []).some(entry => String(entry.fecha || '').slice(0, 10) === today)
 }
 
-// Mapa fecha (YYYY-MM-DD) → { citas, sesiones, pendientes }.
-export function buildDayIndex({ citas = [], sesiones = [], pagos = [], cambios = [], diario = false, today = '' }) {
+// Fechas de inicio/cierre de las actividades publicadas, como eventos de solo lectura.
+// Si la actividad ya tiene una sesión en esa fecha, la sesión (con hora y enlace)
+// representa mejor el día y no se duplica la marca genérica.
+export function activityDateEvents(activities, sessions = [], start = '', end = '', opciones = {}) {
+  const { estados = ['Publicado'], requiereInscripcion = true } = opciones
+  const conSesion = new Set((sessions || [])
+    .filter(sesion => sesion.fecha)
+    .map(sesion => `${sesion.id_actividad}|${sesion.fecha}`))
+  const eventos = []
+  for (const actividad of activities || []) {
+    // Solo inscripciones vigentes: el historial cerrado y el catálogo disponible
+    // no generan notificaciones en el calendario.
+    if (!actividad || !estados.includes(actividad.estado)
+      || (requiereInscripcion && !(actividad.inscrito || actividad.inscrita))
+      || actividadTerminada(actividad)) continue
+    const inicio = String(actividad.fecha_inicio || '').slice(0, 10)
+    const fin = String(actividad.fecha_fin || '').slice(0, 10)
+    const detalles = inicio && fin && inicio === fin
+      ? [{ fecha: inicio, etiqueta: 'Inicio y cierre' }]
+      : [
+        ...(inicio ? [{ fecha: inicio, etiqueta: 'Inicio' }] : []),
+        ...(fin ? [{ fecha: fin, etiqueta: 'Cierre' }] : []),
+      ]
+    for (const detalle of detalles) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(detalle.fecha)) continue
+      if ((start && detalle.fecha < start) || (end && detalle.fecha > end)) continue
+      if (conSesion.has(`${actividad.id}|${detalle.fecha}`)) continue
+      eventos.push({
+        id_actividad: actividad.id ?? actividad.id_actividad,
+        nombre: actividad.nombre,
+        tipo_programa: actividad.tipo_programa,
+        fecha: detalle.fecha,
+        etiqueta: detalle.etiqueta,
+        inscrito: Boolean(actividad.inscrito || actividad.inscrita),
+      })
+    }
+  }
+  return eventos
+}
+
+// Mapa fecha (YYYY-MM-DD) → { citas, sesiones, fichas, fechas, pendientes }.
+export function buildDayIndex({ citas = [], sesiones = [], fichas = [], fechas = [], pagos = [], cambios = [], diario = false, today = '' }) {
   const index = new Map()
   const day = key => {
-    if (!index.has(key)) index.set(key, { citas: [], sesiones: [], pendientes: [] })
+    if (!index.has(key)) index.set(key, { citas: [], sesiones: [], fichas: [], fechas: [], pendientes: [] })
     return index.get(key)
   }
   for (const item of citas) {
@@ -83,6 +124,12 @@ export function buildDayIndex({ citas = [], sesiones = [], pagos = [], cambios =
   }
   for (const sesion of sesiones || []) {
     if (sesion.fecha) day(sesion.fecha).sesiones.push(sesion)
+  }
+  for (const ficha of fichas || []) {
+    if (ficha.fecha) day(ficha.fecha).fichas.push(ficha)
+  }
+  for (const fecha of fechas || []) {
+    if (fecha.fecha) day(fecha.fecha).fechas.push(fecha)
   }
   for (const pendiente of [...pagos, ...cambios]) {
     if (pendiente.fecha) day(pendiente.fecha).pendientes.push(pendiente)
@@ -96,6 +143,8 @@ export function markerCounts(day) {
   return {
     citas: day?.citas?.length || 0,
     sesiones: day?.sesiones?.length || 0,
+    fichas: day?.fichas?.length || 0,
+    fechas: day?.fechas?.length || 0,
     pendientes: day?.pendientes?.length || 0,
   }
 }

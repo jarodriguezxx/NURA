@@ -10,11 +10,12 @@ import {
 } from '../../../services/agenda.js'
 import {
   appointmentDate,
-  canRequestReschedule, calendarDays, dateKey, displayDeadline, isProfessionalAppointmentVisible,
-  isProfessionalRequestVisible, parseDate,
+  canRequestReschedule, calendarDays, citasParaCalendario, dateKey, displayDeadline,
+  isProfessionalAppointmentVisible, isProfessionalRequestVisible, parseDate,
   statusLabel, todayKey, latestRejectedReschedules, rescheduleRejectionMessage,
 } from '../../paciente/agenda/agendaModel.js'
 import AgendaActivitySessions, { useActivitySessions, useAgendaRefresh } from '../../../components/AgendaActivitySessions.jsx'
+import CalendarioRejilla, { CalendarioLeyenda, dotDisponibilidad, dotSesion } from '../../../components/CalendarioRejilla.jsx'
 import { CounterproposalForm, SlotForm } from './AgendaForms.jsx'
 import '../../paciente/agenda/agenda.css'
 
@@ -210,7 +211,8 @@ export function estadoPill(estado) {
   return `agenda-status${pending ? ' pending' : estado === 'cancelada' ? ' cancelled' : ''}`
 }
 
-export default function ProfessionalAgenda({ citas, token, zone, loading, error, onRefresh, onOpenRecord }) {
+export default function ProfessionalAgenda({ citas, token, zone, rol = '', loading, error, onRefresh, onOpenRecord, citaInicial = null }) {
+  const citasCalendario = citasParaCalendario(citas, [], rol)
   const today = zone ? todayKey(zone) : dateKey(new Date())
   const [month, setMonth] = useState(() => { const value = parseDate(today); return new Date(value.getFullYear(), value.getMonth(), 1) })
   const [selectedDate, setSelectedDate] = useState(today)
@@ -269,7 +271,7 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
   const [taskNotice, setTaskNotice] = useState('')
   const [managedTask, setManagedTask] = useState('')
   const [handledTasks, setHandledTasks] = useState(() => new Set())
-  const [detailsId, setDetailsId] = useState(null)
+  const [detailsId, setDetailsId] = useState(citaInicial)
   const [counterproposalId, setCounterproposalId] = useState(null)
   const [changeForm, setChangeForm] = useState(null)
   const [deleteCandidate, setDeleteCandidate] = useState(null)
@@ -735,6 +737,22 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
   const selectedDayAppointments = appointmentsByDate.get(selectedDate) || []
   const selectedSlots = slotsByDate.get(selectedDate) || []
   const savedDates = new Set((franjasLoading || franjasError ? [] : franjas).map(franja => franja.fecha))
+  // Rejilla compartida con el Inicio. Citas muestra citas y sesiones; Mi
+  // disponibilidad solo marca los días con franjas guardadas.
+  const calendarIndex = new Map()
+  for (const day of visibleDays) {
+    const key = dateKey(day)
+    const citasDelDia = citasCalendario.filter(cita => appointmentDate(cita) === key && cita.estado !== 'cancelada')
+    const sesiones = activitySessions.byDate.get(key) || []
+    const disponibilidad = !showingAppointments && savedDates.has(key) ? [true] : []
+    if (citasDelDia.length || sesiones.length || disponibilidad.length) {
+      calendarIndex.set(key, {
+        citas: showingAppointments ? citasDelDia : [],
+        sesiones: showingAppointments ? sesiones : [],
+        disponibilidad,
+      })
+    }
+  }
   const selectedFranjas = franjas.filter(franja => franja.fecha === selectedDate)
   const nextAppointment = [...visibleCitas].reverse().find(cita => Date.parse(cita.inicio_utc) > agendaNow)
   const pendingCategories = [
@@ -884,41 +902,22 @@ export default function ProfessionalAgenda({ citas, token, zone, loading, error,
               onClick={() => selectDay(dateKey(new Date(month.getFullYear(), month.getMonth() + 1, 1)))}><IconChevronRight size={20} /></button>
             <button type="button" className="agenda-today" onClick={() => selectDay(today)}>Hoy</button>
           </div>
-          <div className="agenda-weekdays" aria-hidden="true">{weekdays.map(day => <span key={day.value}>{day.short}</span>)}</div>
-          <div className="agenda-grid">{visibleDays.map(day => {
-            const key = dateKey(day)
-            const appointments = appointmentsByDate.get(key) || []
-            const count = appointments.length
-            const hasSavedAvailability = savedDates.has(key)
-            const activities = activitySessions.byDate.get(key)?.length || 0
-            const selected = selectedDate === key
-            const label = new Intl.DateTimeFormat('es-MX', { dateStyle: 'full' }).format(day)
-            const fills = [
-              ...(showingAppointments ? [...new Set(appointments.map(cita => cita.estado === 'pendiente' ? '#D8B9EE' : '#C7DD8B'))] : []),
-              ...(showingAppointments && activities ? ['#B4D2F4'] : []),
-              ...(!showingAppointments && hasSavedAvailability ? ['#95CCBB'] : []),
-            ]
-            const background = fills.length > 1
-              ? `linear-gradient(135deg, ${fills.map((color, index) => `${color} ${index * 100 / fills.length}% ${(index + 1) * 100 / fills.length}%`).join(', ')})`
-              : fills[0]
-            const total = showingAppointments ? count + activities : Number(hasSavedAvailability)
-            return <button key={key} type="button" aria-pressed={selected} aria-current={key === today ? 'date' : undefined}
-              style={background ? { background } : undefined}
-              aria-label={showingAppointments
-                ? `${label}, ${count} ${count === 1 ? 'cita' : 'citas'}${activities ? `, ${activities} sesiones de actividades` : ''}`
-                : `${label}${hasSavedAvailability ? ', con disponibilidad guardada' : ''}`}
-              className={`agenda-day flex min-h-14 flex-col items-center gap-1 border border-transparent px-1 py-1.5 text-xs font-medium transition-colors sm:text-sm ${background ? 'has-calendar-content' : ''} ${day.getMonth() !== month.getMonth() && !background ? 'other-month' : ''} ${selected ? 'selected-day' : 'text-ink dark:text-[#f1e6ee]'}`}
-              onClick={() => selectDay(key)}>
-              <span className={`grid size-8 place-items-center rounded-full text-sm font-semibold ${key === today ? 'agenda-day-number is-today' : ''}`}>{day.getDate()}</span>
-              {total > 0 && <span className="agenda-day-count min-w-5 rounded px-1 py-0.5 text-[10px] font-bold leading-tight" aria-hidden="true">{total}</span>}
-            </button>
-          })}</div>
-          <div className="agenda-legend">
-            {showingAppointments ? <>
-              <span><i className="agenda-color-key nutricion" />Citas</span>
-              <span><i className="agenda-color-key actividad" />Actividades</span>
-            </> : <span><i className="agenda-color-key disponibilidad" />Disponibilidad guardada</span>}
-          </div>
+          <CalendarioRejilla month={month} today={today} selected={selectedDate} onSelectDay={selectDay}
+            porDia={calendarIndex}
+            citaDots={cita => cita.estado === 'pendiente' ? 'bg-lila-700' : 'bg-lila-200'}
+            labelFor={({ date, counts: c }) => {
+              const label = new Intl.DateTimeFormat('es-MX', { dateStyle: 'full' }).format(date)
+              return showingAppointments
+                ? `${label}, ${c.citas} ${c.citas === 1 ? 'cita' : 'citas'}${c.sesiones ? `, ${c.sesiones} sesiones de actividades` : ''}`
+                : `${label}${c.disponibilidad ? ', con disponibilidad guardada' : ''}`
+            }} />
+          <CalendarioLeyenda legend={showingAppointments ? [
+            { color: 'bg-lila-700', label: 'Cita por aceptar' },
+            { color: 'bg-lila-200', label: 'Cita agendada' },
+            { color: dotSesion, label: 'Actividades' },
+          ] : [
+            { color: dotDisponibilidad, label: 'Disponibilidad guardada' },
+          ]} />
         </section>
         <aside className={card + ' grid min-w-0 gap-4'} aria-label="Detalle del día seleccionado">
           <h2 className="font-serif text-2xl font-semibold capitalize text-[#581E4B]" aria-live="polite">

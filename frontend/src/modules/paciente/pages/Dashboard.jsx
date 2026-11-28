@@ -21,7 +21,9 @@ import DiarySection from '../diario/DiarySection.jsx'
 import PatientProfile from '../perfil/PatientProfile.jsx'
 import { updateProfile } from '../../../services/perfil.js'
 import ActividadesPaciente, { VISTAS_ACTIVIDAD } from '../actividades/ActividadesPaciente.jsx'
+import ActividadesInicio from '../inicio/ActividadesInicio.jsx'
 import CalendarioInicio from '../inicio/CalendarioInicio.jsx'
+import { useActividadesInicio } from '../inicio/useActividadesInicio.js'
 import { agendaZone, bookAppointment, listAppointments, listSpecialists } from '../../../services/agenda.js'
 import ChatAssistant from '../../chatbot/ChatAssistant.jsx'
 
@@ -95,6 +97,10 @@ export default function Dashboard({ profile, onLogout, token }) {
     const id = Number(new URLSearchParams(window.location.search).get('actividad'))
     return Number.isSafeInteger(id) && id > 0 ? id : null
   })
+  const [fichaInicial, setFichaInicial] = useState(() => {
+    const id = Number(new URLSearchParams(window.location.search).get('ficha'))
+    return Number.isSafeInteger(id) && id > 0 ? id : null
+  })
   const [citaInicial] = useState(() => { const id = Number(new URLSearchParams(window.location.search).get('cita')); return Number.isSafeInteger(id) && id > 0 ? id : null })
   const defaultSection = citaInicial ? 'Agenda'
     : actividadInicial || esSeccionLegada(new URLSearchParams(window.location.search).get('seccion')) ? 'Actividades' : 'Inicio'
@@ -105,34 +111,87 @@ export default function Dashboard({ profile, onLogout, token }) {
     const url = new URL(window.location.href)
     url.searchParams.set('seccion', 'Actividades')
     url.searchParams.set(VISTA_PARAM, vista)
+    url.searchParams.delete('actividad')
+    url.searchParams.delete('ficha')
+    url.searchParams.delete('cita')
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
   }
   // Cambio de pestaña dentro de Actividades: conserva la URL para que la vista
   // sobreviva a una recarga.
   function cambiarVistaActividades(vista) {
     setVistaActividades(vista)
+    if (vista !== 'Mis actividades') {
+      setActividadInicial(null)
+      setFichaInicial(null)
+    }
     fijarURLActividades(vista)
   }
   // Entrada desde otra sección (menú, «Explorar actividades» o enlace legado).
   function abrirActividades(vista) {
     requestLeave(() => {
       setAgendaDialog(null)
+      setActividadInicial(null)
+      setFichaInicial(null)
       setVistaActividades(vista)
       setSectionState('Actividades')
       writeDashboardSection('Actividades', { clearContext: true })
       fijarURLActividades(vista)
     })
   }
+  // Entradas desde el calendario del Inicio: abren el curso o la ficha concreta,
+  // o el detalle de la cita en Agenda, conservando la navegación por pestañas.
+  function abrirActividadDelCalendario(idActividad, idFicha = null) {
+    if (!idActividad) return
+    requestLeave(() => {
+      setAgendaDialog(null)
+      setActividadInicial(idActividad)
+      setFichaInicial(idFicha)
+      setVistaActividades('Mis actividades')
+      setSectionState('Actividades')
+      writeDashboardSection('Actividades', { clearContext: true })
+      const url = new URL(window.location.href)
+      url.searchParams.set('seccion', 'Actividades')
+      url.searchParams.set(VISTA_PARAM, 'Mis actividades')
+      url.searchParams.set('actividad', String(idActividad))
+      if (idFicha) url.searchParams.set('ficha', String(idFicha))
+      else url.searchParams.delete('ficha')
+      url.searchParams.delete('cita')
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+    })
+  }
+  function abrirCitaDelCalendario(idCita) {
+    requestLeave(() => {
+      setActividadInicial(null)
+      setFichaInicial(null)
+      setAgendaDialog({ kind: 'details', id: idCita })
+      setSectionState('Agenda')
+      writeDashboardSection('Agenda', { clearContext: true })
+      const url = new URL(window.location.href)
+      url.searchParams.set('seccion', 'Agenda')
+      url.searchParams.set('cita', String(idCita))
+      url.searchParams.delete('actividad')
+      url.searchParams.delete('ficha')
+      url.searchParams.delete(VISTA_PARAM)
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+    })
+  }
   function setSectionDirect(next) {
     setSectionState(next)
-    writeDashboardSection(next, { clearContext: true })
     if (next !== 'Actividades') {
-      const url = new URL(window.location.href)
-      if (url.searchParams.has(VISTA_PARAM)) {
-        url.searchParams.delete(VISTA_PARAM)
-        window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
-      }
+      setActividadInicial(null)
+      setFichaInicial(null)
     }
+    if (next !== 'Agenda') setAgendaDialog(null)
+    writeDashboardSection(next, { clearContext: true })
+    const url = new URL(window.location.href)
+    let changed = false
+    if (next !== 'Actividades') {
+      for (const param of [VISTA_PARAM, 'actividad', 'ficha']) {
+        if (url.searchParams.delete(param)) changed = true
+      }
+      if (next !== 'Agenda' && url.searchParams.delete('cita')) changed = true
+    }
+    if (changed) window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
   }
   function setSection(next) { requestLeave(() => setSectionDirect(next)) }
   // Normaliza enlaces antiguos (?seccion=Actividades próximas|Mis actividades)
@@ -169,6 +228,7 @@ export default function Dashboard({ profile, onLogout, token }) {
   const agendaRequestId = useRef(0)
   const zone = agendaZone()
   const [agendaDialog, setAgendaDialog] = useState(() => citaInicial ? { kind: 'details', id: citaInicial } : null)
+  const { actividades, loading: actividadesLoading, error: actividadesError } = useActividadesInicio(token)
   const [patientDetails, setPatientDetails] = useState(() => ({
     nombre: profile.nombre, pseudonym: profile.pseudonimo || '', usePseudonym: profile.usar_pseudonimo ?? true,
     goals: profile.metas ?? [], ocupacion: profile.ocupacion || '', descripcion: profile.descripcion || '',
@@ -280,16 +340,27 @@ export default function Dashboard({ profile, onLogout, token }) {
             <IconLeaf size={120} stroke={0.6} className="pointer-events-none absolute right-0 top-1/2 hidden -translate-y-1/2 text-lila-300/50 md:block" aria-hidden />
           </section>
 
+          <ActividadesInicio
+            actividades={actividades}
+            loading={actividadesLoading}
+            error={actividadesError}
+            onVer={() => abrirActividades('Mis actividades')}
+          />
+
           <CalendarioInicio
             token={token}
             zone={zone}
             appointments={appointments}
             specialists={specialists}
+            actividades={actividades}
+            actividadesError={actividadesError}
             loading={agendaLoading}
             error={agendaError}
             onRefresh={() => refreshAgenda()}
             onGoAgenda={() => setSection('Agenda')}
             onGoDiary={() => setSection('Diario')}
+            onGoCita={abrirCitaDelCalendario}
+            onGoActivity={abrirActividadDelCalendario}
           />
         </>
       )}
@@ -301,11 +372,13 @@ export default function Dashboard({ profile, onLogout, token }) {
       {section === 'Actividades' && (
         <ActividadesPaciente token={token} profile={displayedProfile}
           vista={vistaActividades} onVista={cambiarVistaActividades}
-          actividadInicial={actividadInicial}
+          actividadInicial={actividadInicial} fichaInicial={fichaInicial}
           onAbrirListado={() => {
             setActividadInicial(null)
+            setFichaInicial(null)
             const url = new URL(window.location.href)
             url.searchParams.delete('actividad')
+            url.searchParams.delete('ficha')
             window.history.replaceState({}, '', url.pathname + url.search + url.hash)
           }} />
       )}

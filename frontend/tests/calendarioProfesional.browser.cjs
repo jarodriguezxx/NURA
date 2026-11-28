@@ -46,6 +46,7 @@ function syntheticData() {
         cita(902, dos, '16:00', { estado: 'pendiente', solicitud_vence: `${keyOf(dos)}T18:00:00Z`, nombre_paciente: 'Iolao Antonio Orozco Navarro', id_paciente: 1 }),
         cita(903, tres, '16:00', { estado: 'cancelada', meet_preparacion_fallida: true, nombre_paciente: 'Iolao Antonio Orozco Navarro', id_paciente: 1 }),
         cita(905, cinco, '09:00', { estado: 'confirmada', nombre_paciente: 'Iolao Antonio Orozco Navarro', id_paciente: 1 }),
+        cita(904, tres, '12:00', { estado: 'confirmada', nombre_paciente: 'Psicología oculta', id_paciente: 3, especialidad: 'Psicología' }),
       ],
     },
     pagos: {
@@ -80,12 +81,14 @@ function syntheticData() {
       }],
     },
     talleres: [{
-      id_taller: 1, nombre: 'Alimentación consciente en 7 días', descripcion: 'Curso de prueba.',
-      palabras_clave: ['hambre'], fecha_inicio: '2026-11-01', fecha_fin: '2026-12-20',
+      id: 1, id_taller: 1, nombre: 'Alimentación consciente en 7 días', descripcion: 'Curso de prueba.',
+      palabras_clave: ['hambre'], fecha_inicio: keyOf(sumar(-5)), fecha_fin: keyOf(sumar(20)),
       modalidad: 'En línea', cupo_maximo: 12, estado: 'Publicado', creada_en: '2026-11-01T10:00:00',
       tipo_programa: 'Curso', numero_sesiones: 4, hora_inicio: '09:00:00', ponente: null,
       precio_centavos: 0, sede: null, inscritas: 1, solicitudes: 1, actividades: 3,
       calendario: [{ fecha: keyOf(dos), hora: '09:00:00', modalidad: 'En línea', sede: null }],
+    }, {
+      id_taller: 2, nombre: 'Historial cerrado', estado: 'Cerrado', solicitudes: 5, actividades: 1,
     }],
     moderacion: { pendientes: 0 },
   }
@@ -121,6 +124,11 @@ async function run() {
     await page.route(u => u.href.startsWith(AGENDA + '/api/agenda/franjas'), r => r.fulfill(json(data.franjas)))
     await page.route(u => u.href.startsWith(API + '/api/v1/actividades/calendario'), r => r.fulfill(json(data.sesiones)))
     await page.route(u => u.href.startsWith(API + '/api/v1/workshops'), r => r.fulfill(json(data.talleres)))
+    await page.route(u => /\/api\/v1\/workshops\/1(?:\?|$)/.test(u.href), r => r.fulfill(json({
+      ...data.talleres[0], actividades: [], participantes: [], solicitudes: [], reservas_pago: [],
+      calendario: [{ fecha: data.dos, hora: '09:00:00', modalidad: 'En línea',
+        enlace: data.sesiones.sesiones[0].enlace }],
+    })))
     await page.route(u => u.href.startsWith(API + '/api/foro/moderacion/resumen'), r => r.fulfill(json(data.moderacion)))
 
     // Acceso real con la cuenta de la especialista local.
@@ -140,6 +148,7 @@ async function run() {
     await leyenda.getByText('Cita por aceptar', { exact: true }).waitFor()
     await leyenda.getByText('Cita agendada', { exact: true }).waitFor()
     await leyenda.getByText('Sesión de actividad', { exact: true }).waitFor()
+    assert.equal(await leyenda.getByText('Psicología', { exact: true }).count(), 0, 'sin psicología en la leyenda')
     assert.ok(await calendario.locator('button[aria-pressed]').count() >= 35, 'la rejilla tiene semanas completas')
     assert.ok(await calendario.getByRole('button', { name: 'Hoy', exact: true }).count() === 1, 'botón Hoy')
 
@@ -183,15 +192,35 @@ async function run() {
     // 6. Reagenda del paciente y fallo de Meet en su día.
     const tresLabel = await longDate(page, data.tres)
     const celdaTres = calendario.locator(`button[aria-label^="${tresLabel}"]`)
+    assert.match(await celdaTres.getAttribute('aria-label'), /0 citas/, 'sin cita de psicología')
     assert.match(await celdaTres.getAttribute('aria-label'), /2 pendientes/, 'reagenda y Meet')
     await celdaTres.click()
+    assert.equal(await detalle.getByText('Psicología oculta').count(), 0, 'sin cita de psicología en el detalle')
     await detalle.getByText('El paciente pide reagendar la cita', { exact: true }).waitFor()
     await detalle.getByText('No se pudo preparar Meet', { exact: true }).waitFor()
     await detalle.getByText('Iolao Antonio Orozco Navarro').first().waitFor()
 
-    // 7. «Ver en Agenda y Citas» lleva a la agenda de la especialista.
+    // 7. «Ver en Agenda y Citas» lleva a la agenda con la misma rejilla del Inicio.
     await calendario.locator('button.nura-btn').filter({ hasText: 'Ver en Agenda y Citas' }).click()
-    await page.getByRole('group', { name: 'Secciones de Agenda y Citas' }).waitFor()
+    const secciones = page.getByRole('group', { name: 'Secciones de Agenda y Citas' })
+    await secciones.waitFor()
+    const agendaCitas = page.getByRole('region', { name: 'Calendario de citas y actividades' })
+    await agendaCitas.waitFor()
+    assert.ok(await agendaCitas.locator('button[aria-pressed]').count() >= 35, 'rejilla compartida en Citas')
+    const celdaAgenda = agendaCitas.locator('button[aria-pressed]').first()
+    assert.equal(await celdaAgenda.evaluate(el => getComputedStyle(el).minHeight), '76px', 'celdas del Inicio')
+    const leyendaAgenda = agendaCitas.getByRole('list', { name: 'Leyenda', exact: true })
+    assert.equal(await leyendaAgenda.count(), 1, 'leyenda compartida en Citas')
+    const fondo = async etiqueta => leyendaAgenda.locator('li', { hasText: etiqueta }).locator('i')
+      .evaluate(el => getComputedStyle(el).backgroundColor)
+    assert.equal(await fondo('Cita agendada'), 'rgb(216, 185, 238)', 'confirmada en lila suave')
+    assert.equal(await fondo('Cita por aceptar'), 'rgb(142, 107, 194)', 'por aceptar en lila oscuro')
+    await secciones.getByRole('button', { name: 'Mi disponibilidad', exact: true }).click()
+    const agendaDisponibilidad = page.getByRole('region', { name: 'Calendario de disponibilidad' })
+    await agendaDisponibilidad.waitFor()
+    assert.ok(await agendaDisponibilidad.locator('button[aria-pressed]').count() >= 35, 'rejilla en Mi disponibilidad')
+    assert.equal(await agendaDisponibilidad.getByRole('list', { name: 'Leyenda', exact: true }).count(), 1)
+    await agendaDisponibilidad.getByText('Disponibilidad guardada', { exact: true }).waitFor()
 
     // 8. La navegación de meses conserva la rejilla.
     await menu.getByRole('button', { name: 'Inicio', exact: true }).click()
@@ -204,7 +233,44 @@ async function run() {
     await calendario.getByRole('button', { name: 'Mes anterior' }).click()
     assert.equal(await titulo.innerText(), mesActual, 'vuelve al mes actual')
 
-    // 9. Sin errores ni desbordamiento horizontal en móvil.
+    // 9. Los clics del Inicio abren el detalle: sesión, fecha y cita.
+    await menu.getByRole('button', { name: 'Inicio', exact: true }).click()
+    await calendario.waitFor()
+    await celdaDos.click()
+    await detalle.getByRole('button', { name: 'Alimentación consciente en 7 días', exact: true }).click()
+    await page.getByRole('heading', { name: 'Alimentación consciente en 7 días', exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Volver a actividades', exact: true }).click()
+    await menu.getByRole('button', { name: 'Inicio', exact: true }).click()
+    await calendario.waitFor()
+    const inicioLabel = await longDate(page, data.talleres[0].fecha_inicio)
+    await calendario.locator(`button[aria-label^="${inicioLabel}"]`).click()
+    await detalle.getByRole('button', { name: `Inicio de ${data.talleres[0].nombre}`, exact: true }).click()
+    await page.getByRole('heading', { name: 'Alimentación consciente en 7 días', exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Volver a actividades', exact: true }).click()
+    await menu.getByRole('button', { name: 'Inicio', exact: true }).click()
+    await calendario.waitFor()
+    await celdaManana.click()
+    await detalle.getByRole('button', { name: 'Consulta virtual', exact: true }).click()
+    await page.getByRole('heading', { name: 'Mariana López' }).waitFor()
+    await page.getByRole('button', { name: 'Cerrar detalles' }).click()
+    await menu.getByRole('button', { name: 'Inicio', exact: true }).click()
+    await calendario.waitFor()
+
+    // 10. El formulario muestra sesiones para cualquier modalidad y genera un enlace demo.
+    await menu.getByRole('button', { name: 'Actividades', exact: true }).click()
+    await page.getByRole('button', { name: 'Crear actividad', exact: true }).click()
+    await page.getByText('Fechas y sesiones', { exact: true }).waitFor()
+    const enlaceDemo = await page.locator('input[type="url"]').first().inputValue()
+    assert.match(enlaceDemo, /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/)
+    await page.locator('#taller-modalidad').selectOption('Presencial')
+    await page.getByLabel('Sede o dirección').waitFor()
+    await page.locator('#taller-modalidad').selectOption('En línea y presencial')
+    assert.equal(await page.locator('#sesion-fecha-0').count(), 1, 'la subforma sigue visible en mixta')
+    await page.getByRole('button', { name: 'Cancelar', exact: true }).click()
+    await menu.getByRole('button', { name: 'Inicio', exact: true }).click()
+    await calendario.waitFor()
+
+    // 11. Sin errores ni desbordamiento horizontal en móvil.
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 })
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
@@ -212,7 +278,7 @@ async function run() {
     }
     assert.deepEqual(errores, [], `errores de página: ${errores.join(' | ')}`)
 
-    console.log('calendarioProfesional.browser: OK (9 grupos de comprobaciones)')
+    console.log('calendarioProfesional.browser: OK (11 grupos de comprobaciones)')
   } finally {
     await browser.close()
   }

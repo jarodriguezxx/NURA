@@ -24,8 +24,8 @@ export function useActivitySessions(token, start, end) {
       if (requesting) return
       requesting = true
       try {
-        const { sesiones } = await activityCalendar(token, start, end)
-        if (active) setResult({ start, end, sessions: sesiones })
+        const { sesiones, fichas } = await activityCalendar(token, start, end)
+        if (active) setResult({ start, end, sessions: sesiones, fichas: fichas || [] })
       } catch {
         if (active) setResult({ start, end, error: 'No pudimos consultar las sesiones de actividades.' })
       } finally {
@@ -52,7 +52,13 @@ export function useActivitySessions(token, start, end) {
     day.push(session)
     byDate.set(session.fecha, day)
   }
-  return { byDate, error: current?.error, loading: !current }
+  const fichasByDate = new Map()
+  for (const ficha of current?.fichas || []) {
+    const day = fichasByDate.get(ficha.fecha) || []
+    day.push(ficha)
+    fichasByDate.set(ficha.fecha, day)
+  }
+  return { byDate, fichasByDate, error: current?.error, loading: !current }
 }
 
 export function safeLink(value) {

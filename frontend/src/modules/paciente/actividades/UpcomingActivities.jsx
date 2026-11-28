@@ -6,6 +6,7 @@ import { precioActividad } from '../../../components/precioActividad.js'
 import PagoActividad from './PagoActividad.jsx'
 import VistaPreviaCurso from '../../../components/VistaPreviaCurso.jsx'
 import { applyToActivity, upcomingActivities } from '../../../services/actividades.js'
+import { etiquetaAbrirActividad } from './actividadesTexto.js'
 
 const states = {
   Pendiente: 'Solicitud en revisión',
@@ -176,7 +177,7 @@ export default function UpcomingActivities({ token, profile, onMyActivities }) {
             <h2 className="text-xl font-medium text-ink">{item.nombre}</h2>
             <p className="line-clamp-3 break-words text-sm text-muted">{item.descripcion || 'Conoce más sobre esta experiencia de Flor de higo.'}</p>
             <ActivityInfo activity={item} />
-            <button type="button" id={'upcoming-open-' + item.id} className={actionLink + ' mt-auto'} onClick={() => { setSelectedId(item.id); setError(''); setNotice('') }}>Ver actividad<IconArrowRight size={17} aria-hidden /></button>
+            <button type="button" id={'upcoming-open-' + item.id} className={actionLink + ' mt-auto'} onClick={() => { setSelectedId(item.id); setError(''); setNotice('') }}>{etiquetaAbrirActividad(item.tipo_programa)}<IconArrowRight size={17} aria-hidden /></button>
           </article>
         ))}
       </div>

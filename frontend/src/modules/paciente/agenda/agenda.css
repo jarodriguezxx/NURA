@@ -22,10 +22,8 @@
 .agenda-day-number.is-today { color: white; background: #617223; }
 .agenda-event { display: flex; min-width: 0; align-items: center; gap: 3px; border-radius: 5px; padding: 4px 3px; color: #53651c; background: #edf2df; font-size: 9px; line-height: 1.3; }
 .agenda-event > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.agenda-event.psicologia { color: #7a426e; background: #f2e7ef; }
 .agenda-dot { display: inline-block; width: 7px; height: 7px; flex-shrink: 0; border-radius: 50%; background: currentColor; }
 .agenda-dot.nutricion { background: #617223; }
-.agenda-dot.psicologia { background: #934d7e; }
 .agenda-more { font-size: 10px; color: #766c72; text-align: center; }
 .agenda-legend { display: flex; flex-wrap: wrap; gap: 22px; padding: 20px; color: #766c72; font-size: 12px; }
 .agenda-legend > span { display: inline-flex; align-items: center; gap: 8px; }
@@ -251,13 +249,11 @@
 .patient-agenda .agenda-day-number { font-weight: 600; }
 .patient-agenda .agenda-day-number.is-today { background: #581e4b; color: #fff; }
 .patient-agenda .agenda-day .agenda-event { background: #f7faed; color: #34420f; }
-.patient-agenda .agenda-day .agenda-event.psicologia { background: #f7effc; color: #522b79; }
 .agenda-event-kind { flex: 0 0 auto; font-size: 9px; font-weight: 800; }
 .agenda-day-counts { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
 .agenda-day-count { border-radius: 4px; padding: 2px 3px; background: #ffffffd9; color: #302938; font-size: 9px; font-weight: 700; line-height: 1.3; }
 .agenda-color-key { width: 14px; height: 14px; flex-shrink: 0; border: 1px solid #66596655; border-radius: 3px; }
 .agenda-color-key.nutricion { background: #c7dd8b; }
-.agenda-color-key.psicologia { background: #d8b9ee; }
 .agenda-color-key.actividad { background: #b4d2f4; }
 .agenda-color-key.disponibilidad { background: #95ccbb; }
 .agenda-calendar-color-help { margin: 0; padding: 0 20px 16px; color: #66515f; font-size: 12px; line-height: 1.5; }
@@ -304,7 +300,6 @@
 .dark .patient-agenda .agenda-status.pending { background: #493719; color: #f1d08e; }
 .dark .patient-agenda .agenda-status.cancelled { background: #403a43; color: #c7bdc5; }
 .dark .patient-agenda .agenda-event { background: #354126; color: #d4e3a5; }
-.dark .patient-agenda .agenda-event.psicologia { background: #422b40; color: #e6c6dd; }
 .dark .patient-agenda .agenda-day-count { background: #403a43; color: #e6dfe5; }
 .dark .patient-agenda .agenda-notice { background: #354126; color: #d4e3a5; }
 .dark .agenda-dialog { border-color: #49414b; background: #2a2330; color: #ece6f0; }
