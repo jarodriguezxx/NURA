@@ -71,7 +71,7 @@ export default function CalendarioRejilla({
         const fuera = date.getMonth() !== month.getMonth()
         return <button key={key} type="button" aria-pressed={selected === key} aria-current={key === today ? 'date' : undefined}
           aria-label={labelFor ? labelFor({ key, date, counts, total }) : `${longDate(key)} de ${date.getFullYear()}`}
-          onClick={() => onSelectDay(key)}
+          onClick={event => onSelectDay(key, event)}
           className={`flex min-h-[76px] flex-col items-center gap-1 rounded-2xl border px-1 pb-1.5 pt-1.5 transition-colors ${fuera && !total ? 'opacity-40' : ''} ${selected === key ? 'border-[#581E4B] bg-lila-100 ring-2 ring-inset ring-[#581E4B] dark:bg-[#3a2f4d]' : 'border-transparent hover:ring-2 hover:ring-inset hover:ring-[#65515F]'}`}>
           <span className={`grid size-8 place-items-center rounded-full text-sm font-semibold ${key === today ? 'bg-[#581E4B] text-white' : 'text-ink dark:text-[#f1e6ee]'}`}>
             {date.getDate()}

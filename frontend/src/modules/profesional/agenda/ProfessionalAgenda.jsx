@@ -15,6 +15,8 @@ import {
   statusLabel, todayKey, latestRejectedReschedules, rescheduleRejectionMessage,
 } from '../../paciente/agenda/agendaModel.js'
 import AgendaActivitySessions, { useActivitySessions, useAgendaRefresh } from '../../../components/AgendaActivitySessions.jsx'
+import { zoneDayKey } from '../../paciente/inicio/inicioModel.js'
+import DetalleDiaMovil, { usePanelDia } from '../../../components/DetalleDiaMovil.jsx'
 import CalendarioRejilla, { CalendarioLeyenda, dotDisponibilidad, dotSesion } from '../../../components/CalendarioRejilla.jsx'
 import { CounterproposalForm, SlotForm } from './AgendaForms.jsx'
 import '../../paciente/agenda/agenda.css'
@@ -212,6 +214,7 @@ export function estadoPill(estado) {
 }
 
 export default function ProfessionalAgenda({ citas, token, zone, rol = '', loading, error, onRefresh, onOpenRecord, citaInicial = null }) {
+  const dayPanel = usePanelDia()
   const citasCalendario = citasParaCalendario(citas, [], rol)
   const today = zone ? todayKey(zone) : dateKey(new Date())
   const [month, setMonth] = useState(() => { const value = parseDate(today); return new Date(value.getFullYear(), value.getMonth(), 1) })
@@ -734,6 +737,12 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
     day.push(slot)
     slotsByDate.set(key, day)
   }
+  const dayPendingGroups = [
+    ['solicitudes', requestTasks, 'Solicitudes por responder', 'solicitud_vence'],
+    ['reagendas', reagendaTasks, 'Cambios de horario por responder', 'solicitud_vence'],
+    ['comprobantes', paymentTasks, 'Comprobantes por revisar', 'pago_vence'],
+  ].map(([id, items, label, deadline]) => ({ id, label, count: items.filter(item => zoneDayKey(item[deadline], zone) === selectedDate).length }))
+    .filter(group => group.count > 0)
   const selectedDayAppointments = appointmentsByDate.get(selectedDate) || []
   const selectedSlots = slotsByDate.get(selectedDate) || []
   const savedDates = new Set((franjasLoading || franjasError ? [] : franjas).map(franja => franja.fecha))
@@ -781,7 +790,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
       aria-label={showingAppointments ? 'Citas de la especialista' : 'Mi disponibilidad'} className="space-y-5">
       {showingAppointments && <section className="rounded-[20px] border border-[#E5DCE2] bg-[#FBF8FA] px-4 py-2.5" aria-labelledby="pending-tasks-title">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <p id="pending-tasks-title" className="text-sm text-[#40373C]">{hasPending
+          <p id="pending-tasks-title" tabIndex={-1} className="text-sm text-[#40373C]">{hasPending
             ? <strong className="font-serif text-lg text-[#581E4B]">Por revisar</strong>
             : <><strong>Estás al día.</strong> No hay solicitudes ni pagos por revisar.</>}</p>
           {pendingCategories.filter(([, count]) => count > 0).map(([id, count, singular, plural]) =>
@@ -902,7 +911,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
               onClick={() => selectDay(dateKey(new Date(month.getFullYear(), month.getMonth() + 1, 1)))}><IconChevronRight size={20} /></button>
             <button type="button" className="agenda-today" onClick={() => selectDay(today)}>Hoy</button>
           </div>
-          <CalendarioRejilla month={month} today={today} selected={selectedDate} onSelectDay={selectDay}
+          <CalendarioRejilla month={month} today={today} selected={selectedDate} onSelectDay={(key, event) => { selectDay(key); dayPanel.show(event.currentTarget) }}
             porDia={calendarIndex}
             citaDots={cita => cita.estado === 'pendiente' ? 'bg-lila-700' : 'bg-lila-200'}
             labelFor={({ date, counts: c }) => {
@@ -919,8 +928,9 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
             { color: dotDisponibilidad, label: 'Disponibilidad guardada' },
           ]} />
         </section>
+        <DetalleDiaMovil panel={dayPanel} title={new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }).format(parseDate(selectedDate))} contextClassName="professional-dark-theme">
         <aside className={card + ' grid min-w-0 gap-4'} aria-label="Detalle del día seleccionado">
-          <h2 className="font-serif text-2xl font-semibold capitalize text-[#581E4B]" aria-live="polite">
+          <h2 className="day-sheet-inline-title font-serif text-2xl font-semibold capitalize text-[#581E4B]" aria-live="polite">
             {new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }).format(parseDate(selectedDate))}
           </h2>
           {showingAppointments ? <>
@@ -938,7 +948,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
                   <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                     {cita.conferencia_lista && new Date(cita.fin_utc).getTime() > agendaNow && <OpenMeet cita={cita} token={token} className={primary} />}
                     <button type="button" className="min-h-10 text-sm font-semibold text-[#581E4B] underline"
-                      onClick={() => { setActionError(''); setDetailsId(cita.id_cita) }}>Ver detalles</button>
+                      onClick={() => { dayPanel.hide(); setActionError(''); setDetailsId(cita.id_cita) }}>Ver detalles</button>
                   </div>
                 </li>)}</ul> : <>
                 <p className="text-sm text-[#766C72]">Sin citas para este día.</p>
@@ -946,6 +956,18 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
                   onClick={() => selectDay(appointmentDate(nextAppointment))}>Ver siguiente cita</button>}
               </>}
             </section>
+            {dayPendingGroups.length > 0 && <section aria-label="Pendientes del día" className="space-y-2">
+              <h3 className="ui-heading font-semibold">Pendientes</h3>
+              {dayPendingGroups.map(group => <button key={group.id} type="button" className={secondary + ' w-full justify-between gap-2'} onClick={() => {
+                dayPanel.hide()
+                setPendingView(group.id)
+                requestAnimationFrame(() => {
+                  const heading = document.getElementById('pending-tasks-title')
+                  heading?.focus({ preventScroll: true })
+                  heading?.scrollIntoView({ block: 'start' })
+                })
+              }}><span>{group.label}</span><strong>{group.count}</strong></button>)}
+            </section>}
             <AgendaActivitySessions sessions={activitySessions.byDate.get(selectedDate) || []} error={activitySessions.error}
               nextSession={[...activitySessions.byDate.values()].flat().find(session => session.fecha > today)} onSelectDate={selectDay} />
             <button type="button" className={secondary + ' gap-2'} onClick={() => {
@@ -998,19 +1020,20 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
                   <span className={franja.reservable ? pill : pillLavanda}>{franja.reservable ? 'Reservable' : 'No reservable'}</span>
                   {franja.cambio_pendiente && <span className={pillLavanda}>Cambio en curso</span>}
                   <button type="button" className="text-sm font-semibold text-[#581E4B] underline" disabled={changeLoading}
-                    onClick={event => openChange(franja, event)}>{franja.cambio_pendiente ? 'Ver cambio' : 'Cambiar horario'}</button>
+                    onClick={event => { dayPanel.hide(); openChange(franja, event) }}>{franja.cambio_pendiente ? 'Ver cambio' : 'Cambiar horario'}</button>
                   {!franja.cambio_pendiente && <button type="button" className="text-sm font-semibold text-[#A02C41] underline"
-                    onClick={event => askDeleteAvailability(franja, event)}>Eliminar franja</button>}
+                    onClick={event => { dayPanel.hide(); askDeleteAvailability(franja, event) }}>Eliminar franja</button>}
                 </li>)}
               </ul> : <p className="mt-2 text-sm text-[#766C72]">No hay franjas guardadas para este día.</p>)}
             </section>
             {availabilityNotice && <p role="status" className="text-sm text-[#53651C]">{availabilityNotice}</p>}
             {actionError && !changeForm && !deleteCandidate && <p role="alert" className="text-sm text-[#A02C41]">{actionError}</p>}
-            <button type="button" className={secondary + ' gap-2'} onClick={defineAvailabilityForDay}>
+            <button type="button" className={secondary + ' gap-2'} onClick={() => { dayPanel.hide(); defineAvailabilityForDay() }}>
               <IconPlus size={16} aria-hidden="true" />Agregar horario para este día
             </button>
           </>}
         </aside>
+        </DetalleDiaMovil>
       </div>
     </section>}
 

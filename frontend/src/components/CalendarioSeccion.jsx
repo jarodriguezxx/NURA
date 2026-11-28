@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react'
 import { IconArrowRight, IconChevronLeft, IconChevronRight } from '@tabler/icons-react'
 import { calendarDays, dateKey, parseDate, sortedAppointments, todayKey } from '../modules/paciente/agenda/agendaModel.js'
 import { safeLink } from './AgendaActivitySessions.jsx'
+import DetalleDiaMovil, { usePanelDia } from './DetalleDiaMovil.jsx'
 import CalendarioRejilla, { CalendarioLeyenda, longDate } from './CalendarioRejilla.jsx'
 
 // Cascarón visual compartido del calendario de solo lectura (paciente y especialista).
@@ -109,6 +110,7 @@ export default function CalendarioSeccion({
   emptyText = 'No tienes citas, sesiones ni fechas de actividades este día.',
   proxima = null, footer = null,
 }) {
+  const panel = usePanelDia()
   const day = index.get(selected) || { citas: [], sesiones: [], fichas: [], fechas: [], pendientes: [] }
   const dayCitas = sortedAppointments(day.citas)
   const counts = {
@@ -156,12 +158,13 @@ export default function CalendarioSeccion({
           Selecciona un día para ver el detalle. Cada barra representa un evento o pendiente según su categoría.
         </p>
         <CalendarioRejilla month={month} today={today} selected={selected}
-          onSelectDay={onSelectDay} porDia={index} citaDots={citaDots}
+          onSelectDay={(key, event) => { onSelectDay(key); panel.show(event.currentTarget) }} porDia={index} citaDots={citaDots}
           labelFor={({ key, date, counts: c }) => `${longDate(key)} de ${date.getFullYear()}, ${c.citas} ${c.citas === 1 ? 'cita' : 'citas'}, ${c.sesiones} ${c.sesiones === 1 ? 'sesión' : 'sesiones'} de actividades${c.fichas ? `, ${c.fichas} ${c.fichas === 1 ? 'ficha abierta' : 'fichas abiertas'}` : ''}, ${c.fechas} ${c.fechas === 1 ? 'fecha de actividad' : 'fechas de actividades'}${c.pendientes ? `, ${c.pendientes} pendiente${c.pendientes === 1 ? '' : 's'}` : ''}`} />
       </div>
 
+      <DetalleDiaMovil panel={panel} title={longDate(selected)}>
       <aside className="rounded-[22px] border border-line bg-white/70 p-4 dark:border-white/10 dark:bg-[#2a2330]" aria-label="Detalle del día seleccionado">
-        <h4 className={blockTitle + ' capitalize'}>{longDate(selected)}</h4>
+        <h4 className={blockTitle + ' day-sheet-inline-title capitalize'}>{longDate(selected)}</h4>
         <p role="status" className={muted + ' mt-1'}>
           {counts.citas || counts.sesiones || counts.fichas || counts.fechas || counts.pendientes
             ? `${counts.citas} ${counts.citas === 1 ? 'cita' : 'citas'} · ${counts.sesiones} ${counts.sesiones === 1 ? 'sesión' : 'sesiones'}${counts.fichas ? ` · ${counts.fichas} ${counts.fichas === 1 ? 'ficha abierta' : 'fichas abiertas'}` : ''} · ${counts.fechas} ${counts.fechas === 1 ? 'fecha de actividad' : 'fechas de actividades'}${counts.pendientes ? ` · ${counts.pendientes} ${counts.pendientes === 1 ? 'pendiente' : 'pendientes'}` : ''}`
@@ -200,6 +203,7 @@ export default function CalendarioSeccion({
           {footer.label} <IconArrowRight size={16} aria-hidden="true" />
         </button>}
       </aside>
+      </DetalleDiaMovil>
     </div>}
   </section>
 }
