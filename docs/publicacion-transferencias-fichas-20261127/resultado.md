@@ -1,0 +1,10 @@
+# Verificación y publicación
+Fuentes: 778548f (Carlo) y 78465d7 (AntonioON117), conservados con su autoría. Transferencias persistentes en Perfil, snapshots por reserva, panel profesional, calendario común, vigencia de actividades y fechas de apertura de fichas. No se ejecutó el sembrador de ejemplos.
+
+Se completó la aplicación de 031 en los dos preparadores de pruebas (preparar_base_test.py y actividades_smoke_test.py): la integración de calendario ya consulta activada_en y el esquema temporal anterior carecía de esa columna. Sin cambios adicionales en comportamiento de producto.
+
+Comprobaciones: lint/build PASS (aviso heredado de bundle >500 kB); 60 pruebas Node PASS; Perfil 16, Cursos 37 y Agenda 7 pruebas Python con PostgreSQL temporal PASS; actividades_smoke_test y smoke de autenticación/cookie/restauración/revocación/JWT/CORS PASS. Edge con APIs simuladas, paciente/nutrióloga a 390/1440: actividades, pestañas, recarga, enlaces antiguos, filtros por tipo y ausencia de errores/desbordamiento PASS (4 recorridos). No se crearon correos, reuniones, pagos ni registros de pacientes reales durante las pruebas.
+
+Neon: snapshot HTTPS completo de auth_db (32 tablas) y schedule_db_prueba (13 tablas), restaurados en bases locales desechables y comparados, incluyendo restricciones, funciones y triggers. Ensayo de migraciones conservando datos anteriores PASS. Aplicadas 030_datos_bancarios_transferencia/031_fichas_activacion en auth_db y 025_schedule_datos_bancarios en la agenda activa: bloqueo breve, comparación atómica de filas excluyendo solo columnas nuevas. Cuenta bancaria existente de configuración Agenda conservada en la única nutrióloga activa, sin sobrescribir cuentas ya persistidas. No se copió la base local ni se activaron emisores locales. Respaldos/proofs/configuración fuera de Git.
+
+Destino: Producción del proyecto nura, equipo nura-f83c, dominio nura-phi-orcin.vercel.app. Los intentos del colaborador están BLOCKED; publicar la versión revisada desde propietario, comprobar READY, dominio y APIs. Sin tocar main ni cambiar autores.

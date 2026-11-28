@@ -41,7 +41,7 @@ def run():
                               "013_talleres_comentarios.sql", "014_talleres_orden.sql", "017_actividades_tipo_cupos.sql",
                               "018_actividades_costo_acceso.sql", "019_actividades_reserva_pago.sql", "020_actividades_comprobantes.sql",
                               "021_taller_dossier.sql", "025_actividades_fechas_pago.sql",
-                              "030_datos_bancarios_transferencia.sql"):
+                              "030_datos_bancarios_transferencia.sql", "031_fichas_activacion.sql"):
                 conn.execute((BASE / "migrations" / migration).read_text(encoding="utf-8"))
             conn.execute(
                 "INSERT INTO cuenta_transferencia_especialista (id_especialista,banco,titular,clabe) "
