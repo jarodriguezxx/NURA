@@ -316,4 +316,7 @@ las actividades cerradas; no se borra ni se cambia ninguna inscripción.
 - En los pendientes del Inicio de la paciente se conserva clicable solo el título; se
   quita el botón inferior («Registrar un momento» / «Ver en Agenda») que repetía el
   mismo destino. El botón general «Ver en Agenda» del pie del calendario se mantiene.
+- El Inicio de la profesional habla de «actividades» en lugar de «cursos»: etiqueta
+  «TUS ACTIVIDADES», conteo «n actividad/actividades para administrar», botón
+  «Administrar actividades», nota de PostgreSQL y descripción del calendario.
 
