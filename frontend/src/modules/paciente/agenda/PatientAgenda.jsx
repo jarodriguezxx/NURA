@@ -7,8 +7,8 @@ import {
 } from '@tabler/icons-react'
 import {
   appointmentDate, appointmentEnd, appointmentTime, bookingDateError, calendarDays,
-  canCancelAppointment, canRequestReschedule, dateKey, displayDeadline, isUpcoming, isWorkflowWithinThreeDays,
-  parseDate, sortedAppointments, specialtyLabel, specialtyType,
+  canCancelAppointment, canRequestReschedule, citasParaCalendario, dateKey, displayDeadline,
+  isUpcoming, isWorkflowWithinThreeDays, parseDate, sortedAppointments, specialtyLabel, specialtyType,
   statusLabel, todayKey, latestRejectedReschedules, rescheduleRejectionMessage,
 } from './agendaModel.js'
 import {
@@ -17,6 +17,11 @@ import {
   listCounterproposals, listReagendas, listSlots, uploadAppointmentReceipt, virtualAccess,
 } from '../../../services/agenda.js'
 import AgendaActivitySessions, { useActivitySessions, useAgendaRefresh } from '../../../components/AgendaActivitySessions.jsx'
+import CalendarioRejilla, {
+  CalendarioLeyenda, dotDisponibilidad, dotSesion,
+} from '../../../components/CalendarioRejilla.jsx'
+import DetalleDiaMovil, { usePanelDia } from '../../../components/DetalleDiaMovil.jsx'
+import { actionableChanges, actionablePayments } from '../inicio/inicioModel.js'
 import TimePicker from './TimePicker.jsx'
 import './agenda.css'
 
@@ -112,6 +117,16 @@ function PaymentPanel({ appointment, token, onRefresh }) {
       {payment.comprobante_motivo && <p className="agenda-field-hint">Motivo: {payment.comprobante_motivo}</p>}
       {payment.transferencia && <>
         {transferenciaDemo && <p className="agenda-muted">Datos de prueba · No realices transferencias con estos datos.</p>}
+        {payment.transferencia.datos_cambiaron && (
+          <p className="agenda-form-error" role="alert">
+            La cuenta cambió después de generar esta reserva. Esta reserva conserva los datos que se emitieron para ella; usa exactamente la cuenta mostrada aquí o confirma con la nutrióloga antes de transferir.
+          </p>
+        )}
+        {payment.transferencia.sin_snapshot && (
+          <p className="agenda-form-error" role="alert">
+            Esta reserva no conserva una copia verificable de los datos emitidos originalmente. Los datos mostrados pueden ser actuales; confirma la cuenta con la nutrióloga antes de transferir.
+          </p>
+        )}
         <dl className="agenda-transfer-details">
         <div><dt>Banco</dt><dd>{payment.transferencia.banco}</dd></div>
         <div><dt>Titular</dt><dd>{payment.transferencia.titular}</dd></div>
@@ -304,6 +319,7 @@ function BookingForm({ specialists, initialDate, initialSpecialist, token, zone,
 
 export default function PatientAgenda({ appointments, specialists, token, zone, loading, error, onRefresh, onBook, dialog, onDialog }) {
   const today = zone ? todayKey(zone) : dateKey(new Date())
+  const dayPanel = usePanelDia()
   const [month, setMonth] = useState(() => { const date = parseDate(today); return new Date(date.getFullYear(), date.getMonth(), 1) })
   const [view, setView] = useState('Calendario')
   const [availabilityChoice, setAvailabilityChoice] = useState('')
@@ -362,6 +378,8 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
   const recentReagendas = reagendas.filter(isRecentWorkflow)
   const pendingChanges = recentCounterproposals.filter(item => item.estado === 'pendiente' && !expiredRequest(item)).length
     + recentReagendas.filter(item => item.solicitante === 'especialista' && item.estado === 'pendiente' && !expiredRequest(item)).length
+  const dayTasks = [...actionablePayments(appointments, zone), ...actionableChanges(counterproposals, reagendas, zone)]
+    .filter(item => item.fecha === selectedDate)
   const rejectedChanges = latestRejectedReschedules(reagendas)
   const current = appointments.find(item => item.id_cita === dialog?.id)
   const selected = current || (detail?.id_cita === dialog?.id ? detail : null)
@@ -378,6 +396,20 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
   const availabilityKey = `${availabilitySpecialist}:${monthStart}:${zone}`
   const availability = availableDays?.key === availabilityKey ? availableDays : null
   const selectedAvailable = availability?.days?.get(selectedDate) || 0
+
+  // Índice de la rejilla compartida con el Inicio: mismas barras y selección,
+  // con los colores de especialidad que ya usaba esta agenda.
+  const calendarIndex = new Map()
+  const citasCalendario = citasParaCalendario(ordered, specialists)
+  for (const date of days) {
+    const key = dateKey(date)
+    const citas = citasCalendario.filter(item => appointmentDate(item) === key && item.estado !== 'cancelada')
+    const sesiones = activitySessions.byDate.get(key) || []
+    const disponibilidad = availability?.days?.get(key) || 0
+    if (citas.length || sesiones.length || disponibilidad) {
+      calendarIndex.set(key, { citas, sesiones, disponibilidad: Array(disponibilidad).fill(true) })
+    }
+  }
 
   useEffect(() => {
     if (!zone || !availabilitySpecialist) return
@@ -512,7 +544,7 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
     {loading && <p role="status" className="agenda-muted">Cargando tus citas…</p>}
     {error && <p role="alert" className="agenda-form-error">{error} <button className="agenda-text-button" onClick={onRefresh}>Volver a intentar</button></p>}
     {!zone && <p role="alert" className="agenda-form-error">Tu navegador no informó una zona horaria IANA. Configúrala para usar la agenda.</p>}
-    {!loading && !error && <><p className="agenda-demo-note">Se muestran hasta 100 citas más recientes; puede haber anteriores. Esto no es un expediente clínico.</p>
+    {!loading && !error && <>
     {(pendingPayments.length > 0 || pendingChanges > 0) && <section className="agenda-card agenda-attention" aria-labelledby="agenda-attention-title">
       <h2 id="agenda-attention-title">Por revisar</h2>
       {pendingPayments.map(item => <div className="agenda-attention-row" key={item.id_cita}>
@@ -555,31 +587,16 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
             </select>
           </label>}
           {availability?.error && <p className="agenda-muted" role="status">{availability.error}</p>}
-          <div className="agenda-weekdays" aria-hidden="true">{['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(day => <span key={day}>{day}</span>)}</div>
-          <div className="agenda-grid">{days.map(date => {
-            const key = dateKey(date)
-            const events = ordered.filter(item => appointmentDate(item) === key && item.estado !== 'cancelada')
-            const activities = activitySessions.byDate.get(key) || []
-            const available = availability?.days?.get(key) || 0
-            const dayColors = [...new Set(events.map(item => category(item, specialists)))].map(kind => ({ psicologia: '#D8B9EE', nutricion: '#C7DD8B' })[kind] || '#DFD9DF')
-            if (activities.length) dayColors.push('#B4D2F4')
-            if (available) dayColors.push('#95CCBB')
-            const fill = dayColors.length > 1
-              ? `linear-gradient(135deg, ${dayColors.map((color, i) => `${color} ${i * 100 / dayColors.length}% ${(i + 1) * 100 / dayColors.length}%`).join(', ')})`
-              : dayColors[0]
-            const total = events.length + activities.length + available
-            return <button key={key} type="button" aria-pressed={selectedDate === key}
-              aria-label={`${longDate(key)} de ${date.getFullYear()}, ${events.length} citas${activities.length ? `, ${activities.length} sesiones de actividades` : ''}${available ? `, ${available} horarios libres` : ''}`}
-              style={fill ? { '--agenda-day-fill': fill } : undefined}
-              aria-current={key === today ? 'date' : undefined}
-              className={`agenda-day ${fill ? 'has-calendar-content' : ''} ${date.getMonth() !== month.getMonth() ? 'other-month' : ''} ${selectedDate === key ? 'selected-day' : ''}`}
-              onClick={() => moved(key)}>
-              <span className={`agenda-day-number ${key === today ? 'is-today' : ''}`}>{date.getDate()}</span>
-              {total > 0 && <span className="agenda-day-count" aria-hidden="true">{total}</span>}
-            </button>
-          })}</div>
-          <div className="agenda-legend agenda-cell-legend"><span><i className="agenda-color-key nutricion" /> Nutrición</span><span><i className="agenda-color-key psicologia" /> Psicología</span><span><i className="agenda-color-key actividad" />Actividades</span><span><i className="agenda-color-key disponibilidad" />Disponibilidad</span></div>
-          <p className="agenda-calendar-color-help">Los días con varios tipos muestran franjas de color. Selecciona un día para ver el detalle.</p>
+          <CalendarioRejilla month={month} today={today} selected={selectedDate} onSelectDay={(key, event) => { moved(key); dayPanel.show(event.currentTarget) }}
+            porDia={calendarIndex}
+            citaDots={cita => category(cita, specialists) === 'nutricion' ? 'bg-salvia-600' : undefined}
+            labelFor={({ key, date, counts: c }) => `${longDate(key)} de ${date.getFullYear()}, ${c.citas} citas${c.sesiones ? `, ${c.sesiones} sesiones de actividades` : ''}${c.disponibilidad ? `, ${c.disponibilidad} horarios libres` : ''}`} />
+          <CalendarioLeyenda legend={[
+            { color: 'bg-salvia-600', label: 'Nutrición' },
+            { color: dotSesion, label: 'Actividades' },
+            { color: dotDisponibilidad, label: 'Disponibilidad' },
+          ]} />
+          <p className="agenda-calendar-color-help">Cada barra representa un evento según su categoría. Selecciona un día para ver el detalle.</p>
         </> : <div className="agenda-list"><h2>Tus citas</h2>
           {ordered.length ? ordered.map(item => <button key={item.id_cita} className="agenda-list-item" onClick={() => onDialog({ kind: 'details', id: item.id_cita })}>
             <SpecialtyIcon specialty={category(item, specialists)} />
@@ -588,23 +605,47 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
           </button>) : <p className="agenda-muted">Todavía no tienes citas. Elige un momento para comenzar.</p>}
         </div>}
       </section><p className="agenda-calendar-help"><IconCalendarEvent size={18} aria-hidden="true" />Selecciona una fecha para consultar tus citas y actividades.</p></div>
+      <DetalleDiaMovil panel={dayPanel} title={longDate(selectedDate)} className="agenda-sidebar" contextClassName="patient-agenda">
       <aside className="agenda-sidebar" aria-label="Agenda de la fecha seleccionada">
         <section className="agenda-card agenda-selected-date" aria-labelledby="agenda-selected-date-title">
-          <h2 id="agenda-selected-date-title" className="agenda-date-label">{longDate(selectedDate)}</h2>
+          <h2 id="agenda-selected-date-title" className="agenda-date-label day-sheet-inline-title">{longDate(selectedDate)}</h2>
           <p className="agenda-day-summary" role="status">{dayAppointments.length ? `${dayAppointments.length} citas en esta fecha` : 'No tienes citas el día seleccionado.'}</p>
           {dayAppointments.length ? dayAppointments.map(item => <article className="agenda-day-appointment" key={item.id_cita}>
             <div className="agenda-appointment-title"><SpecialtyIcon specialty={category(item, specialists)} /><div><h3>{titleOf(item, specialists)}</h3><p>{specialistOf(item, specialists)?.nombre || 'Especialista no disponible'}</p></div></div>
-            <Status status={item.estado} /><AppointmentFacts appointment={item} />
-            <button type="button" className="agenda-primary agenda-full" onClick={() => onDialog({ kind: 'details', id: item.id_cita })}>Ver detalles</button>
+            <Status status={item.estado} />
+            {dayPanel.mobile
+              ? <p className="day-sheet-appointment-time agenda-muted">{appointmentTime(item)} – {appointmentEnd(item)} · {item.modalidad === 'virtual' ? 'En línea' : 'Presencial'}</p>
+              : <AppointmentFacts appointment={item} />}
+            <button type="button" className="agenda-primary agenda-full" onClick={() => { dayPanel.hide(); onDialog({ kind: 'details', id: item.id_cita }) }}>Ver detalles</button>
           </article>) : null}
           {selectedAvailable > 0 && <p className="mt-3 text-sm font-semibold text-[#53651C]">
             {selectedAvailable} {selectedAvailable === 1 ? 'horario disponible' : 'horarios disponibles'}
           </p>}
+          {dayTasks.length > 0 && <section aria-label="Pendientes del día" className="mt-4 space-y-3">
+            <h3 className="ui-heading font-semibold">Pendientes</h3>
+            {dayTasks.map(item => <article key={`${item.tipo}-${item.id_cita || item.id}`} className="rounded-xl border border-line p-3">
+              <p className="font-semibold">{item.tipo === 'pago' ? 'Comprobante por enviar' : 'Cambio de horario por responder'}</p>
+              {item.vence && <p className="agenda-muted mt-1">Límite: {displayDeadline(item.vence)}</p>}
+              <button type="button" className="agenda-text-button mt-2" onClick={() => {
+                dayPanel.hide()
+                if (item.tipo === 'pago') onDialog({ kind: 'details', id: item.id_cita })
+                else {
+                  if (workflowsRef.current) workflowsRef.current.open = true
+                  requestAnimationFrame(() => {
+                    const heading = document.getElementById('agenda-workflows-title')
+                    heading?.focus({ preventScroll: true })
+                    heading?.scrollIntoView({ block: 'start' })
+                  })
+                }
+              }}>{item.tipo === 'pago' ? 'Ver pago' : 'Revisar cambio'}</button>
+            </article>)}
+          </section>}
           <AgendaActivitySessions sessions={activitySessions.byDate.get(selectedDate) || []} error={activitySessions.error}
             nextSession={[...activitySessions.byDate.values()].flat().find(session => session.fecha > today)} onSelectDate={moved} />
         </section>
 
       </aside>
+      </DetalleDiaMovil>
     </div>
     <section className="agenda-card agenda-workflows" aria-label="Solicitudes y cambios">
       <div className="agenda-workflows-heading">

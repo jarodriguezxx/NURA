@@ -356,6 +356,7 @@ async def aceptar_solicitud(
     id_cita: int,
     identity: Specialist = Depends(specialist_identity),
     db: AsyncSession = Depends(get_db),
+    auth_db: AsyncSession = Depends(get_auth_db),
     reloj=Depends(reloj_aceptacion),
 ):
     """Acepta solo una solicitud propia vigente con vencimiento explícito."""
@@ -382,12 +383,23 @@ async def aceptar_solicitud(
         if fila["precio_centavos"] > 0:
             estado, operacion, preparando = "pendiente_pago", None, None
             vence_pago = ahora + VIGENCIA_PAGO
+            cuenta = (await auth_db.execute(text("""
+                SELECT c.banco, c.titular, c.clabe, c.actualizada_en
+                FROM public.cuenta_transferencia_especialista c
+                WHERE c.id_especialista=:especialista
+            """), {"especialista": identity.specialist_id})).mappings().one_or_none()
             await db.execute(text("""
                 UPDATE public.cita SET estado=:estado, solicitud_vence=NULL,
                     estado_pago='pendiente', pago_vence=:vence,
-                    operacion_meet=NULL, preparando_desde=NULL
+                    operacion_meet=NULL, preparando_desde=NULL,
+                    transferencia_banco=:banco, transferencia_titular=:titular,
+                    transferencia_clabe=:clabe, transferencia_actualizada_en=:actualizada
                 WHERE id_cita=:cita
-            """), {"estado": estado, "vence": vence_pago, "cita": id_cita})
+            """), {"estado": estado, "vence": vence_pago, "cita": id_cita,
+                    "banco": cuenta["banco"] if cuenta else None,
+                    "titular": cuenta["titular"] if cuenta else None,
+                    "clabe": cuenta["clabe"] if cuenta else None,
+                    "actualizada": cuenta["actualizada_en"] if cuenta else None})
             await db.commit()
             return {"id_cita": id_cita, "estado": estado,
                     "precio_centavos": fila["precio_centavos"], "pago_vence": vence_pago}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import BrandLogo from './BrandLogo.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
+import { fetchAvatarUrl } from '../services/perfil.js'
 
 
 
@@ -13,11 +14,30 @@ function BellIcon() {
   )
 }
 
-export default function DashboardLayout({ subtitle, tag, sections, active, onSelect, profile, onProfile, onLogout, status, title, description, headerActions, notifications, contentClassName = '', children }) {
+export default function DashboardLayout({ subtitle, tag, sections, active, onSelect, profile, onProfile, onLogout, token, avatarVersion = 0, status, title, headerActions, notifications, contentClassName = '', children }) {
   const heading = useRef(null)
   const previousSection = useRef(active)
   const menuRef = useRef(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [avatarUrl, setAvatarUrl] = useState(null)
+  const hasAvatar = Boolean(profile.tiene_avatar)
+
+  useEffect(() => {
+    let live = true
+    let url = null
+    setAvatarUrl(null)
+    if (token && hasAvatar) {
+      fetchAvatarUrl(token).then(next => {
+        url = next
+        if (live) setAvatarUrl(next)
+        else if (next) URL.revokeObjectURL(next)
+      }).catch(() => {})
+    }
+    return () => {
+      live = false
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [token, hasAvatar, avatarVersion])
 
   useEffect(() => {
     if (previousSection.current !== active) heading.current?.focus()
@@ -48,9 +68,9 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
       {/* Barra superior */}
       <header className="sticky top-0 z-30 border-b border-white/60 bg-white/55 backdrop-blur-xl dark:border-white/10 dark:bg-[#1c1820]/60">
         <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center justify-between gap-4 px-5 lg:h-[72px] lg:px-10">
-          <div className="flex items-center gap-2.5">
-            <BrandLogo className="h-8 w-8" decorative />
-            <span className="text-xl font-light tracking-[0.14em] text-ink dark:text-[#f1e6ee]">NURA</span>
+          <div className="dashboard-brand flex shrink-0 items-center gap-2.5">
+            <BrandLogo className="h-10 w-9" decorative />
+            <span className="brand-wordmark dashboard-wordmark text-ink dark:text-[#f1e6ee]">Flor de higo<small>Florece desde tu interior</small></span>
           </div>
 
           {/* Pestañas (escritorio) */}
@@ -92,9 +112,10 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((v) => !v)}
-                className="grid h-10 w-10 place-items-center rounded-full bg-lila-100 text-[13px] font-semibold text-lila-700 ring-2 ring-white/80 dark:bg-[#3a2f4d] dark:text-[#e6d9f7] dark:ring-white/10"
+                className="grid h-10 w-10 place-items-center overflow-hidden rounded-full bg-lila-100 text-[13px] font-semibold text-lila-700 ring-2 ring-white/80 dark:bg-[#3a2f4d] dark:text-[#e6d9f7] dark:ring-white/10"
               >
-                {initials}
+                {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full rounded-full object-cover"
+                  onError={() => setAvatarUrl(null)} /> : initials}
               </button>
 
               {menuOpen && (
@@ -138,7 +159,6 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
             <h1 ref={heading} tabIndex={-1} className="text-3xl font-medium leading-tight tracking-tight text-ink dark:text-[#f1e6ee] lg:text-[44px]">
               {title}
             </h1>
-            <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted dark:text-[#a89ca2]">{description}</p>
           </div>
           {headerActions}
         </div>}

@@ -42,7 +42,7 @@ export default function AccountDelete({ token, account, onDeleted }) {
 
   if (paso === pasos.contrasena) {
     return <div>
-      <p className="account-danger-intro">Confirma tu contraseña actual de NURA para eliminar {account.correo}.</p>
+      <p className="account-danger-intro">Confirma tu contraseña actual de Flor de higo para eliminar {account.correo}.</p>
       <label className="account-label" htmlFor="account-delete-password">Tu contraseña actual</label>
       <input id="account-delete-password" className="account-input" type="password" autoComplete="current-password"
         value={contrasena} disabled={busy}
@@ -69,7 +69,7 @@ export default function AccountDelete({ token, account, onDeleted }) {
   }
 
   return <div>
-    <p className="account-danger-intro">Eliminar tu cuenta de NURA es permanente.</p>
+    <p className="account-danger-intro">Eliminar tu cuenta de Flor de higo es permanente.</p>
     <ul className="account-danger-list">
       <li>Se borra tu perfil: nombre, ocupación, descripción y foto.</li>
       <li>Se elimina el acceso con Google vinculado a esta cuenta.</li>

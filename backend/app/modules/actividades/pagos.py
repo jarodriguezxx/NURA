@@ -1,5 +1,4 @@
 """Manual review of transfer receipts for reserved activity places."""
-import os
 from typing import Literal
 from urllib.parse import quote
 
@@ -22,22 +21,40 @@ class DecisionPago(BaseModel):
     motivo: str | None = Field(default=None, max_length=500)
 
 
-def _transferencia(id_taller, id_inscripcion):
-    banco = os.getenv("ACTIVIDADES_TRANSFERENCIA_BANCO", "").strip()
-    titular = os.getenv("ACTIVIDADES_TRANSFERENCIA_TITULAR", "").strip()
-    clabe = os.getenv("ACTIVIDADES_TRANSFERENCIA_CLABE", "").strip()
-    if not banco or not titular or len(clabe) != 18 or not (clabe.isascii() and clabe.isdigit()):
+def _transferencia(id_taller, id_inscripcion, pago):
+    snapshot = (pago["transferencia_banco"], pago["transferencia_titular"],
+                pago["transferencia_clabe"], pago["transferencia_actualizada_en"])
+    tiene_snapshot = all(snapshot[:3]) and snapshot[3] is not None
+    vigente = (pago["banco_actual"], pago["titular_actual"],
+               pago["clabe_actual"], pago["actualizada_en_actual"])
+    banco, titular, clabe, actualizada_en = snapshot if tiene_snapshot else vigente
+    if not banco or not titular or not clabe or len(clabe) != 18 or not (clabe.isascii() and clabe.isdigit()):
         return None
-    return {"banco": banco, "titular": titular, "clabe": clabe,
-            "referencia": f"NURA-{id_taller}-{id_inscripcion}"}
+    if tiene_snapshot:
+        cambio = bool(vigente[3] and vigente != snapshot)
+    else:
+        cambio = bool(vigente[3] and pago["inscrita_en"] and vigente[3] > pago["inscrita_en"])
+    return {
+        "banco": banco, "titular": titular, "clabe": clabe,
+        "referencia": f"NURA-{id_taller}-{id_inscripcion}",
+        "datos_cambiaron": cambio,
+        "sin_snapshot": not tiene_snapshot,
+        "actualizada_en": actualizada_en,
+    }
 
 
 def _buscar_pago(conn, id_taller, id_paciente):
     return conn.execute(
         f"SELECT i.id_inscripcion, {ESTADO_SOLICITUD} AS solicitud, i.inscrita_por, "
         "i.reserva_pago_hasta, i.pago_desde, (i.pago_desde IS NULL OR i.pago_desde <= statement_timestamp()) AS pago_abierto, i.precio_reservado_centavos, i.comprobante_nombre, "
-        "i.comprobante_motivo, i.comprobante_en, i.comprobante_version "
-        "FROM public.taller_inscripcion i WHERE i.id_taller = %s AND i.id_paciente = %s",
+        "i.comprobante_motivo, i.comprobante_en, i.comprobante_version, i.inscrita_en, "
+        "i.transferencia_banco, i.transferencia_titular, i.transferencia_clabe, i.transferencia_actualizada_en, "
+        "COALESCE(c.banco, '') AS banco_actual, COALESCE(c.titular, '') AS titular_actual, "
+        "COALESCE(c.clabe, '') AS clabe_actual, c.actualizada_en AS actualizada_en_actual "
+        "FROM public.taller_inscripcion i JOIN public.taller t ON t.id_taller=i.id_taller "
+        "LEFT JOIN public.especialistas e ON e.id_usuario=t.creada_por "
+        "LEFT JOIN public.cuenta_transferencia_especialista c ON c.id_especialista=e.id_especialista "
+        "WHERE i.id_taller = %s AND i.id_paciente = %s",
         (id_taller, id_paciente),
     ).fetchone()
 
@@ -53,7 +70,7 @@ def estado_pago(credentials, id_taller):
             "precio_reservado_centavos": pago["precio_reservado_centavos"],
             "comprobante_nombre": pago["comprobante_nombre"], "comprobante_en": pago["comprobante_en"],
             "motivo": pago["comprobante_motivo"],
-            "transferencia": _transferencia(id_taller, pago["id_inscripcion"])
+             "transferencia": _transferencia(id_taller, pago["id_inscripcion"], pago)
             if pago["solicitud"] in _PUEDE_ADJUNTAR else None}
 
 

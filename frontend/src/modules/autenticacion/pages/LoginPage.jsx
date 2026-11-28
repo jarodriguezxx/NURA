@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { IconAlertCircle, IconArrowLeft, IconArrowRight, IconCheck, IconEye, IconEyeOff, IconHeartHandshake, IconLeaf, IconLock, IconMail } from '@tabler/icons-react'
+import { IconAlertCircle, IconArrowLeft, IconArrowRight, IconCheck, IconEye, IconEyeOff, IconLeaf, IconLock, IconMail } from '@tabler/icons-react'
 import GoogleSignIn from '../components/GoogleSignIn.jsx'
 import BrandLogo from '../../../components/BrandLogo.jsx'
-import FloatingBubbles from '../../../components/FloatingBubbles.jsx'
+import LoginBotanical from '../components/LoginBotanical.jsx'
 import '../login.css'
 
 export default function LoginPage({ onLogin, onNavigate, onGoogleSession }) {
@@ -49,34 +49,22 @@ export default function LoginPage({ onLogin, onNavigate, onGoogleSession }) {
     }
   }
 
-  return <div className="login-page">
-    <FloatingBubbles className="login-bubbles" />
+  return <div className="login-page login-page--botanical">
+    <LoginBotanical />
     <header className="login-header">
-      <a className="login-brand" href="/" onClick={onNavigate} aria-label="NURA, inicio"><BrandLogo decorative /><span>NURA</span></a>
+      <a className="login-brand" href="/" onClick={onNavigate} aria-label="Flor de higo, inicio"><BrandLogo decorative /><span className="brand-wordmark">Flor de higo<small>Florece desde tu interior</small></span></a>
       <a className="login-back" href="/" onClick={onNavigate}><IconArrowLeft size={17} aria-hidden="true" /> Volver al inicio</a>
     </header>
 
     <main id="main-content" tabIndex={-1} className="login-main">
       <section className="login-welcome" aria-labelledby="login-welcome-title">
-        <span className="login-eyebrow"><IconLeaf size={18} aria-hidden="true" /> TU ESPACIO, SIEMPRE CONTIGO</span>
         <h2 id="login-welcome-title">De vuelta<br />a tu<br /><em>espacio seguro.</em></h2>
         <p>Tu bienestar no expira: aquí te esperan tus citas, tu registro de bienestar y un acompañamiento humano, sin juicios.</p>
-        <div className="login-promise">
-          <span><IconHeartHandshake size={30} stroke={1.5} aria-hidden="true" /></span>
-          <div><strong>Entrar te toma un momento.</strong><p>Retoma tu ritmo exactamente donde lo dejaste.</p></div>
-        </div>
-        <div className="login-principles">
-          <span><IconCheck size={16} aria-hidden="true" /> Sin juicios</span>
-          <span><IconCheck size={16} aria-hidden="true" /> A tu ritmo</span>
-          <span><IconCheck size={16} aria-hidden="true" /> Con respeto</span>
-        </div>
       </section>
 
       <section className="login-card" aria-labelledby="login-title">
         <p className="login-card-eyebrow">TU BIENESTAR TE ESPERA</p>
         <h1 id="login-title" tabIndex={-1}>Inicia sesión</h1>
-        <p className="login-description">Nos alegra verte de nuevo. Retoma tu espacio cuando quieras.</p>
-        <p className="login-demo-note">Usa el correo y la contraseña de tu cuenta NURA.</p>
 
         {error && (
           <div id="login-error" ref={errorRef} tabIndex={-1} className="login-alert" role="alert" aria-atomic="true">
@@ -172,6 +160,7 @@ export default function LoginPage({ onLogin, onNavigate, onGoogleSession }) {
         <div className="login-card-footer"><IconLeaf size={16} aria-hidden="true" /><span>Tu bienestar, a tu ritmo.</span></div>
       </section>
     </main>
-    <footer className="login-footer">NURA · Un espacio para nutrir mente y cuerpo.</footer>
+    <LoginBotanical compact />
+    <footer className="login-footer">Flor de higo · Florece desde tu interior</footer>
   </div>
 }

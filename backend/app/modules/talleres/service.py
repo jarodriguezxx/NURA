@@ -253,21 +253,24 @@ def _preparar_programa(campos, actual=None):
         campos["sede"] = _opcion(datos["sede"]) if modalidad == "Presencial" else None
     if "enlace" in campos or (actual and modalidad != actual["modalidad"]):
         campos["enlace"] = _enlace_sesion(datos["enlace"]) if modalidad == "En línea" else None
-    if datos["modalidad"] == _MIXTA and calendario:
+    if calendario:
+        # Las sesiones son la fuente de las fechas en cualquier modalidad: el
+        # formulario permite fechas por modalidad también en cursos sencillos.
         fechas = sorted({str(sesion["fecha"]) for sesion in calendario})
         modalidades = {sesion["modalidad"] for sesion in calendario}
         if len(fechas) != len(calendario):
             raise HTTPException(422, "Asigna una sola modalidad a cada fecha.")
-        if len(modalidades) != 2:
-            raise HTTPException(422, "Agrega al menos una fecha en línea y una presencial.")
+        if datos["modalidad"] == _MIXTA:
+            if len(modalidades) != 2:
+                raise HTTPException(422, "Agrega al menos una fecha en línea y una presencial.")
+        elif any(modalidad != datos["modalidad"] for modalidad in modalidades):
+            raise HTTPException(422, "Las sesiones deben usar la modalidad de la actividad.")
         campos["fecha_inicio"] = date.fromisoformat(fechas[0])
         campos["fecha_fin"] = date.fromisoformat(fechas[-1])
         campos["numero_sesiones"] = len(fechas)
     elif datos["modalidad"] == _MIXTA:
         if not actual or actual["modalidad"] != _MIXTA or actual["calendario"] or "calendario" in campos:
             raise HTTPException(422, "Agrega las fechas en línea y presenciales.")
-    elif calendario:
-        raise HTTPException(422, "El calendario por modalidad solo se utiliza en actividades mixtas.")
     else:
         inicio, fin = datos["fecha_inicio"], datos["fecha_fin"]
         if inicio and fin and fin < inicio:
@@ -353,7 +356,7 @@ def get_workshop(credentials, id_taller):
         # Only Activa activities reach patients; specialists see every state.
         actividades = conn.execute(
             "SELECT a.id_actividad, a.titulo, a.instrucciones, a.tipo, a.permite_archivo, a.vista_previa, "
-            "a.estado, a.creada_en, "
+            "a.estado, a.activada_en, a.creada_en, "
             "(SELECT count(*) FROM public.taller_evidencia e WHERE e.id_actividad = a.id_actividad) AS envios "
             "FROM public.taller_actividad a "
             "WHERE a.id_taller = %s AND (%s::boolean OR a.estado = 'Activa') "
@@ -470,7 +473,7 @@ def preview_workshop(credentials, id_taller):
                 raise HTTPException(404, "El taller ya no existe.")
         fichas = conn.execute(
             "SELECT a.id_actividad, a.titulo, a.instrucciones, a.tipo, a.permite_archivo, a.vista_previa, "
-            "a.estado, a.creada_en "
+            "a.estado, a.activada_en, a.creada_en "
             "FROM public.taller_actividad a "
             "WHERE a.id_taller = %s AND a.estado = 'Activa' AND a.vista_previa "
             "ORDER BY a.orden, a.creada_en, a.id_actividad",
@@ -757,11 +760,9 @@ def _generar_dossier_pdf(taller, fichas, recursos, inscritas, solicitudes, evide
             return
         pdf.multi_cell(0, 6, _latin(f"{etiqueta}: {formato(valor) if formato else valor}"), **siguiente())
 
-    # Same fields, order and labels as TallerForm.jsx. Conditionals mirror the form:
-    # ponente only for Conferencia, date/session fields only outside the mixed modality,
-    # sede vs link depending on the modality, and the calendar replaces them when mixed.
-    varias_sesiones = taller["tipo_programa"] in ("Curso", "Taller")
-    mixta = taller["modalidad"] == _MIXTA
+    # Same fields, order and labels as TallerForm.jsx: ponente only for Conferencia
+    # and one block per session in every modality. Legacy activities without a calendar
+    # keep their original single-date fields, just as the edit form synthesizes them.
     linea_si("Tipo de actividad", taller["tipo_programa"])
     linea_si("Descripción", taller["descripcion"])
     if taller["palabras_clave"]:
@@ -774,33 +775,30 @@ def _generar_dossier_pdf(taller, fichas, recursos, inscritas, solicitudes, evide
     if (taller['precio_centavos'] or 0) > 0:
         linea_si('Inicio de pagos', taller.get('fecha_pago_inicio'), _fecha)
         linea_si('Fecha límite de pago', taller.get('fecha_pago_fin'), _fecha)
-    if not mixta:
-        linea_si("Fecha de inicio" if varias_sesiones else "Fecha", taller["fecha_inicio"], _fecha)
-        if varias_sesiones:
-            linea_si("Fecha de cierre", taller["fecha_fin"], _fecha)
-            linea_si("Número de sesiones", taller["numero_sesiones"])
+
+    linea_si("Estado", taller["estado"])
+
+    titulo_seccion("Fechas y sesiones")
+    sesiones = taller["calendario"] or []
+    if not sesiones:
+        linea_si("Fecha de inicio", taller["fecha_inicio"], _fecha)
+        linea_si("Fecha de cierre", taller["fecha_fin"], _fecha)
+        linea_si("Número de sesiones", taller["numero_sesiones"])
         linea_si("Hora de inicio", taller["hora_inicio"], lambda hora: hora.strftime("%H:%M"))
         if taller["modalidad"] == "Presencial":
             linea_si("Sede o dirección", taller["sede"])
         else:
             linea_si("Enlace para inscritas", taller["enlace"])
-
-    linea_si("Estado", taller["estado"])
-
-    if mixta:
-        titulo_seccion("Calendario")
-        if not (taller["calendario"] or []):
-            pdf.multi_cell(0, 6, _latin("Sin fechas por modalidad."), **siguiente())
-        for sesion in taller["calendario"] or []:
-            partes = [f"Fecha: {_fecha(sesion.get('fecha'))}"]
-            if sesion.get("hora"):
-                partes.append(f"Hora: {str(sesion['hora'])[:5]}")
-            partes.append(f"Modalidad: {sesion.get('modalidad') or '—'}")
-            if sesion.get("sede"):
-                partes.append(f"Sede: {sesion['sede']}")
-            if sesion.get("enlace"):
-                partes.append(f"Enlace: {sesion['enlace']}")
-            pdf.multi_cell(0, 6, _latin(" · ".join(partes)), **siguiente())
+    for indice, sesion in enumerate(sesiones, start=1):
+        partes = [f"Sesión {indice}: {_fecha(sesion.get('fecha'))}"]
+        if sesion.get("hora"):
+            partes.append(f"Hora: {str(sesion['hora'])[:5]}")
+        partes.append(f"Modalidad: {sesion.get('modalidad') or '—'}")
+        if sesion.get("sede"):
+            partes.append(f"Sede: {sesion['sede']}")
+        if sesion.get("enlace"):
+            partes.append(f"Enlace: {sesion['enlace']}")
+        pdf.multi_cell(0, 6, _latin(" · ".join(partes)), **siguiente())
 
     titulo_seccion(f"Fichas ({len(fichas)})")
     if not fichas:
@@ -907,13 +905,23 @@ def create_activity(credentials, id_taller, datos: ActividadCreate):
             "SELECT coalesce(max(orden), 0) + 1 AS n FROM public.taller_actividad WHERE id_taller = %s",
             (id_taller,),
         ).fetchone()["n"]
+        hoy = conn.execute(
+            "SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mazatlan')::date AS hoy"
+        ).fetchone()["hoy"]
+        columnas = ("id_taller, titulo, instrucciones, tipo, permite_archivo, vista_previa, estado, orden")
+        marcadores = "%s,%s,%s,%s,%s,%s,%s,%s"
+        valores = [id_taller, datos.titulo.strip(), _opcion(datos.instrucciones), datos.tipo,
+                   datos.permite_archivo and admite, vista_previa, datos.estado, siguiente]
+        if datos.estado == "Activa":
+            # Nace abierta: el día de apertura es el de alta, en hora de Mazatlán.
+            columnas += ", activada_en"
+            marcadores += ", %s"
+            valores.append(hoy)
         row = conn.execute(
-            "INSERT INTO public.taller_actividad (id_taller, titulo, instrucciones, tipo, permite_archivo, "
-            "vista_previa, estado, orden) "
-            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id_actividad, id_taller, titulo, instrucciones, tipo, "
-            "permite_archivo, vista_previa, estado, creada_en",
-            (id_taller, datos.titulo.strip(), _opcion(datos.instrucciones), datos.tipo,
-             datos.permite_archivo and admite, vista_previa, datos.estado, siguiente),
+            f"INSERT INTO public.taller_actividad ({columnas}) VALUES ({marcadores}) "
+            "RETURNING id_actividad, id_taller, titulo, instrucciones, tipo, "
+            "permite_archivo, vista_previa, estado, activada_en, creada_en",
+            tuple(valores),
         ).fetchone()
     actividad = dict(row)
     actividad["envios"] = 0
@@ -966,10 +974,15 @@ def update_activity(credentials, id_actividad, datos: ActividadUpdate):
     if "vista_previa" in campos and campos["vista_previa"] is None:
         campos["vista_previa"] = _vista_previa_por_defecto(tipo_final)
     with connection() as conn:
+        if campos.get("estado") == "Activa" and actual["estado"] != "Activa":
+            # Se abre hoy; si luego se deshabilita, el valor histórico se conserva.
+            campos["activada_en"] = conn.execute(
+                "SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mazatlan')::date AS hoy"
+            ).fetchone()["hoy"]
         row = conn.execute(
             "UPDATE public.taller_actividad SET %s WHERE id_actividad = %%s "
             "RETURNING id_actividad, id_taller, titulo, instrucciones, tipo, permite_archivo, vista_previa, "
-            "estado, creada_en"
+            "estado, activada_en, creada_en"
             % ", ".join(f"{nombre} = %s" for nombre in campos),
             (*campos.values(), id_actividad),
         ).fetchone()
@@ -1283,11 +1296,22 @@ def decide_request(credentials, id_taller, id_paciente, datos: SolicitudDecision
                 raise HTTPException(409, "Todos los lugares de esta actividad están confirmados o reservados.")
             if (taller["precio_centavos"] or 0) > 0:
                 desde, hasta = _plazo_pago(conn, taller)
+                cuenta = conn.execute(
+                    "SELECT c.banco, c.titular, c.clabe, c.actualizada_en "
+                    "FROM public.especialistas e LEFT JOIN public.cuenta_transferencia_especialista c "
+                    "ON c.id_especialista=e.id_especialista WHERE e.id_usuario=%s",
+                    (taller["creada_por"],),
+                ).fetchone()
                 reserva = conn.execute(
                     "UPDATE public.taller_inscripcion SET reserva_pago_hasta = %s, pago_desde = %s, "
                     "precio_reservado_centavos = %s, inscrita_por = %s "
+                    ", transferencia_banco = %s, transferencia_titular = %s, transferencia_clabe = %s, "
+                    "transferencia_actualizada_en = %s "
                     "WHERE id_inscripcion = %s RETURNING reserva_pago_hasta, pago_desde, precio_reservado_centavos",
-                    (hasta, desde, taller["precio_centavos"], especialista["id_usuario"], solicitud["id_inscripcion"]),
+                    (hasta, desde, taller["precio_centavos"], especialista["id_usuario"],
+                     cuenta["banco"] if cuenta else None, cuenta["titular"] if cuenta else None,
+                     cuenta["clabe"] if cuenta else None, cuenta["actualizada_en"] if cuenta else None,
+                     solicitud["id_inscripcion"]),
                 ).fetchone()
                 return {"solicitud": "Pendiente de pago", "id": id_paciente, **reserva}
             inscritas = conn.execute(

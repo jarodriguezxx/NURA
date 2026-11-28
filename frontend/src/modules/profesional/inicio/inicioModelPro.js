@@ -5,9 +5,17 @@
 import {
   appointmentDate, isProfessionalAppointmentVisible, isProfessionalRequestVisible,
 } from '../../paciente/agenda/agendaModel.js'
-import { zoneDayKey } from '../../paciente/inicio/inicioModel.js'
+import { activityDateEvents, zoneDayKey } from '../../paciente/inicio/inicioModel.js'
 
 export { buildDayIndex, markerCounts, nextSession, zoneDayKey } from '../../paciente/inicio/inicioModel.js'
+
+// Las actividades propias marcan inicio y cierre aunque sean borradores; solo se
+// omiten las cerradas, igual que en el calendario de la paciente.
+export function activityDateEventsPro(talleres, sesiones, start, end) {
+  return activityDateEvents(talleres, sesiones, start, end, {
+    estados: ['Borrador', 'Publicado'], requiereInscripcion: false,
+  })
+}
 
 const nombreDe = (citas, idCita) => (citas || []).find(cita => cita.id_cita === idCita)?.nombre_paciente || null
 
@@ -92,7 +100,9 @@ export function franjaChanges(franjas) {
 // Solicitudes de inscripción a nuestros talleres: el listado solo trae un conteo
 // sin fecha, así que se muestran como pendiente del día de hoy.
 export function workshopRequests(talleres, today) {
-  const total = (talleres || []).reduce((suma, taller) => suma + (Number(taller.solicitudes) || 0), 0)
+  const total = (talleres || [])
+    .filter(taller => taller?.estado !== 'Cerrado')
+    .reduce((suma, taller) => suma + (Number(taller.solicitudes) || 0), 0)
   if (!total || !today) return []
   return [{ tipo: 'taller', fecha: today, cantidad: total }]
 }

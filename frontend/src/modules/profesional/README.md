@@ -5,9 +5,9 @@ en un futuro cada cuenta mostrará su propia información y ambas podrán compar
 interdisciplinario (ver `contexto-proyecto-nura.md` §4.B y RF-12…RF-14).
 
 - Pantalla: `pages/ProfessionalDashboard.jsx` — sidebar de 6 opciones: Inicio, Agenda y Citas,
-  Pacientes y expedientes, Actividades (con pestañas Cursos, Talleres y Eventos; Talleres es
-  SeccionEnPreparacion), Comunidad y Perfil.
-- Actividades: `talleres/GestionTalleres.jsx` abre las pestañas y `talleres/TalleresAdmin.jsx` administra los cursos reales de PostgreSQL
+  Pacientes y expedientes, Actividades, Comunidad y Perfil.
+- Actividades: `talleres/GestionTalleres.jsx` abre las pestañas por tipo (Todas, Cursos, Talleres,
+  Eventos y Conferencias) sobre la lista real de `talleres/TalleresAdmin.jsx`
   (`GET/POST /api/v1/workshops`); `TallerDetalle.jsx` resuelve las solicitudes de ingreso
   (aceptar con cupo / rechazar; la inscripción manual con `BuscarPaciente.jsx` se retiró),
   administra las fichas del curso —nueve tipos con su `vista_previa`, botón "Ver vista previa"

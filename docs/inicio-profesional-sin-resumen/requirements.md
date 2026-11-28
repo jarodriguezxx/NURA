@@ -1,0 +1,2 @@
+# Inicio profesional compacto
+Retirar las tres tarjetas de resumen (citas próximas, entradas del diario o variante virtual, revisión del Foro) y el bloque Tus cursos señalados por el usuario. Mantener calendario y acceso a Agenda, Pacientes, Comunidad y Actividades desde el menú. Retirar estado, consultas periódicas e imports exclusivos de tarjetas eliminadas; conservar la carga de talleres utilizada por el calendario y las notificaciones. Sin cambios de datos ni backend. Verificar interfaz móvil/escritorio y publicar como ajuste pequeño autorizado.

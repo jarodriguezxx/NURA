@@ -24,8 +24,8 @@ export function useActivitySessions(token, start, end) {
       if (requesting) return
       requesting = true
       try {
-        const { sesiones } = await activityCalendar(token, start, end)
-        if (active) setResult({ start, end, sessions: sesiones })
+        const { sesiones, fichas } = await activityCalendar(token, start, end)
+        if (active) setResult({ start, end, sessions: sesiones, fichas: fichas || [] })
       } catch {
         if (active) setResult({ start, end, error: 'No pudimos consultar las sesiones de actividades.' })
       } finally {
@@ -52,7 +52,13 @@ export function useActivitySessions(token, start, end) {
     day.push(session)
     byDate.set(session.fecha, day)
   }
-  return { byDate, error: current?.error, loading: !current }
+  const fichasByDate = new Map()
+  for (const ficha of current?.fichas || []) {
+    const day = fichasByDate.get(ficha.fecha) || []
+    day.push(ficha)
+    fichasByDate.set(ficha.fecha, day)
+  }
+  return { byDate, fichasByDate, error: current?.error, loading: !current }
 }
 
 export function safeLink(value) {
@@ -67,11 +73,11 @@ export function safeLink(value) {
 
 export default function AgendaActivitySessions({ sessions, error, nextSession, onSelectDate }) {
   if (!error && !sessions.length && !nextSession) return null
-  return <section className="space-y-2 border-t border-[#ECE4E7] pt-3" aria-label="Sesiones de actividades">
-    <h3 className="font-serif text-lg font-semibold text-[#581E4B]">Sesiones de actividades</h3>
-    {error && <p role="status" className="text-sm text-[#766C72]">{error}</p>}
+  return <section className="agenda-activity-sessions space-y-2 border-t border-[#ECE4E7] pt-3" aria-label="Sesiones de actividades">
+    <h3 className="ui-heading text-lg font-semibold">Sesiones de actividades</h3>
+    {error && <p role="status" className="text-sm text-muted">{error}</p>}
     {!error && !sessions.length && nextSession && <button type="button"
-      className="text-left text-sm font-semibold text-[#581E4B] underline" onClick={() => onSelectDate(nextSession.fecha)}>
+      className="ui-link text-left text-sm font-semibold underline" onClick={() => onSelectDate(nextSession.fecha)}>
       Próxima sesión · {nextSession.nombre} · {new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short' }).format(new Date(nextSession.fecha + 'T12:00:00'))}
     </button>}
     {sessions.length > 0 && <ul className="grid gap-2">
@@ -81,7 +87,7 @@ export default function AgendaActivitySessions({ sessions, error, nextSession, o
           <p className="font-semibold text-[#40373C]">{session.nombre}</p>
           <p className="mt-1 text-[#4D5B73]">{session.tipo_programa} · {session.modalidad}{session.hora && ` · ${session.hora.slice(0, 5)} (Mazatlán)`}</p>
           {session.sede && <p className="mt-1 break-words">{session.sede}</p>}
-          {link && <a className="mt-2 inline-block font-semibold text-[#581E4B] underline" href={link} target="_blank" rel="noreferrer">Abrir sesión</a>}
+          {link && <a className="ui-link mt-2 inline-block font-semibold underline" href={link} target="_blank" rel="noreferrer">Abrir sesión</a>}
         </li>
       })}
     </ul>}

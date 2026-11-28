@@ -621,6 +621,136 @@ class TallerTests(unittest.TestCase):
         self.assertEqual(self.enviar(paciente, borrador["id_actividad"]).status_code, 409)
         self.assertEqual(self.drive.subidas, [])
 
+    def test_fichas_abiertas_aparecen_en_el_calendario_del_inicio(self):
+        especialista = self.especialista()
+        taller = self.crear_taller(especialista)
+        with connection() as conn:
+            hoy = conn.execute("SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mazatlan')::date AS hoy").fetchone()["hoy"]
+        abiertas = {}
+        for tipo in ("Actividad", "Autoevaluación", "Chat"):
+            borrador = self.crear_actividad(especialista, taller["id"], titulo=f"Ficha {tipo}", tipo=tipo)
+            self.assertIsNone(borrador["activada_en"], "un borrador no tiene día de apertura")
+            respuesta = self.client.patch(f"/api/v1/activities/{borrador['id_actividad']}",
+                                          json={"estado": "Activa"}, headers=self.auth(especialista))
+            self.assertEqual(respuesta.status_code, 200, respuesta.text)
+            self.assertEqual(str(respuesta.json()["activada_en"]), str(hoy))
+            abiertas[tipo] = respuesta.json()["id_actividad"]
+        paciente = self.paciente()
+        self.assertEqual(self.inscribir(especialista, taller["id"]).status_code, 200)
+        calendario = self.client.get(f"/api/v1/actividades/calendario?desde={hoy}&hasta={hoy}",
+                                     headers=self.auth(paciente))
+        self.assertEqual(calendario.status_code, 200, calendario.text)
+        visibles = [ficha for ficha in calendario.json()["fichas"]
+                    if ficha["id_ficha"] in abiertas.values()]
+        self.assertEqual({ficha["tipo"] for ficha in visibles}, set(abiertas))
+        self.assertTrue(all(str(ficha["fecha"]) == str(hoy) for ficha in visibles))
+        self.assertTrue(all(ficha["nombre"] == taller["nombre"] for ficha in visibles))
+
+        oculta = self.client.patch(f"/api/v1/activities/{abiertas['Chat']}",
+                                   json={"estado": "Deshabilitada"}, headers=self.auth(especialista))
+        self.assertEqual(oculta.status_code, 200, oculta.text)
+        self.assertEqual(str(oculta.json()["activada_en"]), str(hoy), "la fecha histórica se conserva")
+        calendario = self.client.get(f"/api/v1/actividades/calendario?desde={hoy}&hasta={hoy}",
+                                     headers=self.auth(paciente))
+        visibles = [ficha for ficha in calendario.json()["fichas"]
+                    if ficha["id_ficha"] in abiertas.values()]
+        self.assertEqual({ficha["tipo"] for ficha in visibles}, {"Actividad", "Autoevaluación"})
+
+    def test_ficha_entregada_sale_solo_del_calendario_de_quien_la_envio(self):
+        especialista, taller, actividad, paciente = self.flujo()
+        with connection() as conn:
+            hoy = conn.execute("SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mazatlan')::date AS hoy").fetchone()["hoy"]
+        autoevaluacion = self.crear_actividad(especialista, taller["id"], titulo="Autoevaluación del plato",
+                                             tipo="Autoevaluación", permite_archivo=True)
+        activa = self.client.patch(f"/api/v1/activities/{autoevaluacion['id_actividad']}",
+                                   json={"estado": "Activa"}, headers=self.auth(especialista))
+        self.assertEqual(activa.status_code, 200, activa.text)
+        fichas = (actividad["id_actividad"], activa.json()["id_actividad"])
+        otra = self.paciente("Paciente Fuera")
+        correo_otra = self.correo
+        self.assertEqual(self.inscribir(especialista, taller["id"], correo_otra).status_code, 200)
+
+        def visibles(token):
+            respuesta = self.client.get(f"/api/v1/actividades/calendario?desde={hoy}&hasta={hoy}",
+                                        headers=self.auth(token))
+            self.assertEqual(respuesta.status_code, 200, respuesta.text)
+            return {ficha["id_ficha"] for ficha in respuesta.json()["fichas"]}
+
+        for id_ficha in fichas:
+            for token in (paciente, especialista, otra):
+                self.assertIn(id_ficha, visibles(token), "antes de enviar, la ficha está abierta")
+            ids_envio = []
+            for numero in (1, 2):
+                envio = self.enviar(paciente, id_ficha,
+                                    nombre=f"evidencia-{id_ficha}-{numero}.png")
+                self.assertEqual(envio.status_code, 200, envio.text)
+                ids_envio.append(envio.json()["id"])
+            self.assertNotIn(id_ficha, visibles(paciente), "entregada: oculta para su paciente")
+            self.assertIn(id_ficha, visibles(especialista), "la profesional sigue viéndola")
+            self.assertIn(id_ficha, visibles(otra), "otra participante sigue viéndola")
+            for posicion, id_evidencia in enumerate(ids_envio):
+                borra = self.client.delete(f"/api/v1/activities/{id_ficha}/evidencias/{id_evidencia}",
+                                           headers=self.auth(paciente))
+                self.assertEqual(borra.status_code, 200, borra.text)
+                if posicion < len(ids_envio) - 1:
+                    self.assertNotIn(id_ficha, visibles(paciente), "aún queda otra evidencia")
+            self.assertIn(id_ficha, visibles(paciente), "sin envíos, vuelve a aparecer")
+
+    def test_calendario_excluye_talleres_cerrados_y_las_fichas_llevan_id_taller(self):
+        especialista = self.especialista()
+        with connection() as conn:
+            hoy = conn.execute("SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mazatlan')::date AS hoy").fetchone()["hoy"]
+        taller = self.crear_taller(especialista, fecha_inicio=str(hoy), fecha_fin=str(hoy), modalidad="En línea")
+        borrador = self.crear_actividad(especialista, taller["id"], titulo="Foro del curso", tipo="Chat")
+        activa = self.client.patch(f"/api/v1/activities/{borrador['id_actividad']}",
+                                   json={"estado": "Activa"}, headers=self.auth(especialista))
+        self.assertEqual(activa.status_code, 200, activa.text)
+        paciente = self.paciente()
+        self.assertEqual(self.inscribir(especialista, taller["id"]).status_code, 200)
+
+        def calendario(token):
+            respuesta = self.client.get(f"/api/v1/actividades/calendario?desde={hoy}&hasta={hoy}",
+                                        headers=self.auth(token))
+            self.assertEqual(respuesta.status_code, 200, respuesta.text)
+            return respuesta.json()
+
+        for token in (paciente, especialista):
+            datos = calendario(token)
+            self.assertIn(taller["id"], [item["id_actividad"] for item in datos["sesiones"]])
+            fichas = [item for item in datos["fichas"] if item["id_ficha"] == borrador["id_actividad"]]
+            self.assertEqual(len(fichas), 1)
+            self.assertEqual(fichas[0]["id_taller"], taller["id"], "la ficha sabe qué curso abrir")
+
+        with connection() as conn:
+            conn.execute("UPDATE public.taller SET estado = 'Cerrado' WHERE id_taller = %s", (taller["id"],))
+        for token in (paciente, especialista):
+            datos = calendario(token)
+            self.assertNotIn(taller["id"], [item["id_actividad"] for item in datos["sesiones"]])
+            self.assertNotIn(borrador["id_actividad"], [item["id_ficha"] for item in datos["fichas"]])
+
+    def test_sesion_de_actividad_simple_guarda_y_muestra_el_enlace(self):
+        especialista = self.especialista()
+        with connection() as conn:
+            hoy = conn.execute("SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mazatlan')::date AS hoy").fetchone()["hoy"]
+        enlace = "https://meet.google.com/abc-defg-hij"
+        taller = self.crear_taller(
+            especialista, nombre="Curso con sesión virtual", fecha_inicio=None,
+            calendario=[{"fecha": str(hoy), "modalidad": "En línea", "hora": "09:00", "enlace": enlace}],
+        )
+        self.assertEqual(str(taller["fecha_inicio"]), str(hoy))
+        self.assertEqual(taller["numero_sesiones"], 1)
+        self.assertEqual(taller["calendario"][0]["enlace"], enlace)
+
+        paciente = self.paciente()
+        vista = self.client.get(f"/api/v1/workshops/{taller['id']}/preview", headers=self.auth(paciente))
+        self.assertEqual(vista.status_code, 200, vista.text)
+        self.assertNotIn("enlace", vista.json()["calendario"][0], "la paciente no ve enlaces en el listado")
+        calendario = self.client.get(f"/api/v1/actividades/calendario?desde={hoy}&hasta={hoy}",
+                                     headers=self.auth(especialista))
+        self.assertEqual(calendario.status_code, 200, calendario.text)
+        sesion = next(item for item in calendario.json()["sesiones"] if item["id_actividad"] == taller["id"])
+        self.assertEqual(sesion["enlace"], enlace)
+
     def test_activity_delete_is_blocked_when_evidence_exists(self):
         especialista, taller, actividad, paciente = self.flujo()
         id_actividad = actividad["id_actividad"]

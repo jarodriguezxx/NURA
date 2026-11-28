@@ -1,5 +1,5 @@
 export default function BrandLogo({ className = '', decorative = false }) {
-  return <img className={'brand-logo ' + className} src="/brand/nura-logo.png"
-    alt={decorative ? '' : 'NURA: alimentación, nutrición y salud mental'}
-    width="1408" height="768" decoding="async" />
+  return <img className={'brand-logo ' + className} src="/brand/flor-de-higo-logo.png"
+    alt={decorative ? '' : 'Flor de higo — Florece desde tu interior'}
+    width="2000" height="2261" decoding="async" />
 }

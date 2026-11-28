@@ -146,7 +146,7 @@ async function run() {
       await feed.getByRole('alert').filter({ hasText: 'no están configuradas' }).waitFor()
     }
     assert.ok(calls >= 6)
-    for (const section of ['Agenda', 'Actividades próximas', 'Mis actividades', 'Inicio']) {
+    for (const section of ['Agenda', 'Actividades', 'Inicio']) {
       await nav.getByRole('button', { name: section, exact: true }).click()
       assert.equal(await nav.getByRole('button', { name: section, exact: true }).getAttribute('aria-current'), 'page')
     }

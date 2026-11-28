@@ -1,6 +1,5 @@
 """Tarifas y revisión manual de pagos privados de citas."""
 from app.upload_limits import upload_limit
-import os
 from pathlib import PurePosixPath
 from typing import Literal
 from urllib.parse import quote
@@ -13,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
+from app.database import get_auth_db
 from app.plazos_citas import VIGENCIA_PAGO
 from app.security import Patient, Specialist, patient_identity, specialist_identity
 
@@ -37,13 +37,25 @@ class DecisionPago(BaseModel):
     motivo: str | None = Field(default=None, max_length=500)
 
 
-def _transferencia(id_cita):
-    banco = os.getenv("AGENDA_TRANSFERENCIA_BANCO", "").strip()
-    titular = os.getenv("AGENDA_TRANSFERENCIA_TITULAR", "").strip()
-    clabe = os.getenv("AGENDA_TRANSFERENCIA_CLABE", "").strip()
-    if not banco or not titular or len(clabe) != 18 or not clabe.isascii() or not clabe.isdigit():
+def _transferencia(id_cita, cita, cuenta):
+    snapshot = (cita["transferencia_banco"], cita["transferencia_titular"],
+                cita["transferencia_clabe"], cita["transferencia_actualizada_en"])
+    tiene_snapshot = all(snapshot[:3]) and snapshot[3] is not None
+    vigente = (cuenta["banco"], cuenta["titular"], cuenta["clabe"], cuenta["actualizada_en"]) if cuenta else ("", "", "", None)
+    banco, titular, clabe, actualizada_en = snapshot if tiene_snapshot else vigente
+    if not banco or not titular or not clabe or len(clabe) != 18 or not clabe.isascii() or not clabe.isdigit():
         return None
-    return {"banco": banco, "titular": titular, "clabe": clabe, "referencia": f"NURA-CITA-{id_cita}"}
+    if tiene_snapshot:
+        cambio = bool(cuenta and vigente != snapshot)
+    else:
+        cambio = bool(cuenta and cuenta["actualizada_en"] and cuenta["actualizada_en"] > cita["fecha_creacion"])
+    return {
+        "banco": banco, "titular": titular, "clabe": clabe,
+        "referencia": f"NURA-CITA-{id_cita}",
+        "datos_cambiaron": cambio,
+        "sin_snapshot": not tiene_snapshot,
+        "actualizada_en": actualizada_en,
+    }
 
 
 @router.get("/tarifa")
@@ -101,12 +113,13 @@ async def listar_pagos(response: Response, identity: Specialist = Depends(specia
 
 @router.get("/citas/{id_cita}/pago")
 async def estado_pago(id_cita: int, response: Response, identity: Patient = Depends(patient_identity),
-                      db: AsyncSession = Depends(get_db)):
+                      db: AsyncSession = Depends(get_db), auth_db: AsyncSession = Depends(get_auth_db)):
     _cabeceras_privadas(response)
     try:
         row = (await db.execute(text("""
-            SELECT id_cita, precio_centavos, estado_pago, pago_vence, comprobante_nombre,
-                   comprobante_mime, comprobante_en, comprobante_version, comprobante_motivo
+            SELECT id_cita, id_especialista, fecha_creacion, precio_centavos, estado_pago, pago_vence, comprobante_nombre,
+                   comprobante_mime, comprobante_en, comprobante_version, comprobante_motivo,
+                   transferencia_banco, transferencia_titular, transferencia_clabe, transferencia_actualizada_en
             FROM public.cita WHERE id_cita=:cita AND id_paciente=:paciente
         """), {"cita": id_cita, "paciente": identity.patient_id})).mappings().one_or_none()
     except (SQLAlchemyError, OSError):
@@ -114,8 +127,21 @@ async def estado_pago(id_cita: int, response: Response, identity: Patient = Depe
     if row is None:
         raise HTTPException(404, "Cita no encontrada.")
     data = dict(row)
-    data["transferencia"] = (_transferencia(id_cita)
+    try:
+        cuenta = (await auth_db.execute(text("""
+            SELECT banco, titular, clabe, actualizada_en
+            FROM public.cuenta_transferencia_especialista WHERE id_especialista=:id
+        """), {"id": data["id_especialista"]})).mappings().one_or_none()
+    except (SQLAlchemyError, OSError):
+        raise HTTPException(503, "No se pudieron consultar los datos de transferencia.") from None
+    data["transferencia"] = (_transferencia(id_cita, data, cuenta)
                              if data["estado_pago"] in ("pendiente", "reemplazo") else None)
+    data.pop("id_especialista", None)
+    data.pop("fecha_creacion", None)
+    data.pop("transferencia_banco", None)
+    data.pop("transferencia_titular", None)
+    data.pop("transferencia_clabe", None)
+    data.pop("transferencia_actualizada_en", None)
     return data
 
 

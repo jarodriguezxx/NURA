@@ -2,6 +2,7 @@ import { uploadLimitMB } from '../../../services/uploadLimits.js'
 import { useEffect, useState } from 'react'
 import SelectorArchivo from '../../../components/SelectorArchivo.jsx'
 import { precioActividad } from '../../../components/precioActividad.js'
+import { fechaHoraPago } from '../../../components/plazoPagoActividad.js'
 import { actionLink, card, primary } from '../../../components/ui.js'
 import { estadoPago, subirComprobante } from '../../../services/actividades.js'
 
@@ -62,7 +63,7 @@ export default function PagoActividad({ token, actividad, onActualizado, onMyAct
         {pago.motivo && solicitud === 'Requiere otro comprobante' && (
           <p className="whitespace-pre-wrap break-words rounded-xl bg-lila-100 p-3 text-sm text-[#581E4B]">Motivo · {pago.motivo}</p>
         )}
-        {puedeSubir && !pagoAbierto && <p role="status" className="text-sm text-muted">El periodo de pago comienza el {new Date(pago.pago_desde).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Mazatlan' })} (hora de Mazatlán).</p>}
+        {puedeSubir && !pagoAbierto && <p role="status" className="text-sm text-muted">El periodo de pago comienza el {fechaHoraPago(pago.pago_desde)} (hora de Mazatlán).</p>}
         {puedeSubir && pagoAbierto && (
           <form onSubmit={enviar} className="space-y-3">
             <SelectorArchivo id="comprobante-actividad" archivo={archivo} onCambio={setArchivo}
@@ -95,10 +96,10 @@ export default function PagoActividad({ token, actividad, onActualizado, onMyAct
           <p className="text-sm font-semibold text-ink">{solicitud === 'Aceptada' ? 'Pago confirmado' : solicitud}</p>
           <p className="font-serif text-xl font-semibold text-ink">{precioActividad(pago.precio_reservado_centavos)}</p>
           {puedeSubir && pago.reserva_pago_hasta && (
-            <p className="text-sm text-muted">Lugar reservado hasta el{' '}
+            <p className="text-sm text-muted">Envía tu comprobante antes del{' '}
               <time dateTime={pago.reserva_pago_hasta}>
-                {new Date(pago.reserva_pago_hasta).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}
-              </time>
+                {fechaHoraPago(pago.reserva_pago_hasta)}
+              </time> (hora de Mazatlán)
             </p>
           )}
         </div>
@@ -109,12 +110,24 @@ export default function PagoActividad({ token, actividad, onActualizado, onMyAct
               <p className="text-xs font-medium text-muted">Datos de prueba · No realices transferencias con estos datos.</p>
             )}
             {transferencia ? (
+              <>
+              {transferencia.datos_cambiaron && (
+                <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-950" role="alert">
+                  La cuenta cambió después de generar esta reserva. Esta reserva conserva los datos que se emitieron para ella; usa exactamente la cuenta mostrada aquí o confirma con la nutrióloga antes de transferir.
+                </p>
+              )}
+              {transferencia.sin_snapshot && (
+                <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-950" role="alert">
+                  Esta reserva no conserva una copia verificable de los datos emitidos originalmente. Los datos mostrados pueden ser actuales; confirma la cuenta con la nutrióloga antes de transferir.
+                </p>
+              )}
               <dl className="space-y-1 break-words">
                 <div><dt className="inline font-semibold">Banco</dt><dd className="inline"> · {transferencia.banco}</dd></div>
                 <div><dt className="inline font-semibold">Titular</dt><dd className="inline"> · {transferencia.titular}</dd></div>
                 <div><dt className="inline font-semibold">CLABE</dt><dd className="inline"> · {esDemo ? clabeDemoVisible : transferencia.clabe}</dd></div>
                 <div><dt className="inline font-semibold">Referencia</dt><dd className="inline"> · {transferencia.referencia}</dd></div>
               </dl>
+              </>
             ) : <p className="text-muted">La especialista aún no ha configurado los datos de transferencia.</p>}
           </div>
         )}

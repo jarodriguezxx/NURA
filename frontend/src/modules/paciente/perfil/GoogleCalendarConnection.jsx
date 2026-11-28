@@ -84,14 +84,14 @@ export default function GoogleCalendarConnection({ token }) {
     try {
       setState(await disconnectGoogleCalendar(token))
       setConfirm(false)
-      setNotice('Conexión desactivada. Para quitar las citas ya agregadas, elimina el calendario «NURA - Mis citas» en Google Calendar. También puedes retirar el permiso de NURA en tu cuenta de Google.')
+      setNotice('Conexión desactivada. Para quitar las citas ya agregadas, elimina el calendario «NURA - Mis citas» en Google Calendar. También puedes retirar el permiso de la aplicación en tu cuenta de Google.')
     } catch (failure) { setError(failure.message) }
     finally { setBusy('') }
   }
   const connected = state?.conectado
   return <div className="profile-google-calendar">
     <h3>Google Calendar</h3>
-    <p>Conecta tu cuenta para agregar tus citas confirmadas a un calendario separado llamado «NURA - Mis citas». Incluye fecha, hora y modalidad; los detalles se consultan en NURA.</p>
+    <p>Conecta tu cuenta para agregar tus citas confirmadas a un calendario separado llamado «NURA - Mis citas». Incluye fecha, hora y modalidad; los detalles se consultan en Flor de higo.</p>
     <p>Los cambios y cancelaciones se revisan aproximadamente cada 30 minutos. También puedes sincronizar al momento. Los avisos por correo se gestionan por separado.</p>
     {!state && !error && <p role="status">Consultando conexión con Google…</p>}
     {state && !state.configurado && <p>La conexión directa con Google todavía no está habilitada. Puedes usar la suscripción de abajo.</p>}

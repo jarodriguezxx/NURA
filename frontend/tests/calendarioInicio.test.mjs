@@ -3,12 +3,15 @@ import assert from 'node:assert/strict'
 import {
   actionableChanges,
   actionablePayments,
+  activityDateEvents,
   buildDayIndex,
   markerCounts,
   missingDiaryEntry,
   nextSession,
   zoneDayKey,
 } from '../src/modules/paciente/inicio/inicioModel.js'
+import { citasParaCalendario } from '../src/modules/paciente/agenda/agendaModel.js'
+import { etiquetaAbrirActividad } from '../src/modules/paciente/actividades/actividadesTexto.js'
 
 const ZONA = 'America/Mazatlan'
 const AHORA = new Date('2026-11-21T18:00:00Z').getTime()
@@ -27,7 +30,7 @@ test('solo los comprobantes vigentes son pendientes y se marcan en su vencimient
     { id_cita: 3, estado: 'pendiente_pago', estado_pago: 'pendiente', pago_vence: '2026-11-20T18:00:00Z', inicio_utc: '2026-11-27T16:00:00Z' },
     { id_cita: 4, estado: 'confirmada', estado_pago: 'confirmado', inicio_utc: '2026-11-27T16:00:00Z' },
   ]
-  const pagos = actionablePayments(citas, ZONA)
+  const pagos = actionablePayments(citas, ZONA, AHORA)
   assert.equal(pagos.length, 1)
   assert.equal(pagos[0].id_cita, 1)
   assert.equal(pagos[0].fecha, '2026-11-25')
@@ -70,6 +73,10 @@ test('el índice agrupa por fecha, omite canceladas y acumula marcadores', () =>
       { id_actividad: 9, fecha: '2026-11-24', hora: '09:00:00', modalidad: 'En línea' },
       { id_actividad: 9, fecha: '2026-12-01', hora: '09:00:00', modalidad: 'Presencial' },
     ],
+    fichas: [
+      { id_ficha: 31, fecha: '2026-11-24', titulo: 'Práctica', tipo: 'Actividad', nombre: 'Curso' },
+    ],
+    fechas: [{ id_actividad: 9, fecha: '2026-11-24', etiqueta: 'Inicio', inscrito: true }],
     pagos: [{ tipo: 'pago', id_cita: 4, fecha: '2026-11-25' }],
     cambios: [{ tipo: 'cambio', id: 5, fecha: '2026-11-24' }],
     diario: true,
@@ -79,11 +86,54 @@ test('el índice agrupa por fecha, omite canceladas y acumula marcadores', () =>
   const dia = index.get('2026-11-24')
   assert.equal(dia.citas.length, 2, 'la cita cancelada no se cuenta')
   assert.equal(dia.sesiones.length, 1)
+  assert.equal(dia.fichas.length, 1)
+  assert.equal(dia.fechas.length, 1)
   assert.deepEqual(dia.pendientes.map(item => item.tipo).sort(), ['cambio', 'diario'])
-  assert.deepEqual(markerCounts(dia), { citas: 2, sesiones: 1, pendientes: 2 })
+  assert.deepEqual(markerCounts(dia), { citas: 2, sesiones: 1, fichas: 1, fechas: 1, pendientes: 2 })
   assert.equal(markerCounts(index.get('2026-11-25')).pendientes, 1)
   assert.equal(index.get('2026-12-01').sesiones.length, 1)
   assert.equal(index.get('2026-11-30'), undefined)
+})
+
+test('solo se marcan las fechas de inscripciones vigentes y sin sesión ese día', () => {
+  const actividades = [
+    { id: 1, nombre: 'Curso', tipo_programa: 'Curso', estado: 'Publicado', fecha_inicio: '2026-11-24', fecha_fin: '2026-12-01', inscrito: true },
+    { id: 2, nombre: 'Evento', tipo_programa: 'Evento', estado: 'Publicado', fecha_inicio: '2026-12-01', fecha_fin: '2026-12-01' },
+    { id: 3, nombre: 'Borrador', tipo_programa: 'Taller', estado: 'Borrador', fecha_inicio: '2026-11-25', fecha_fin: null, inscrito: true },
+    { id: 4, nombre: 'Historial', tipo_programa: 'Curso', estado: 'Cerrado', fecha_inicio: '2026-12-01', fecha_fin: '2026-12-01', inscrito: true },
+    { id: 5, nombre: 'Taller', tipo_programa: 'Taller', estado: 'Publicado', fecha_inicio: '2026-12-01', fecha_fin: null, inscrita: true },
+  ]
+  const sesiones = [{ id_actividad: 1, fecha: '2026-11-24' }]
+  const eventos = activityDateEvents(actividades, sesiones, '2026-11-01', '2026-12-31')
+  assert.deepEqual(eventos.map(item => [item.id_actividad, item.fecha, item.etiqueta, item.inscrito]), [
+    [1, '2026-12-01', 'Cierre', true],
+    [5, '2026-12-01', 'Inicio', true],
+  ])
+  assert.deepEqual(activityDateEvents(actividades, sesiones, '2026-12-02', '2026-12-31'), [])
+})
+
+test('las rejillas omiten psicología, también cuando la profesional es psicóloga', () => {
+  const citas = [
+    { id_cita: 1, id_especialista: 3 },
+    { id_cita: 2, id_especialista: 4 },
+    { id_cita: 5, id_especialista: 3, especialidad: 'Psicología' },
+  ]
+  const especialistas = [
+    { id_especialista: 3, especialidad: 'Nutrición' },
+    { id_especialista: 4, especialidad: 'Psicología' },
+  ]
+  assert.deepEqual(citasParaCalendario(citas, especialistas).map(item => item.id_cita), [1])
+  assert.deepEqual(citasParaCalendario(citas, [], 'Psicóloga'), [])
+  assert.deepEqual(citasParaCalendario(citas, [], 'Nutrióloga').map(item => item.id_cita), [1, 2])
+})
+
+test('los botones de actividades usan el tipo de programa con respaldo coherente', () => {
+  assert.equal(etiquetaAbrirActividad('Curso'), 'Abrir curso')
+  assert.equal(etiquetaAbrirActividad('Taller'), 'Abrir taller')
+  assert.equal(etiquetaAbrirActividad('Evento'), 'Abrir evento')
+  assert.equal(etiquetaAbrirActividad('Conferencia'), 'Abrir conferencia')
+  assert.equal(etiquetaAbrirActividad('Otro'), 'Más información')
+  assert.equal(etiquetaAbrirActividad(''), 'Más información')
 })
 
 test('la próxima sesión es la primera desde hoy con hora más temprana', () => {

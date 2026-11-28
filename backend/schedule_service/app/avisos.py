@@ -53,6 +53,24 @@ def configuracion():
 
 def mensaje(row, correo, zona, sitio):
     local=row['fecha_inicio'].astimezone(ZoneInfo(zona))
+    if row['tipo']=='aceptacion_pago':
+        cents=int(row['precio_centavos'])
+        importe=f'${cents//100:,}.{cents%100:02d} MXN'
+        fecha=local.strftime('%d/%m/%Y a las %H:%M')+' ('+zona+')'
+        limite=row['pago_vence'].astimezone(ZoneInfo(zona)).strftime('%d/%m/%Y a las %H:%M')+' ('+zona+')'
+        modalidad='En línea' if row['modalidad']=='virtual' else 'Presencial'
+        enlace=sitio+'/mi-espacio?cita='+str(row['id_cita'])
+        title='Tu cita fue aceptada: completa el pago'
+        info='La especialista aceptó tu solicitud. La cita aún no está confirmada. Envía tu comprobante antes del plazo indicado para continuar.'
+        acceso=('El enlace de Meet estará disponible después de confirmar el pago y preparar la reunión.'
+                if row['modalidad']=='virtual' else 'Consulta los datos de transferencia y la sede dentro de Flor de higo.')
+        text=f'{info}\nCita: {fecha}\nModalidad: {modalidad}\nImporte: {importe}\nLímite para enviar el comprobante: {limite}\n{acceso}\nVer pago: {enlace}'
+        html=('<div lang="es" style="font:16px sans-serif;max-width:560px;line-height:1.6">'
+              '<h1 style="font-size:24px">'+escape(title)+'</h1><p>'+escape(info)+'</p>'
+              '<p>Cita: '+escape(fecha)+'<br>Modalidad: '+escape(modalidad)+'<br>Importe: '+escape(importe)+
+              '<br>Límite para enviar el comprobante: '+escape(limite)+'</p><p>'+escape(acceso)+'</p>'
+              '<p><a style="display:inline-block;background:#581e4b;color:#fff;padding:14px 20px;border-radius:8px" href="'+escape(enlace,quote=True)+'">Ver pago</a></p></div>')
+        return {'to':correo,'subject':title+' · Flor de higo','text':text,'html':html}
     labels={'confirmacion':('Tu cita está confirmada','Tu cita ha sido confirmada.'),
         'cancelacion':('Tu cita fue cancelada','Tu cita fue cancelada. Consulta los detalles en NURA.'),
         'cambio':('Tu cita cambió de horario','El cambio de tu cita fue confirmado. Este es el nuevo horario.'),
@@ -68,7 +86,7 @@ def mensaje(row, correo, zona, sitio):
 
 def enviar(contenido, identificador):
     user,password,_site=configuracion()
-    msg=EmailMessage();msg['From']=formataddr(('NURA',user));msg['To']=contenido['to']
+    msg=EmailMessage();msg['From']=formataddr(('Flor de higo',user));msg['To']=contenido['to']
     msg['Subject']=contenido['subject'];msg['Date']=formatdate(localtime=False,usegmt=True)
     msg['Message-ID']='<nura-cita-'+str(identificador)+'@gmail.com>'
     msg.set_content(contenido['text']);msg.add_alternative(contenido['html'],subtype='html')
@@ -90,6 +108,11 @@ async def destinatario(patient_id):
 
 
 def vigente(row):
+    if row['tipo']=='aceptacion_pago':
+        return (row['estado_cita']=='pendiente_pago' and row.get('estado_pago')=='pendiente'
+                and row.get('pago_vigente',False) and (row.get('precio_centavos') or 0)>0
+                and row['inicio']==row['fecha_inicio'] and not row.get('propuesta_descartada',False)
+                and not row.get('reagendada',False))
     if row['tipo']=='cancelacion':
         return row['estado_cita']=='cancelada' and not row['reagendada'] and not row.get('propuesta_descartada', False)
     return row['estado_cita']=='confirmada' and row['inicio']==row['fecha_inicio']
@@ -112,6 +135,8 @@ async def procesar(*, limite=8):
         async with AsyncSessionLocal() as db:
             row=(await db.execute(text("""SELECT a.id_aviso,a.id_cita,a.tipo,a.inicio,
                 c.id_paciente,c.estado AS estado_cita,c.fecha_inicio,c.modalidad,
+                c.estado_pago,c.precio_centavos,c.pago_vence,
+                c.pago_vence>statement_timestamp() AS pago_vigente,
                 c.fecha_inicio>statement_timestamp() AS futura,
                 EXISTS(SELECT 1 FROM public.reagenda_cita r WHERE r.id_cita_original=c.id_cita AND r.estado='aceptada') AS reagendada,
                 EXISTS(SELECT 1 FROM public.reagenda_cita r WHERE r.id_cita_propuesta=c.id_cita AND r.estado<>'aceptada') AS propuesta_descartada

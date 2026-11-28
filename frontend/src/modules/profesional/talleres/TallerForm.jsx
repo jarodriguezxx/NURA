@@ -3,6 +3,8 @@ import { IconChevronDown, IconPlus, IconX } from '@tabler/icons-react'
 import CalendarioActividad from '../../../components/CalendarioActividad.jsx'
 import { precioActividad } from '../../../components/precioActividad.js'
 import { createWorkshop, updateWorkshop } from '../../../services/talleres.js'
+import { enlaceMeetDemo } from './meetDemo.js'
+import { validarFechasPrograma } from './validacionPrograma.js'
 
 const card = 'rounded-[26px] border border-[#ECE4E7] bg-white p-5 sm:p-6'
 const primary = 'inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[16px] bg-[#581E4B] px-6 text-sm font-semibold text-white transition hover:bg-[#71305F] disabled:cursor-not-allowed disabled:opacity-60'
@@ -14,12 +16,16 @@ const chip = 'inline-flex items-center gap-1.5 rounded-full bg-[#EDE5F7] px-3 py
 
 export const TIPOS_PROGRAMA = ['Curso', 'Taller', 'Evento', 'Conferencia']
 const MIXTA = 'En línea y presencial'
-const VACIO_TALLER = { tipo_programa: 'Curso', numero_sesiones: '', hora_inicio: '', ponente: '',
-                              nombre: '', descripcion: '', costo: '', precio: '', fecha_pago_inicio: '', fecha_pago_fin: '', sede: '', enlace: '', palabras_clave: [], fecha_inicio: '', fecha_fin: '',
+const VACIO_TALLER = { tipo_programa: 'Curso', ponente: '',
+                              nombre: '', descripcion: '', costo: '', precio: '', fecha_pago_inicio: '', fecha_pago_fin: '', palabras_clave: [],
                               modalidad: 'En línea', cupo_maximo: 10, estado: 'Borrador' }
 
 function iso(valor) {
   return valor ? String(valor).slice(0, 10) : ''
+}
+
+function hora(valor) {
+  return valor ? String(valor).slice(0, 5) : ''
 }
 
 // Duration between the two dates, shown as weeks (or days when it is short).
@@ -40,20 +46,20 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
     ? { ...VACIO_TALLER, nombre: taller.nombre, descripcion: taller.descripcion || '',
         palabras_clave: (taller.palabras_clave || []).slice(),
         fecha_pago_inicio: iso(taller.fecha_pago_inicio), fecha_pago_fin: iso(taller.fecha_pago_fin),
-        fecha_inicio: iso(taller.fecha_inicio),
-        fecha_fin: iso(taller.fecha_fin), modalidad: taller.modalidad, cupo_maximo: taller.cupo_maximo,
+        modalidad: taller.modalidad, cupo_maximo: taller.cupo_maximo,
         estado: taller.estado, tipo_programa: taller.tipo_programa || 'Curso',
-        numero_sesiones: taller.numero_sesiones ?? '', hora_inicio: taller.hora_inicio?.slice(0, 5) || '',
-        ponente: taller.ponente || '', sede: taller.sede || '', enlace: taller.enlace || '',
+        ponente: taller.ponente || '',
         costo: taller.precio_centavos == null ? '' : taller.precio_centavos === 0 ? 'gratis' : 'pago',
         precio: taller.precio_centavos > 0 ? (taller.precio_centavos / 100).toFixed(2) : '' }
     : { ...VACIO_TALLER })
   const [sesiones, setSesiones] = useState(() => {
-    const calendario = taller?.calendario?.length ? taller.calendario : [
-      { fecha: '', modalidad: 'En línea' },
-      { fecha: '', modalidad: 'Presencial' },
-    ]
-    return calendario.map((sesion, id) => ({ ...sesion, id }))
+    if (taller?.calendario?.length) return taller.calendario.map((sesion, id) => ({ ...sesion, id }))
+    const modalidad = taller && taller.modalidad !== MIXTA ? taller.modalidad : 'En línea'
+    const inicial = taller ? [{
+      fecha: iso(taller.fecha_inicio), modalidad, hora: hora(taller.hora_inicio),
+      sede: taller.sede || '', enlace: taller.enlace || (modalidad === 'En línea' ? enlaceMeetDemo() : ''),
+    }] : [{ fecha: '', modalidad: 'En línea', enlace: enlaceMeetDemo() }]
+    return inicial.map((sesion, id) => ({ ...sesion, id }))
   })
   const siguienteSesion = useRef(sesiones.length)
   const [borrador, setBorrador] = useState('') // keyword typed but not committed yet
@@ -64,16 +70,41 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
   const { costo, precio, ...campos } = datos
   const precioCentavos = costo === 'gratis' ? 0 : costo === 'pago' && precio
     ? Math.round(Number(precio) * 100) : null
-  const variasSesiones = ['Curso', 'Taller'].includes(datos.tipo_programa)
-  const primerInicio = mixta ? sesiones.map(sesion => sesion.fecha).filter(Boolean).sort()[0] : datos.fecha_inicio
+  const fechasSesion = sesiones.map(sesion => String(sesion.fecha || '').slice(0, 10))
+    .filter(fecha => /^\d{4}-\d{2}-\d{2}$/.test(fecha)).sort()
+  const primerInicio = fechasSesion[0] || ''
+  const ultimoFin = fechasSesion.at(-1) || ''
+  const duracionTexto = duracion(primerInicio, ultimoFin)
   const cambiar = campo => event => setDatos(previo => ({ ...previo, [campo]: event.target.value }))
 
+  function cambiarModalidad(evento) {
+    const modalidad = evento.target.value
+    setDatos(previo => ({ ...previo, modalidad }))
+    setSesiones(previas => previas.map((sesion, indice) => {
+      if (modalidad === MIXTA) {
+        return indice === previas.length - 1
+          ? { ...sesion, modalidad: 'Presencial' }
+          : { ...sesion, modalidad: 'En línea', enlace: sesion.enlace || enlaceMeetDemo() }
+      }
+      return { ...sesion, modalidad,
+        enlace: modalidad === 'En línea' ? sesion.enlace || enlaceMeetDemo() : sesion.enlace }
+    }))
+  }
+
   function cambiarSesion(id, campo, valor) {
-    setSesiones(previas => previas.map(sesion => sesion.id === id ? { ...sesion, [campo]: valor } : sesion))
+    setSesiones(previas => previas.map(sesion => {
+      if (sesion.id !== id) return sesion
+      if (campo === 'modalidad' && valor === 'En línea' && !sesion.enlace) {
+        return { ...sesion, modalidad: valor, enlace: enlaceMeetDemo() }
+      }
+      return { ...sesion, [campo]: valor }
+    }))
   }
 
   function agregarSesion() {
-    const nueva = { id: siguienteSesion.current++, fecha: '', modalidad: 'En línea' }
+    const modalidad = mixta ? 'En línea' : datos.modalidad
+    const nueva = { id: siguienteSesion.current++, fecha: '', modalidad,
+      enlace: modalidad === 'En línea' ? enlaceMeetDemo() : '' }
     setSesiones(previas => [...previas, nueva])
   }
 
@@ -93,12 +124,9 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
   async function guardar(event) {
     event.preventDefault()
     setError('')
-    if (mixta && new Set(sesiones.map(sesion => sesion.fecha)).size !== sesiones.length) {
-      setError('Asigna una sola modalidad a cada fecha.')
-      return
-    }
-    if (mixta && new Set(sesiones.map(sesion => sesion.modalidad)).size !== 2) {
-      setError('Agrega al menos una fecha en línea y una presencial.')
+    const problemaFechas = validarFechasPrograma({ mixta, modalidad: datos.modalidad, sesiones })
+    if (problemaFechas) {
+      setError(problemaFechas)
       return
     }
     if (datos.costo === 'pago' && datos.fecha_pago_fin && primerInicio && datos.fecha_pago_fin > primerInicio) {
@@ -106,27 +134,30 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
       return
     }
     setGuardando(true)
+    const calendario = sesiones.map(({ fecha, modalidad, hora, sede, enlace }) => ({
+      fecha, modalidad, hora: hora || null,
+      sede: modalidad === 'Presencial' ? sede?.trim() || null : null,
+      enlace: modalidad === 'En línea' ? enlace?.trim() || null : null,
+    }))
+    const primeraPresencial = calendario.find(sesion => sesion.modalidad === 'Presencial')
+    const primeraEnLinea = calendario.find(sesion => sesion.modalidad === 'En línea')
     const payload = {
       ...campos,
       precio_centavos: precioCentavos,
       fecha_pago_inicio: datos.costo === 'pago' ? datos.fecha_pago_inicio || null : null,
       fecha_pago_fin: datos.costo === 'pago' ? datos.fecha_pago_fin || null : null,
-      sede: datos.modalidad === 'Presencial' ? datos.sede.trim() || null : null,
-      enlace: datos.modalidad === 'En línea' ? datos.enlace.trim() || null : null,
+      sede: primeraPresencial?.sede || null,
+      enlace: primeraEnLinea?.enlace || null,
       nombre: datos.nombre.trim(),
       descripcion: (datos.descripcion || '').trim() || null,
       palabras_clave: datos.palabras_clave,
-      fecha_inicio: mixta ? null : datos.fecha_inicio || null,
-      fecha_fin: !mixta && variasSesiones ? datos.fecha_fin || null : null,
-      numero_sesiones: !mixta && variasSesiones && datos.numero_sesiones ? Number(datos.numero_sesiones) : null,
-      hora_inicio: mixta ? null : datos.hora_inicio || null,
+      fecha_inicio: fechasSesion[0] || null,
+      fecha_fin: ultimoFin || null,
+      numero_sesiones: fechasSesion.length || null,
+      hora_inicio: null,
       ponente: datos.tipo_programa === 'Conferencia' ? datos.ponente.trim() || null : null,
       cupo_maximo: Number(datos.cupo_maximo),
-      calendario: mixta ? sesiones.map(({ fecha, modalidad, hora, sede, enlace }) => ({
-        fecha, modalidad, hora: hora || null,
-        sede: modalidad === 'Presencial' ? sede?.trim() || null : null,
-        enlace: modalidad === 'En línea' ? enlace?.trim() || null : null,
-      })) : [],
+      calendario,
       estado: datos.estado,
     }
     try {
@@ -138,8 +169,6 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
       setGuardando(false)
     }
   }
-
-  const duracionTexto = duracion(datos.fecha_inicio, datos.fecha_fin)
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
@@ -216,7 +245,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
           )}
           <div>
             <label className={label} htmlFor="taller-modalidad">Modalidad</label>
-            <select id="taller-modalidad" value={datos.modalidad} onChange={cambiar('modalidad')} className={input}>
+            <select id="taller-modalidad" value={datos.modalidad} onChange={cambiarModalidad} className={input}>
               <option>En línea</option><option>Presencial</option><option>En línea y presencial</option>
             </select>
           </div>
@@ -257,79 +286,48 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
               <p className="text-xs leading-relaxed text-[#766C72] sm:col-span-2">La fecha límite incluye todo ese día, en horario de Mazatlán, y no debe ser posterior al inicio de la actividad. Las nuevas reservas usarán este periodo; las ya aprobadas conservan su plazo.</p>
             </>}
           </fieldset>
-          <fieldset className="grid gap-4 rounded-xl border border-[#ECE4E7] p-4 sm:col-span-2 sm:grid-cols-2">
-            <legend className="px-1 text-sm font-semibold text-[#581E4B]">Fechas de la actividad</legend>
-          {!mixta && (
-            <>
-              <div>
-                <label className={label} htmlFor="taller-inicio">{variasSesiones ? "Fecha de inicio" : "Fecha"}</label>
-                <input id="taller-inicio" type="date" min={datos.costo === 'pago' ? datos.fecha_pago_fin || undefined : undefined} required={datos.costo === 'pago' && datos.estado === 'Publicado'} value={datos.fecha_inicio} onChange={cambiar('fecha_inicio')} className={input} />
-              </div>
-              {variasSesiones ? (
-                <>
-                  <div>
-                    <label className={label} htmlFor="taller-fin">Fecha de cierre</label>
-                    <input id="taller-fin" type="date" min={datos.fecha_inicio || undefined}
-                      value={datos.fecha_fin} onChange={cambiar('fecha_fin')} className={input} />
-                    {duracionTexto && <small className="mt-1 block text-[#766C72]">{duracionTexto}</small>}
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className={label} htmlFor="taller-sesiones">Número de sesiones (opcional)</label>
-                    <input id="taller-sesiones" type="number" min={1} max={100} value={datos.numero_sesiones}
-                      onChange={cambiar('numero_sesiones')} className={input} />
-                  </div>
-                </>
-              ) : null}
-              <div>
-                <label className={label} htmlFor="taller-hora">Hora de inicio</label>
-                <input id="taller-hora" type="time" value={datos.hora_inicio}
-                  onChange={cambiar('hora_inicio')} className={input} />
-              </div>
-              <CampoAcceso id="taller-acceso" modalidad={datos.modalidad} sede={datos.sede} enlace={datos.enlace}
-                onChange={(campo, valor) => setDatos(previo => ({ ...previo, [campo]: valor }))} />
-            </>
-          )}
-          {mixta && (
-            <fieldset className="space-y-3 rounded-xl border border-[#ECE4E7] p-4 sm:col-span-2">
-              <legend className="px-1 text-sm font-semibold text-[#581E4B]">Fechas por modalidad</legend>
-              <p className="text-sm text-[#766C72]">El mismo grupo participa en todas las fechas.</p>
-              {sesiones.map((sesion, indice) => (
-                <div key={sesion.id} className="grid grid-cols-[1fr_auto] items-end gap-2 rounded-xl bg-[#FCFAFB] p-3 sm:grid-cols-[1fr_1fr_auto]">
-                  <div className="col-span-2 min-w-0 sm:col-span-1">
-                    <label className={label} htmlFor={'sesion-fecha-' + sesion.id}>Fecha {indice + 1}</label>
-                    <input id={'sesion-fecha-' + sesion.id} type="date" className={input} min={datos.costo === 'pago' ? datos.fecha_pago_fin || undefined : undefined} required value={sesion.fecha}
-                      onChange={evento => cambiarSesion(sesion.id, 'fecha', evento.target.value)} />
-                  </div>
-                  <div className="min-w-0">
-                    <label className={label} htmlFor={'sesion-modalidad-' + sesion.id}>Modalidad</label>
-                    <select id={'sesion-modalidad-' + sesion.id} className={input} value={sesion.modalidad}
-                      onChange={evento => cambiarSesion(sesion.id, 'modalidad', evento.target.value)}>
-                      <option>En línea</option><option>Presencial</option>
-                    </select>
-                  </div>
-                  <button type="button" aria-label={'Quitar fecha ' + (indice + 1)}
-                    disabled={sesiones.length <= 2} className="grid size-10 place-items-center rounded-xl border border-[#D6CDD3] text-[#581E4B] disabled:opacity-40"
-                    onClick={() => setSesiones(previas => previas.filter(item => item.id !== sesion.id))}>
-                    <IconX size={16} aria-hidden />
-                  </button>
-                  <div className="col-span-2 sm:col-span-1">
-                    <label className={label} htmlFor={'sesion-hora-' + sesion.id}>Hora</label>
-                    <input id={'sesion-hora-' + sesion.id} type="time" className={input}
-                      value={sesion.hora?.slice(0, 5) || ''}
-                      onChange={evento => cambiarSesion(sesion.id, 'hora', evento.target.value)} />
-                  </div>
-                  <div className="col-span-2">
-                    <CampoAcceso id={'sesion-acceso-' + sesion.id} modalidad={sesion.modalidad}
-                      sede={sesion.sede} enlace={sesion.enlace}
-                      onChange={(campo, valor) => cambiarSesion(sesion.id, campo, valor)} />
-                  </div>
+          <fieldset className="space-y-3 rounded-xl border border-[#ECE4E7] p-4 sm:col-span-2">
+            <legend className="px-1 text-sm font-semibold text-[#581E4B]">Fechas y sesiones</legend>
+            <p className="text-xs leading-relaxed text-[#766C72]">
+              Cada sesión define su fecha, modalidad, hora y acceso. Las sesiones en línea reciben un enlace de demostración de Meet que puedes editar.
+              {duracionTexto && ` Duración: ${duracionTexto}.`}
+            </p>
+            {sesiones.map((sesion, indice) => (
+              <div key={sesion.id} className="grid grid-cols-[1fr_auto] items-end gap-2 rounded-xl bg-[#FCFAFB] p-3 sm:grid-cols-[1fr_1fr_auto]">
+                <div className="col-span-2 min-w-0 sm:col-span-1">
+                  <label className={label} htmlFor={'sesion-fecha-' + sesion.id}>Fecha {indice + 1}</label>
+                  <input id={'sesion-fecha-' + sesion.id} type="date" className={input}
+                    min={datos.costo === 'pago' ? datos.fecha_pago_fin || undefined : undefined} required value={sesion.fecha}
+                    onChange={evento => cambiarSesion(sesion.id, 'fecha', evento.target.value)} />
                 </div>
-              ))}
-              <button type="button" className={ghost} disabled={sesiones.length >= 100} onClick={agregarSesion}>
-                <IconPlus size={16} aria-hidden /> Agregar fecha
-              </button>
-            </fieldset>
-          )}
+                <div className="min-w-0">
+                  <label className={label} htmlFor={'sesion-modalidad-' + sesion.id}>Modalidad</label>
+                  <select id={'sesion-modalidad-' + sesion.id} className={input} value={sesion.modalidad}
+                    onChange={evento => cambiarSesion(sesion.id, 'modalidad', evento.target.value)}>
+                    <option>En línea</option><option>Presencial</option>
+                  </select>
+                </div>
+                <button type="button" aria-label={'Quitar fecha ' + (indice + 1)}
+                  disabled={sesiones.length <= 1} className="grid size-10 place-items-center rounded-xl border border-[#D6CDD3] text-[#581E4B] disabled:opacity-40"
+                  onClick={() => setSesiones(previas => previas.filter(item => item.id !== sesion.id))}>
+                  <IconX size={16} aria-hidden />
+                </button>
+                <div className="col-span-2 sm:col-span-1">
+                  <label className={label} htmlFor={'sesion-hora-' + sesion.id}>Hora</label>
+                  <input id={'sesion-hora-' + sesion.id} type="time" className={input}
+                    value={sesion.hora?.slice(0, 5) || ''}
+                    onChange={evento => cambiarSesion(sesion.id, 'hora', evento.target.value)} />
+                </div>
+                <div className="col-span-2">
+                  <CampoAcceso id={'sesion-acceso-' + sesion.id} modalidad={sesion.modalidad}
+                    sede={sesion.sede} enlace={sesion.enlace}
+                    onChange={(campo, valor) => cambiarSesion(sesion.id, campo, valor)} />
+                </div>
+              </div>
+            ))}
+            <button type="button" className={ghost} disabled={sesiones.length >= 100} onClick={agregarSesion}>
+              <IconPlus size={16} aria-hidden /> Agregar fecha
+            </button>
           </fieldset>
           <div className="sm:col-span-2">
             <label className={label} htmlFor="taller-estado">Estado</label>
@@ -342,7 +340,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
             <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-[#581E4B]">
               Vista previa <IconChevronDown size={17} className="group-open:rotate-180" aria-hidden />
             </summary>
-            <VistaPreviaFormulario datos={datos} sesiones={mixta ? sesiones : []} precioCentavos={precioCentavos} />
+            <VistaPreviaFormulario datos={datos} sesiones={sesiones} precioCentavos={precioCentavos} />
           </details>
           <div className="sm:col-span-2 flex flex-wrap items-center gap-3 border-t border-[#ECE4E7] pt-4">
             <button type="submit" className={primary} disabled={guardando}>
@@ -354,7 +352,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
       </section>
       <aside className={card + ' hidden lg:sticky lg:top-24 lg:block'} aria-label="Vista previa">
         <h3 className="font-serif text-xl font-semibold text-[#581E4B]">Vista previa</h3>
-        <VistaPreviaFormulario datos={datos} sesiones={mixta ? sesiones : []} precioCentavos={precioCentavos} />
+        <VistaPreviaFormulario datos={datos} sesiones={sesiones} precioCentavos={precioCentavos} />
       </aside>
     </div>
   )
@@ -391,12 +389,8 @@ function VistaPreviaFormulario({ datos, sesiones, precioCentavos }) {
         {datos.costo === 'pago' && datos.fecha_pago_inicio && datos.fecha_pago_fin && <li>
           Pagos: {new Date(datos.fecha_pago_inicio + 'T12:00:00').toLocaleDateString('es-MX')} al {new Date(datos.fecha_pago_fin + 'T12:00:00').toLocaleDateString('es-MX')}
         </li>}
-        {datos.modalidad !== MIXTA && datos.fecha_inicio && (
-          <li>{new Date(datos.fecha_inicio + 'T12:00:00').toLocaleDateString('es-MX', { dateStyle: 'long' })}</li>
-        )}
       </ul>
-      <CalendarioActividad sesiones={fechas} hora={datos.modalidad !== MIXTA ? datos.hora_inicio : null}
-        sede={datos.modalidad === 'Presencial' ? datos.sede : null} />
+      <CalendarioActividad sesiones={fechas} hora={null} sede={null} />
     </div>
   )
 }

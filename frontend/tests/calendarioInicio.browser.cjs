@@ -21,10 +21,16 @@ function syntheticData() {
   const hoy = new Date()
   const manana = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1)
   const pasado = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 2)
+  const inicioActividad = new Date(hoy.getFullYear(), hoy.getMonth(), Math.max(1, hoy.getDate() - 10))
+  const finActividad = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 5)
+  const finPasado = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 3)
+  const inicioPasado = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 5)
   return {
     hoy: keyOf(hoy),
     manana: keyOf(manana),
     pasado: keyOf(pasado),
+    inicioActividad: keyOf(inicioActividad),
+    finActividad: keyOf(finActividad),
     especialistas: {
       especialistas: [
         { id_especialista: 3, nombre: 'Andrea Ruiz', especialidad: 'Nutrición', precio_centavos: 50000 },
@@ -64,11 +70,16 @@ function syntheticData() {
         fecha: keyOf(pasado), hora: '09:00:00', modalidad: 'En línea', sede: null,
         enlace: 'https://meet.nura-demo.mx/sesion-prueba',
       }],
+      fichas: [
+        { id_ficha: 51, id_taller: 77, fecha: keyOf(pasado), titulo: 'Práctica de respiración', tipo: 'Actividad', nombre: 'Respiración y calma ante la ansiedad' },
+        { id_ficha: 52, id_taller: 77, fecha: keyOf(pasado), titulo: 'Autoevaluación semanal', tipo: 'Autoevaluación', nombre: 'Respiración y calma ante la ansiedad' },
+        { id_ficha: 53, id_taller: 77, fecha: keyOf(pasado), titulo: 'Foro del curso', tipo: 'Chat', nombre: 'Respiración y calma ante la ansiedad' },
+      ],
     },
     diario: { entradas: [], total: 0 },
     talleres: [{
       id: 77, nombre: 'Respiración y calma ante la ansiedad', descripcion: 'Curso de prueba.',
-      palabras_clave: ['calma'], fecha_inicio: '2026-11-01', fecha_fin: '2026-12-20',
+      palabras_clave: ['calma'], fecha_inicio: keyOf(inicioActividad), fecha_fin: keyOf(finActividad),
       modalidad: 'Mixta', cupo_maximo: 12, estado: 'Publicado', creada_en: '2026-11-01T10:00:00',
       tipo_programa: 'Taller', numero_sesiones: 2, hora_inicio: '09:00:00', ponente: null,
       precio_centavos: 0, sede: 'Sede central', inscrito: true, solicitud: null, actividades: 3,
@@ -76,6 +87,16 @@ function syntheticData() {
         { fecha: keyOf(pasado), hora: '09:00:00', modalidad: 'En línea', sede: null },
         { fecha: keyOf(new Date(pasado.getFullYear(), pasado.getMonth(), pasado.getDate() + 7)), hora: '09:00:00', modalidad: 'Presencial', sede: 'Sede central' },
       ],
+    }, {
+      id: 78, nombre: 'Curso concluido por fecha', descripcion: 'Ya pasó su fecha de fin.',
+      palabras_clave: [], fecha_inicio: keyOf(inicioPasado), fecha_fin: keyOf(finPasado),
+      modalidad: 'En línea', estado: 'Publicado', tipo_programa: 'Curso',
+      precio_centavos: 0, inscrito: true, actividades: 0, calendario: [],
+    }, {
+      id: 79, nombre: 'Taller archivado', descripcion: 'Inscripción cerrada.',
+      palabras_clave: [], fecha_inicio: keyOf(inicioPasado), fecha_fin: keyOf(finActividad),
+      modalidad: 'En línea', estado: 'Cerrado', tipo_programa: 'Taller',
+      precio_centavos: 0, inscrito: true, actividades: 0, calendario: [],
     }],
   }
 }
@@ -110,6 +131,14 @@ async function run() {
     await page.route(u => u.href.startsWith(API + '/api/v1/actividades/calendario'), r => r.fulfill(json(data.sesiones)))
     await page.route(u => u.href.startsWith(API + '/diario'), r => r.fulfill(json(data.diario)))
     await page.route(u => u.href.startsWith(API + '/api/v1/workshops'), r => r.fulfill(json(data.talleres)))
+    await page.route(u => u.pathname === '/api/agenda/citas/901', r => r.fulfill(json(data.citas.citas[0])))
+    await page.route(u => u.pathname === `/api/v1/workshops/${data.talleres[0].id}`, r => r.fulfill(json({
+      ...data.talleres[0],
+      actividades: data.sesiones.fichas.map(ficha => ({
+        ...ficha, id_actividad: ficha.id_ficha,
+        instrucciones: 'Contenido de prueba.', recursos: [], mis_envios: [],
+      })),
+    })))
 
     // Acceso real con la cuenta demo local.
     await page.goto(WEB + '/iniciar-sesion')
@@ -124,9 +153,28 @@ async function run() {
     // 1. El calendario aparece en Inicio con rejilla y leyenda.
     await calendario.waitFor()
     assert.equal(await calendario.getByRole('list', { name: 'Leyenda', exact: true }).count(), 1, 'leyenda visible')
+    assert.equal(await calendario.getByText('Psicología', { exact: true }).count(), 0, 'sin psicología en la leyenda')
     const celdas = calendario.locator('button[aria-pressed]')
     assert.ok(await celdas.count() >= 35, 'la rejilla tiene semanas completas')
     assert.ok(await calendario.getByRole('button', { name: 'Hoy', exact: true }).count() === 1, 'botón Hoy')
+    await calendario.getByText('Fecha de actividad', { exact: true }).waitFor()
+
+    // 1b. Las inscripciones muestran inicio/cierre y el calendario marca las fechas publicadas.
+    const misActividades = page.getByRole('region', { name: 'Tus actividades', exact: true })
+    const tarjetaInicio = misActividades.getByRole('listitem').filter({ hasText: data.talleres[0].nombre })
+    await tarjetaInicio.waitFor()
+    assert.match(await tarjetaInicio.locator('span').first().getAttribute('class'), /gap-2/, 'icono separado del tipo')
+    assert.match(await tarjetaInicio.innerText(), /Del \d{1,2} [\p{L}]+ al \d{1,2} [\p{L}]+/u, 'rango de fechas en Inicio')
+    assert.equal(await misActividades.getByText('Curso concluido por fecha').count(), 0,
+      'el Inicio oculta la actividad cuya fecha de fin ya pasó')
+    assert.equal(await misActividades.getByText('Taller archivado').count(), 0,
+      'el Inicio oculta la actividad cerrada')
+    const inicioLabel = await longDate(page, data.inicioActividad)
+    const celdaInicio = calendario.locator(`button[aria-label^="${inicioLabel}"]`)
+    assert.match(await celdaInicio.getAttribute('aria-label'), /1 fecha de actividad/, 'marca de fecha publicada')
+    await celdaInicio.click()
+    await calendario.getByText(`Inicio de ${data.talleres[0].nombre}`).waitFor()
+    await calendario.getByText(/Inscrita · fecha de la actividad/).waitFor()
 
     // 2. Hoy muestra el pendiente del diario.
     const hoyLabel = await longDate(page, data.hoy)
@@ -135,29 +183,63 @@ async function run() {
     assert.match(await celdaHoy.getAttribute('aria-label'), /1 pendiente/, 'hoy marca el diario')
     await celdaHoy.click()
     await calendario.getByText('Falta registrar tu diario de hoy').waitFor()
-    await calendario.getByRole('button', { name: /Registrar un momento/ }).click()
-    await page.getByText('Elige qué quieres hacer.').waitFor()
+    const pendientesLista = calendario.getByRole('list', { name: 'Pendientes del día' })
+    assert.equal(await pendientesLista.getByRole('button', { name: /Registrar un momento/ }).count(), 0, 'sin enlace duplicado en el pendiente')
+    await calendario.getByRole('button', { name: 'Falta registrar tu diario de hoy', exact: true }).click()
+    await page.getByText('Comenzar mi registro', { exact: true }).waitFor()
     assert.ok(errores.length === 0, `errores de página: ${errores.join(' | ')}`)
 
     // 3. La cita y sus pendientes se listan en su día.
     await menu.getByRole('button', { name: 'Inicio', exact: true }).click()
     await calendario.waitFor()
     const mananaLabel = await longDate(page, data.manana)
-    await calendario.locator(`button[aria-label^="${mananaLabel}"]`).click()
+    const celdaManana = calendario.locator(`button[aria-label^="${mananaLabel}"]`)
+    assert.match(await celdaManana.getAttribute('aria-label'), /1 cita, 0 sesiones/, 'solo la cita de nutrición')
+    assert.match(await celdaManana.getAttribute('aria-label'), /1 pendiente/, 'solo el cambio de la cita de nutrición')
+    await celdaManana.click()
     await calendario.getByText('Consulta de nutrición').waitFor()
     await calendario.getByText(/Andrea Ruiz · \d{1,2}:\d{2} \(hora local\)/).waitFor()
     await calendario.getByText('Confirmada', { exact: true }).waitFor()
-    await calendario.getByText('Comprobante por enviar').waitFor()
+    assert.equal(await calendario.getByText('Comprobante por enviar', { exact: true }).count(), 0, 'sin citas de psicología')
     await calendario.getByText('Cambio propuesto por tu especialista').waitFor()
 
-    // 4. La sesión de actividad aparece con su enlace validado.
+    // 3b. La cita abre su detalle en Agenda sin perder la navegación.
+    await calendario.getByRole('button', { name: 'Consulta de nutrición', exact: true }).click()
+    await page.getByRole('heading', { name: 'Agenda', exact: true }).waitFor()
+    assert.match(page.url(), /seccion=Agenda/, 'la URL apunta a Agenda')
+    assert.match(page.url(), /cita=901/, 'la cita queda identificada en la URL')
+    await page.getByRole('button', { name: 'Cerrar ventana', exact: true }).click()
+    await menu.getByRole('button', { name: 'Inicio', exact: true }).click()
+    await calendario.waitFor()
+
+    // 4. La sesión de actividad aparece con su enlace validado y las fichas se abren ese día.
     const pasadoLabel = await longDate(page, data.pasado)
-    await calendario.locator(`button[aria-label^="${pasadoLabel}"]`).click()
+    const celdaPasado = calendario.locator(`button[aria-label^="${pasadoLabel}"]`)
+    assert.match(await celdaPasado.getAttribute('aria-label'), /3 fichas abiertas/, 'fichas en el día de apertura')
+    await celdaPasado.click()
     await calendario.getByText('Respiración y calma ante la ansiedad').first().waitFor()
     await calendario.getByRole('link', { name: 'Abrir sesión' }).waitFor()
+    await calendario.getByText('Ficha abierta', { exact: true }).waitFor()
+    const fichas = calendario.getByRole('list', { name: 'Fichas abiertas' })
+    assert.equal(await fichas.getByRole('listitem').count(), 3, 'tres fichas abiertas')
+    for (const titulo of ['Práctica de respiración', 'Autoevaluación semanal', 'Foro del curso']) {
+      await fichas.getByText(titulo, { exact: true }).waitFor()
+    }
+    await fichas.getByText(/Chat · Respiración y calma ante la ansiedad · se abrió este día/).waitFor()
 
-    // 5. «Ver en Agenda» cambia de sección sin acciones duplicadas.
-    await calendario.getByRole('button', { name: /Ver en Agenda/ }).click()
+    // 4b. Una ficha abre su curso y enfoca la ficha concreta en «Mis actividades».
+    await fichas.getByRole('button', { name: 'Práctica de respiración', exact: true }).click()
+    assert.match(page.url(), /actividad=77/, 'abre el curso de la ficha')
+    assert.match(page.url(), /ficha=51/, 'la ficha concreta queda en la URL')
+    await page.locator('#ficha-51').waitFor()
+    assert.equal(await page.locator('#ficha-51').getAttribute('tabindex'), '-1', 'la ficha es enfocable')
+    await menu.getByRole('button', { name: 'Inicio', exact: true }).click()
+    await calendario.waitFor()
+
+    // 5. El título del pendiente cambia de sección sin acciones duplicadas.
+    await celdaManana.click()
+    assert.equal(await pendientesLista.getByRole('button', { name: /Ver en Agenda/ }).count(), 0, 'sin enlace duplicado en el pendiente')
+    await calendario.getByRole('button', { name: 'Cambio propuesto por tu especialista', exact: true }).click()
     await page.getByRole('button', { name: 'Agendar cita', exact: true }).waitFor()
 
     // 6. La navegación de meses funciona y conserva la rejilla.
@@ -171,12 +253,31 @@ async function run() {
     await calendario.getByRole('button', { name: 'Mes anterior' }).click()
     assert.equal(await titulo.innerText(), mesActual, 'vuelve al mes actual')
 
-    // 7. Mis actividades muestra fechas y sesiones programadas.
-    await menu.getByRole('button', { name: 'Mis actividades', exact: true }).click()
+    // 7. Actividades es una sección única con pestañas; ?vista= sobrevive la recarga.
+    await menu.getByRole('button', { name: 'Actividades', exact: true }).click()
+    const vistas = page.getByRole('navigation', { name: 'Vistas de actividades' })
+    await vistas.getByRole('button', { name: 'Mis actividades', exact: true }).click()
+    assert.match(page.url(), /seccion=Actividades/, 'la URL apunta a Actividades')
+    assert.match(page.url(), /vista=Mis/, 'la URL conserva la pestaña activa')
     const tarjeta = page.getByRole('article').filter({ hasText: 'Respiración y calma ante la ansiedad' })
     await tarjeta.waitFor()
-    assert.match(await tarjeta.innerText(), /\d{1,2} (nov|dic|ene) \d{4}/, 'muestra fecha de inicio y fin')
+    assert.match(await tarjeta.innerText(), /\d{1,2} [\p{L}]+ \d{4}/u, 'muestra fecha de inicio y fin')
     assert.match(await tarjeta.innerText(), /2 sesiones · próxima/, 'muestra total y próxima sesión')
+    assert.match(await tarjeta.innerText(), /Abrir taller/, 'texto de acción según el tipo de programa')
+    assert.equal(await page.getByRole('article').filter({ hasText: 'Curso concluido por fecha' }).count(), 0,
+      'Vigentes oculta la actividad cuya fecha de fin ya pasó')
+    assert.equal(await page.getByRole('article').filter({ hasText: 'Taller archivado' }).count(), 0,
+      'Vigentes oculta la actividad cerrada')
+    const estados = page.getByRole('navigation', { name: 'Estado de mis actividades' })
+    await estados.getByRole('button', { name: 'Historial', exact: true }).click()
+    await page.getByRole('article').filter({ hasText: 'Taller archivado' }).waitFor()
+    await estados.getByRole('button', { name: 'Vigentes', exact: true }).click()
+    await tarjeta.waitFor()
+    await page.reload()
+    await vistas.waitFor()
+    assert.equal(await vistas.getByRole('button', { name: 'Mis actividades', exact: true }).getAttribute('aria-pressed'),
+      'true', 'la pestaña activa se conserva al recargar')
+    await page.getByRole('article').filter({ hasText: 'Respiración y calma ante la ansiedad' }).waitFor()
 
     // 8. Sin desbordamiento horizontal en móvil.
     await menu.getByRole('button', { name: 'Inicio', exact: true }).click()

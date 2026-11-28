@@ -57,7 +57,7 @@ export default function DiaryFilters({
               setFilterError('')
             }
           }}
-          className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-xl border border-[#D6CDD3] bg-white px-4 py-2.5 text-sm text-[#40373C] [&::-webkit-details-marker]:hidden"
+          className="diary-input flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-2.5 text-sm [&::-webkit-details-marker]:hidden"
         >
           <IconCalendarEvent size={18} aria-hidden /> {dateLabel}
           <IconChevronDown size={16} className="ml-auto" aria-hidden />
@@ -65,11 +65,11 @@ export default function DiaryFilters({
         <form
           onSubmit={applyFilters}
           aria-label="Filtrar por fechas"
-          className="absolute left-0 top-full z-20 mt-2 w-[min(26rem,calc(100vw-4rem))] rounded-2xl border border-[#ECE4E7] bg-white p-5 shadow-lg"
+          className="diary-popover absolute left-0 top-full z-20 mt-2 w-[min(26rem,calc(100vw-4rem))] rounded-2xl border p-5 shadow-lg"
         >
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="diary-filter-desde" className="text-sm text-[#766C72]">
+              <label htmlFor="diary-filter-desde" className="diary-muted text-sm">
                 Desde
               </label>
               <input
@@ -79,11 +79,11 @@ export default function DiaryFilters({
                 aria-invalid={Boolean(filterError)}
                 aria-describedby={filterError ? 'diary-filter-error' : undefined}
                 onChange={(event) => setDraft({ ...draft, desde: event.target.value })}
-                className="mt-2 block min-w-0 w-full rounded-xl border border-[#D6CDD3] p-2.5 text-sm"
+                className="diary-input mt-2 block w-full rounded-xl p-2.5 text-sm"
               />
             </div>
             <div>
-              <label htmlFor="diary-filter-hasta" className="text-sm text-[#766C72]">
+              <label htmlFor="diary-filter-hasta" className="diary-muted text-sm">
                 Hasta
               </label>
               <input
@@ -91,19 +91,19 @@ export default function DiaryFilters({
                 type="date"
                 value={draft.hasta}
                 onChange={(event) => setDraft({ ...draft, hasta: event.target.value })}
-                className="mt-2 block min-w-0 w-full rounded-xl border border-[#D6CDD3] p-2.5 text-sm"
+                className="diary-input mt-2 block w-full rounded-xl p-2.5 text-sm"
               />
             </div>
           </div>
           {filterError && (
-            <p id="diary-filter-error" role="alert" className="mt-3 text-sm text-[#A02C41]">
+            <p id="diary-filter-error" role="alert" className="diary-danger mt-3 text-sm">
               {filterError}
             </p>
           )}
           <div className="mt-4 flex items-center gap-5">
             <button
               disabled={busy || loading}
-              className="rounded-xl bg-[#581E4B] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+              className="diary-primary disabled:opacity-60"
             >
               Aplicar
             </button>
@@ -116,7 +116,7 @@ export default function DiaryFilters({
                 setFilterError('')
                 closeDateFilter()
               }}
-              className="text-sm font-semibold text-[#581E4B] disabled:opacity-60"
+              className="diary-link text-sm font-semibold disabled:opacity-60"
             >
               Limpiar
             </button>
@@ -131,14 +131,14 @@ export default function DiaryFilters({
         value={filters.momento}
         disabled={busy || loading}
         onChange={(event) => onChange({ ...filters, momento: event.target.value })}
-        className="min-h-11 w-full rounded-xl border border-[#D6CDD3] bg-white px-4 py-2.5 text-sm text-[#40373C] sm:w-auto sm:max-w-xs"
+        className="diary-input min-h-11 w-full rounded-xl px-4 py-2.5 text-sm sm:w-auto sm:max-w-xs"
       >
         <option value="">Todos los momentos</option>
         {MOMENTOS.map((momento) => (
           <option key={momento}>{momento}</option>
         ))}
       </select>
-      <p role="status" className="text-sm text-[#766C72] sm:ml-auto">
+      <p role="status" className="diary-muted text-sm sm:ml-auto">
         {loading
           ? 'Cargando…'
           : `${total} ${total === 1 ? 'registro' : 'registros'}${authorized ? (total === 1 ? ' autorizado' : ' autorizados') : ''}`}

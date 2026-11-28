@@ -8,7 +8,7 @@ function PostCard({ post, canManage, saving, full, onPin }) {
     <article className={card + ' flex min-w-0 flex-col overflow-hidden !p-0'}>
       <div className="flex items-center justify-between gap-2 px-5 pt-5">
         <span className="inline-flex items-center gap-2 text-xs font-semibold text-heading">
-          <IconBrandFacebook size={18} aria-hidden /> NURA
+          <IconBrandFacebook size={18} aria-hidden /> Flor de higo
         </span>
         {post.pinned && <span className={pill + ' community-pill gap-1'}><IconPin size={13} aria-hidden /> Fijada</span>}
       </div>
@@ -16,7 +16,7 @@ function PostCard({ post, canManage, saving, full, onPin }) {
         {new Date(post.created_time).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })}
       </time>}
       {post.full_picture ? (
-        <img src={post.full_picture} alt="Imagen de la publicación de NURA en Facebook" loading="lazy" referrerPolicy="no-referrer"
+        <img src={post.full_picture} alt="Imagen de la publicación de Flor de higo en Facebook" loading="lazy" referrerPolicy="no-referrer"
           className="community-subtle mt-4 aspect-[4/3] w-full object-cover" />
       ) : (
         <div aria-hidden="true" className="community-subtle mt-4 grid aspect-[4/3] place-items-center text-muted">
@@ -24,7 +24,7 @@ function PostCard({ post, canManage, saving, full, onPin }) {
         </div>
       )}
       <div className="flex flex-1 flex-col p-5">
-        <p className="whitespace-pre-line break-words text-sm leading-6 text-ink">{post.message || 'Nueva publicación de NURA.'}</p>
+        <p className="whitespace-pre-line break-words text-sm leading-6 text-ink">{post.message || 'Nueva publicación de Flor de higo.'}</p>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-5">
           {post.permalink_url && <a href={post.permalink_url} target="_blank" rel="noopener noreferrer"
             className="community-link inline-flex min-h-10 items-center gap-1 text-sm font-semibold underline">
@@ -146,7 +146,7 @@ export default function FacebookFeed({ token, canManage = false }) {
       </div>}
       {!loading && !error && <>
         {posts.length === 0 ? <p role="status" className={card}>No hay publicaciones de Facebook disponibles.</p> : (
-          <div className="grid items-stretch gap-5 md:grid-cols-2 lg:grid-cols-3" aria-label="Publicaciones de NURA">
+          <div className="grid items-stretch gap-5 md:grid-cols-2 lg:grid-cols-3" aria-label="Publicaciones de Flor de higo">
             {posts.map(post => <PostCard key={post.id} post={post} canManage={canManage} saving={saving}
               full={pins.length >= 3} onPin={changePin} />)}
           </div>
@@ -176,7 +176,6 @@ export default function FacebookFeed({ token, canManage = false }) {
         {pinsError && <p role="alert" className="community-error mt-3 text-sm">{pinsError}</p>}
         {notice && <p role="status" className="community-success mt-3 text-sm">{notice}</p>}
       </aside>}
-      <p className="text-xs leading-5 text-muted">Solo lectura. No compartimos tu Foro ni datos de NURA con Facebook. Las imágenes se cargan desde los servidores de Meta.</p>
     </section>
   )
 }

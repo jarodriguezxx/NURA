@@ -1,5 +1,5 @@
 import { uploadLimitMB, uploadLimitBytes } from './uploadLimits.js'
-import { request } from './api.js'
+import { recoverSession } from './sessionRenewal.js'
 const AGENDA_URL = (import.meta.env?.VITE_AGENDA_URL || 'http://localhost:8001').replace(/\/$/, '')
 
 export class AgendaError extends Error {
@@ -14,7 +14,7 @@ export function agendaZone() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || ''
 }
 
-async function agendaRequest(path, token, options = {}) {
+async function agendaRequest(path, token, options = {}, refreshOnUnauthorized = true) {
   let response
   try {
     response = await fetch(AGENDA_URL + path, {
@@ -26,6 +26,10 @@ async function agendaRequest(path, token, options = {}) {
     const suffix = options.method === 'POST'
       ? ` ${options.uncertainHint || 'Actualiza el estado antes de volver a intentar esta acción.'}` : ''
     throw new AgendaError(`No se pudo contactar la agenda. Verifica que el servicio de agenda esté encendido.${suffix}`)
+  }
+  if (response.status === 401 && refreshOnUnauthorized) {
+    const session = await recoverSession(token)
+    return agendaRequest(path, session.access_token, options, false)
   }
   let data
   try { data = await response.json() } catch { throw new AgendaError('La agenda devolvió una respuesta inesperada.', response.status) }
@@ -52,7 +56,7 @@ async function agendaMultipart(path, token, body, refreshOnUnauthorized = true) 
   if (response.status === 401 && refreshOnUnauthorized) {
     // The file picker can race the app's background session renewal. Refresh
     // once and retry only an unauthorized request, before the upload is stored.
-    const session = await request('/session/activity', { method: 'POST' })
+    const session = await recoverSession(token)
     return agendaMultipart(path, session.access_token, body, false)
   }
   let data
@@ -61,13 +65,17 @@ async function agendaMultipart(path, token, body, refreshOnUnauthorized = true) 
   return data
 }
 
-export async function paymentReceiptUrl(token, appointmentId, version) {
+export async function paymentReceiptUrl(token, appointmentId, version, refreshOnUnauthorized = true) {
   let response
   try {
     response = await fetch(`${AGENDA_URL}/api/agenda/citas/${appointmentId}/pago/comprobante/${version}`, {
       headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000),
     })
   } catch { throw new AgendaError('No se pudo cargar el comprobante. Verifica que el servicio de agenda esté encendido.') }
+  if (response.status === 401 && refreshOnUnauthorized) {
+    const session = await recoverSession(token)
+    return paymentReceiptUrl(session.access_token, appointmentId, version, false)
+  }
   if (!response.ok) {
     let detail
     try { detail = (await response.json())?.detail } catch { /* unexpected error body */ }

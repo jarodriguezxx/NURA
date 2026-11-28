@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "lint": "oxlint src vite.config.js",
     "test:agenda": "node --test tests/agenda.test.mjs",
+    "test:perfil-transferencia": "node --test tests/perfilTransferencia.test.mjs",
+    "test:shared-diary-count": "node --test tests/sharedDiaryCount.test.mjs",
     "test:inicio": "node --test tests/calendarioInicio.test.mjs",
     "test:pro": "node --test tests/calendarioProfesional.test.mjs"
   },

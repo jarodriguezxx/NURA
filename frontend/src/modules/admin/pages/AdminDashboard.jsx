@@ -198,10 +198,9 @@ export default function AdminDashboard({ profile, token, onLogout }) {
 
   return (
     <DashboardLayout
-      subtitle="Administra las especialistas y las publicaciones destacadas de NURA."
+      subtitle="Administra las especialistas y las publicaciones destacadas de Flor de higo."
       tag="PANEL ADMINISTRATIVO"
       title={section}
-      description={section === 'Comunidad' ? 'Destaca las publicaciones públicas que verá la comunidad.' : 'Alta, edición y gobierno de los perfiles de nutricólogas y psicólogas.'}
       sections={sections}
       active={section}
       onSelect={(next) => setSection(next)}
@@ -348,7 +347,7 @@ export default function AdminDashboard({ profile, token, onLogout }) {
           </section>
         </>
       )}
-      <footer className={footerClass}>NURA · Panel administrativo</footer>
+      <footer className={footerClass}>Flor de higo · Panel administrativo</footer>
     </DashboardLayout>
   )
 }

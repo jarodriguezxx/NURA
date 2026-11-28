@@ -51,12 +51,36 @@ def activity_calendar(response: Response, desde: date, hasta: date, credentials=
                   AND (t.fecha_fin IS NULL OR t.fecha_fin = t.fecha_inicio)
             ) AS s
             WHERE ({visibility})
+              AND t.estado = 'Publicado'
               AND s.fecha BETWEEN %s AND %s
-              AND (t.estado = 'Publicado' OR (t.estado = 'Cerrado'
-                   AND s.fecha < (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mazatlan')::date))
             ORDER BY s.fecha, s.hora NULLS LAST, t.id_taller
         """, (account["id_usuario"], desde, hasta)).fetchall()
-    return {"sesiones": rows}
+        # Fichas Abiertas: contenido del curso (Actividad/Autoevaluación/Chat) que se
+        # mostró por primera vez en `activada_en`. No son sesiones ni citas. Una
+        # paciente deja de ver Actividad/Autoevaluación cuando ya envió su evidencia;
+        # si la borra, vuelve a aparecer sin tocar el estado de la ficha.
+        filtro_entregada = "" if role in SPECIALIST_TIPOS else """
+              AND (a.tipo NOT IN ('Actividad', 'Autoevaluación') OR NOT EXISTS (
+                  SELECT 1 FROM public.taller_evidencia e
+                  WHERE e.id_actividad = a.id_actividad AND e.id_paciente = %s
+              ))
+        """
+        parametros_fichas = ((account["id_usuario"],) if role in SPECIALIST_TIPOS
+                             else (account["id_usuario"], account["id_usuario"])) + (desde, hasta)
+        fichas = conn.execute(f"""
+            SELECT a.id_actividad AS id_ficha, a.id_taller, a.titulo, a.tipo,
+                   a.activada_en AS fecha, t.nombre
+            FROM public.taller_actividad a
+            JOIN public.taller t ON t.id_taller = a.id_taller
+            WHERE ({visibility})
+              AND t.estado = 'Publicado'
+              AND a.estado = 'Activa'
+              AND a.tipo IN ('Actividad', 'Autoevaluación', 'Chat')
+              {filtro_entregada}
+              AND a.activada_en BETWEEN %s AND %s
+            ORDER BY a.activada_en, a.id_actividad
+        """, parametros_fichas).fetchall()
+    return {"sesiones": rows, "fichas": fichas}
 
 
 @router.get("/proximas")

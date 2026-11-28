@@ -91,9 +91,10 @@ test('los cambios de franja en curso se marcan en la fecha de la franja', () => 
   assert.deepEqual(franjaChanges(null), [])
 })
 
-test('las solicitudes de taller suman el conteo del listado y viven en el día de hoy', () => {
+test('las solicitudes de taller vigentes suman el conteo y viven en el día de hoy', () => {
   assert.deepEqual(workshopRequests([{ solicitudes: 2 }, { solicitudes: 1 }, {}], '2026-11-21'),
     [{ tipo: 'taller', fecha: '2026-11-21', cantidad: 3 }])
+  assert.deepEqual(workshopRequests([{ solicitudes: 4, estado: 'Cerrado' }], '2026-11-21'), [])
   assert.deepEqual(workshopRequests([{ solicitudes: 0 }], '2026-11-21'), [])
   assert.deepEqual(workshopRequests(null, '2026-11-21'), [])
   assert.deepEqual(workshopRequests([{ solicitudes: 5 }], ''), [])

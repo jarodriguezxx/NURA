@@ -28,7 +28,7 @@ export default function EliminarCursoDialog({ token, taller, onCancel, onDeleted
       className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-[#ECE4E7] bg-white p-6 text-[#40373C] shadow-xl backdrop:bg-black/40">
       <h2 id="eliminar-curso-title" className="font-serif text-2xl font-semibold text-[#581E4B]">Eliminar {taller.tipo_programa?.toLowerCase() || 'curso'}</h2>
       <div id="eliminar-curso-description" className="mt-4 space-y-3 text-sm leading-relaxed">
-        <p>Vas a eliminar <strong className="break-words">{taller.nombre}</strong> y sus fichas de NURA. Esta acción no se puede deshacer.</p>
+        <p>Vas a eliminar <strong className="break-words">{taller.nombre}</strong> y sus fichas de Flor de higo. Esta acción no se puede deshacer.</p>
         <p>Solo se borran cursos sin inscripciones, pagos, evidencias ni comentarios. Las solicitudes rechazadas sin pagos y los recordatorios de sesiones pasadas no lo impiden. Los archivos de Drive se conservarán.</p>
       </div>
       {error && <p role="alert" className="mt-4 rounded-xl bg-[#FCF1F3] p-3 text-sm text-[#8B2C41]">{error}</p>}

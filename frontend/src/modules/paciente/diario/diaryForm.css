@@ -1,0 +1,54 @@
+/* Paleta del formulario exclusivamente; no cambia historial ni otros módulos. */
+.diary-registration {
+  --diary-text: #40373c; --diary-heading: #581e4b; --diary-muted: #756972;
+  --diary-surface: #fff; --diary-field: #fffefd; --diary-border: #d6cdd3;
+  --diary-accent: #7a426e; --diary-soft: #f5edf3; --diary-notice: #f4f2e9;
+  --diary-green-bg: #eaf0d8; --diary-green-text: #53651c;
+  --diary-active-bg: #7a426e; --diary-active-text: #fff;
+  --diary-complete-bg: #617223; --diary-complete-text: #fff;
+  --diary-primary: #581e4b; --diary-primary-hover: #71305f; --diary-primary-text: #fff;
+  --diary-error-bg: #f9edf1; --diary-error-text: #a02c41;
+  color: var(--diary-text);
+}
+.dark .diary-registration {
+  --diary-text: #ece6f0; --diary-heading: #f3d8ea; --diary-muted: #c7bdc5;
+  --diary-surface: #2a2330; --diary-field: #302a35; --diary-border: #8e7c94;
+  --diary-accent: #d4b5e5; --diary-soft: #422b40; --diary-notice: #302a35;
+  --diary-green-bg: #354126; --diary-green-text: #d4e3a5;
+  --diary-active-bg: #d4b5e5; --diary-active-text: #291d2e;
+  --diary-complete-bg: #d4e3a5; --diary-complete-text: #27321b;
+  --diary-primary: #d9bdd2; --diary-primary-hover: #ead9e7; --diary-primary-text: #332139;
+  --diary-error-bg: #492a32; --diary-error-text: #f2c9d4;
+}
+.diary-registration .diary-text { color: var(--diary-text); }
+.diary-registration .diary-heading { color: var(--diary-heading); }
+.diary-registration .diary-muted, .diary-registration .diary-secondary-text { color: var(--diary-muted); }
+.diary-registration .diary-surface { background: var(--diary-surface); }
+.diary-registration .diary-field-bg { background: var(--diary-field); }
+.diary-registration .diary-selected-bg, .diary-registration .diary-value-bg { background: var(--diary-soft); }
+.diary-registration .diary-notice-bg { background: var(--diary-notice); }
+.diary-registration .diary-green-bg { background: var(--diary-green-bg); }
+.diary-registration .diary-green-text { color: var(--diary-green-text); }
+.diary-registration .diary-border { border-color: var(--diary-border); }
+.diary-registration .diary-accent-border { border-color: var(--diary-accent); }
+.diary-registration .diary-green-border { border-color: var(--diary-green-bg); }
+.diary-registration .diary-active-badge { background: var(--diary-active-bg); color: var(--diary-active-text); }
+.diary-registration .diary-complete-badge { background: var(--diary-complete-bg); color: var(--diary-complete-text); }
+.diary-registration .diary-primary-bg { background: var(--diary-primary); color: var(--diary-primary-text); }
+.diary-registration .diary-primary-hover:hover { background: var(--diary-primary-hover); }
+.diary-registration .diary-secondary-hover:hover, .diary-registration .diary-option-hover:hover { background: var(--diary-soft); }
+.diary-registration .diary-option-border:hover { border-color: var(--diary-accent); }
+.diary-registration .diary-error-bg { background: var(--diary-error-bg); }
+.diary-registration .diary-error-text { color: var(--diary-error-text); }
+.diary-registration .diary-range { accent-color: var(--diary-accent); }
+.diary-registration .diary-field-focus::placeholder { color: var(--diary-muted); opacity: 1; }
+.diary-registration .diary-field-focus:focus { border-color: var(--diary-accent); box-shadow: 0 0 0 3px var(--diary-soft); }
+.diary-registration select option { background: var(--diary-field); color: var(--diary-text); }
+.diary-registration :focus-visible { outline: 3px solid var(--diary-accent); outline-offset: 3px; }
+.dark .diary-registration #diary-step-title:focus-visible,
+.dark .diary-registration #diary-done-title:focus-visible { outline-color: var(--diary-accent); }
+.dark .diary-registration .nura-step-progress { background: #49414b; }
+.dark .diary-registration .nura-step-progress::-webkit-progress-bar { background: #49414b; }
+.dark .diary-registration .nura-step-progress::-webkit-progress-value { background: #c6a6db; }
+.dark .diary-registration .nura-step-progress::-moz-progress-bar { background: #c6a6db; }
+@media (min-width: 640px) { .diary-registration .diary-notice-bg { background: transparent; } }

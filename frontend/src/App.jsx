@@ -9,6 +9,7 @@ import Dashboard from './modules/paciente/pages/Dashboard.jsx'
 import ProfessionalDashboard from './modules/profesional/pages/ProfessionalDashboard.jsx'
 import AdminDashboard from './modules/admin/pages/AdminDashboard.jsx'
 import { request } from './services/api.js'
+import { renewSession, subscribeSessionRenewal } from './services/sessionRenewal.js'
 import ThemeProvider from './components/ThemeProvider.jsx'
 
 export default function App() {
@@ -32,7 +33,7 @@ export default function App() {
   }, [requestLeave])
 
   useEffect(() => {
-    document.title = path === '/recuperar-contrasena' ? 'NURA · Recuperar acceso' : path === '/restablecer-contrasena' ? 'NURA · Nueva contraseña' : path === '/' ? 'NURA · Nutrir mente y cuerpo' : path === '/registro' ? 'NURA · Crear cuenta' : path === '/mi-espacio' && session ? 'NURA · Mi espacio' : 'NURA · Iniciar sesión'
+    document.title = path === '/recuperar-contrasena' ? 'Flor de higo · Recuperar acceso' : path === '/restablecer-contrasena' ? 'Flor de higo · Nueva contraseña' : path === '/' ? 'Flor de higo · Florece desde tu interior' : path === '/registro' ? 'Flor de higo · Crear cuenta' : path === '/mi-espacio' && session ? 'Flor de higo · Mi espacio' : 'Flor de higo · Iniciar sesión'
   }, [path, session])
 
   useEffect(() => {
@@ -48,11 +49,24 @@ export default function App() {
   useEffect(() => {
     let cancelled = false
     request('/session/restore', { method: 'POST' })
-      .then(completeSession)
+      .then(result => { if (!cancelled) return completeSession(result) })
       .catch(() => {})
       .finally(() => { if (!cancelled) setSessionReady(true) })
     return () => { cancelled = true }
   }, [])
+
+  useEffect(() => subscribeSessionRenewal(({ previousToken, session: renewed, expired }) => {
+    if (!session || session.token !== previousToken) return
+    if (expired) {
+      setSession(null)
+      navigate('/iniciar-sesion', true)
+      return
+    }
+    setSession(current => current?.token === previousToken
+      ? { ...current, token: renewed.access_token, expiresAt: Date.now() + renewed.expires_in * 1000 }
+      : current)
+    lastActivityRenewal.current = Date.now()
+  }), [session])
 
   useEffect(() => {
     if (!session) return
@@ -61,33 +75,18 @@ export default function App() {
           Date.now() - lastActivityRenewal.current < 120_000) return
       activityRequest.current = true
       try {
-        const result = await request('/session/activity', { method: 'POST' })
-        const profile = await request('/perfil', { token: result.access_token })
-        setSession(current => {
-          if (!current || current.token === result.access_token) return current
-          return { ...current, token: result.access_token, profile, expiresAt: Date.now() + result.expires_in * 1000 }
-        })
+        await renewSession(session.token)
         lastActivityRenewal.current = Date.now()
       } catch {
-        setSession(null)
-        navigate('/iniciar-sesion', true)
+        // A network failure is not a revoked session. The expiry timer remains.
       } finally {
         activityRequest.current = false
       }
     }
-    const activityEvents = ['pointerdown', 'keydown', 'touchstart', 'wheel', 'focus']
+    const activityEvents = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel', 'focus']
     const onActivity = () => { void renew() }
     activityEvents.forEach(name => window.addEventListener(name, onActivity, { passive: true }))
     return () => activityEvents.forEach(name => window.removeEventListener(name, onActivity))
-  }, [session])
-
-  useEffect(() => {
-    if (!session) return
-    const timer = setTimeout(() => {
-      setSession(null)
-      navigate('/iniciar-sesion', true)
-    }, Math.max(0, session.expiresAt - Date.now()))
-    return () => clearTimeout(timer)
   }, [session])
 
   function navigate(next, replace = false) {
@@ -114,16 +113,22 @@ export default function App() {
     const [profile, health] = await Promise.all([
       request('/perfil', { token: result.access_token }), request('/health'),
     ])
+    lastActivityRenewal.current = Date.now()
     setSession({ profile, health, token: result.access_token, expiresAt: Date.now() + result.expires_in * 1000 })
-    const activity = new URLSearchParams(window.location.search).get('actividad')
-    const activityId = Number(activity)
+    const search = new URLSearchParams(window.location.search)
+    const activityId = Number(search.get('actividad'))
     const params = new URLSearchParams()
-    const citaId = Number(new URLSearchParams(window.location.search).get('cita'))
+    const citaId = Number(search.get('cita'))
     if (Number.isSafeInteger(citaId) && citaId > 0) params.set('cita', String(citaId))
     else if (Number.isSafeInteger(activityId) && activityId > 0) params.set('actividad', String(activityId))
     else {
-      const section = new URLSearchParams(window.location.search).get('seccion')
-      if (section) params.set('seccion', section)
+      const section = search.get('seccion')
+      if (section) {
+        params.set('seccion', section)
+        // Conserva la pestaña de Actividades al restaurar la sesión.
+        const vista = search.get('vista')
+        if (vista) params.set('vista', vista)
+      }
     }
     const query = params.toString()
     navigate('/mi-espacio' + (query ? '?' + query : ''), true)

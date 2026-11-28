@@ -1,4 +1,4 @@
-.register-page { --register-plum: #581e4b; --register-olive: #617223; min-height: 100vh; color: #40373c; }
+.register-page { --register-plum: #581e4b; --register-olive: #617223; min-height: 100vh; color: #40373c; background: var(--site-cream); }
 .register-header { max-width: 1440px; padding: 20px clamp(24px, 5vw, 76px); margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .register-brand { display: flex; align-items: center; gap: 14px; text-decoration: none; font: bold 30px "Fraunces Variable", Georgia, serif; color: var(--register-plum); }
 .register-brand .brand-logo { width: 64px; height: 64px; }
@@ -7,18 +7,18 @@
 .register-main { max-width: 1240px; margin: 22px auto 38px; padding: 20px 40px; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(50px, 7vw, 112px); }
 .register-welcome { padding-block: 28px; }
 .register-eyebrow { display: inline-flex; align-items: center; gap: 10px; color: var(--register-olive); font-size: 12px; font-weight: 600; letter-spacing: .11em; }
-.register-welcome h1 { margin: 26px 0; color: var(--register-plum); font: 500 clamp(46px, 4.5vw, 66px)/1.08 "Fraunces Variable", Georgia, serif; letter-spacing: -.035em; }
-.register-welcome h1 em { font-style: normal; color: #7a426e; }
+.register-welcome h2 { margin: 26px 0; color: var(--register-plum); font: 500 clamp(46px, 4.5vw, 66px)/1.08 var(--font-sans); letter-spacing: -.035em; }
+.register-welcome h2 em { font-style: normal; color: #7a426e; }
 .register-welcome > p { max-width: 410px; color: #766c72; font-size: 18px; line-height: 1.8; }
 .register-promise { display: flex; align-items: center; gap: 16px; margin: 36px 0 28px; }
 .register-promise > span { background: #ecefdf; color: var(--register-olive); width: 58px; height: 58px; border-radius: 18px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.register-promise strong { font-family: "Fraunces Variable", Georgia, serif; font-size: 19px; color: #4d3946; }
+.register-promise strong { font-family: var(--font-sans); font-size: 19px; color: #4d3946; }
 .register-promise p { font-size: 13px; line-height: 1.6; color: #766c72; margin-top: 5px; }
 .register-principles { display: flex; flex-wrap: wrap; gap: 18px; color: var(--register-olive); font-size: 12px; }
 .register-principles span { display: inline-flex; align-items: center; gap: 5px; }
 .register-card { padding: 34px 36px 22px; border-radius: 30px; background: #fff; border: 1px solid #ece4e7; }
 .register-card-eyebrow { font-size: 10px; letter-spacing: .12em; font-weight: 600; color: var(--register-olive); }
-.register-card h2 { font: 600 35px/1.2 "Fraunces Variable", Georgia, serif; color: var(--register-plum); margin: 12px 0 9px; letter-spacing: -.02em; }
+.register-card h1 { font: 600 35px/1.2 var(--font-sans); color: var(--register-plum); margin: 12px 0 9px; letter-spacing: -.02em; }
 .register-description { color: #766c72; font-size: 13px; line-height: 1.6; }
 .register-preview-note { margin-top: 18px; padding: 10px 12px; border-radius: 10px; background: #f4f2e9; color: #69624b; font-size: 11px; line-height: 1.6; }
 .register-form { margin-top: 22px; display: grid; gap: 18px; }
@@ -46,9 +46,21 @@
 .register-feedback p { margin-top: 3px; }
 .register-footer { text-align: center; padding: 0 24px 28px; color: #8a7b86; font-size: 11px; line-height: 1.6; }
 @media (max-width: 850px) { .register-main { gap: 36px; padding-inline: 26px; } .register-card { padding: 28px 24px 22px; } .register-welcome > p { font-size: 16px; } .register-principles { gap: 12px; } }
-@media (max-width: 680px) { .register-header { padding: 14px 22px; } .register-brand { font-size: 25px; gap: 10px; } .register-brand .brand-logo { width: 48px; height: 48px; } .register-back { font-size: 12px; } .register-main { grid-template-columns: 1fr; max-width: 520px; margin-top: 0; padding: 12px 22px 20px; gap: 24px; } .register-welcome { padding: 12px 0 0; } .register-welcome h1 { font-size: 43px; margin: 18px 0; } .register-welcome h1 br { display: none; } .register-welcome h1 em::before { content: ' '; } .register-welcome > p { font-size: 14px; line-height: 1.7; } .register-promise { margin: 20px 0 16px; } .register-promise > span { width: 46px; height: 46px; border-radius: 14px; } .register-promise strong { font-size: 17px; } .register-promise p { font-size: 12px; } .register-eyebrow { font-size: 10px; } .register-card h2 { font-size: 32px; } .register-card { border-radius: 24px; } }
+@media (max-width: 680px) { .register-header { padding: 14px 22px; } .register-brand { font-size: 25px; gap: 10px; } .register-brand .brand-logo { width: 48px; height: 48px; } .register-back { font-size: 12px; } .register-main { grid-template-columns: 1fr; max-width: 520px; margin-top: 0; padding: 12px 22px 20px; gap: 24px; } .register-welcome { padding: 12px 0 0; } .register-welcome h2 { font-size: 43px; margin: 18px 0; } .register-welcome h2 br { display: none; } .register-welcome h2 em::before { content: ' '; } .register-welcome > p { font-size: 14px; line-height: 1.7; } .register-promise { margin: 20px 0 16px; } .register-promise > span { width: 46px; height: 46px; border-radius: 14px; } .register-promise strong { font-size: 17px; } .register-promise p { font-size: 12px; } .register-eyebrow { font-size: 10px; } .register-card h1 { font-size: 32px; } .register-card { border-radius: 24px; } }
 
 .register-page {
   position: relative;
   isolation: isolate;
+}
+/* En móvil, la creación de cuenta conserva el formulario como primer contenido. */
+@media (max-width: 680px) {
+  .register-header { padding: 12px 16px; gap: 12px; }
+  .register-brand { font-size: 22px; gap: 8px; }
+  .register-brand .brand-logo { width: 40px; height: 40px; }
+  .register-back { font-size: 12px; gap: 5px; }
+  .register-welcome, .register-card-eyebrow, .register-card-footer { display: none; }
+  .register-main { grid-template-columns: minmax(0, 1fr); margin: 0 auto 20px; padding: 8px 16px 20px; gap: 0; }
+  .register-card { min-width: 0; padding: 28px 20px 20px; }
+  .register-card h1 { font-size: 32px; margin: 0 0 8px; }
+  .register-input-wrap input { font-size: 16px; }
 }

@@ -30,12 +30,12 @@ export function UnsavedChangesProvider({ children }) {
   }
   return <NavigationContext.Provider value={{ setDirty, requestLeave }}>
     {children}
-    <dialog ref={dialog} aria-labelledby="unsaved-diary-title" onCancel={event => { event.preventDefault(); stay() }} className="m-auto max-w-md rounded-2xl border border-[#ECE4E7] bg-white p-6 text-[#40373C] shadow-xl backdrop:bg-black/30">
-      <h2 id="unsaved-diary-title" className="font-serif text-2xl text-[#581E4B]">Tienes cambios sin guardar</h2>
+    <dialog ref={dialog} aria-labelledby="unsaved-diary-title" onCancel={event => { event.preventDefault(); stay() }} className="ui-surface m-auto max-w-md rounded-2xl border p-6 shadow-xl backdrop:bg-black/30">
+      <h2 id="unsaved-diary-title" className="ui-heading text-2xl">Tienes cambios sin guardar</h2>
       <p className="mt-3 text-sm">Puedes seguir escribiendo o descartar los cambios antes de salir.</p>
       <div className="mt-6 flex flex-wrap gap-3">
         <button type="button" autoFocus onClick={stay} className="agenda-primary">Seguir escribiendo</button>
-        <button type="button" onClick={discard} className="rounded-xl border border-[#D6CDD3] px-4 py-3 text-sm text-[#581E4B]">Descartar y salir</button>
+        <button type="button" onClick={discard} className="ui-secondary rounded-xl border px-4 py-3 text-sm">Descartar y salir</button>
       </div>
     </dialog>
   </NavigationContext.Provider>

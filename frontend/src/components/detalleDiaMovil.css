@@ -1,0 +1,34 @@
+.day-sheet-trigger { display:flex; align-items:center; gap:12px; width:100%; min-height:76px; padding:16px; border:1px solid var(--ui-line); border-radius:20px; background:var(--ui-surface); color:var(--ui-link); text-align:left; }
+.day-sheet-trigger > span { flex:1; min-width:0; }
+.day-sheet-trigger strong { display:block; text-transform:capitalize; font-size:15px; line-height:1.4; }
+.day-sheet-trigger small { display:block; margin-top:4px; color:var(--ui-muted); font-size:12px; line-height:1.5; }
+.day-sheet-trigger > svg { flex-shrink:0; }
+.day-sheet { box-sizing:border-box; inset:auto 0 0; width:100%; max-width:100%; max-height:90vh; max-height:90dvh; margin:0; padding:0; border:1px solid var(--ui-line); border-bottom:0; border-radius:26px 26px 0 0; background:var(--ui-surface); color:var(--ui-text); overflow:hidden; }
+.day-sheet[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+.day-sheet::backdrop { background:rgb(24 17 28 / 48%); }
+.day-sheet-header { position:relative; padding:30px 64px 14px 20px; border-bottom:1px solid var(--ui-line); }
+.day-sheet-handle { position:absolute; top:10px; left:calc(50% - 20px); width:40px; height:4px; border-radius:9px; background:var(--ui-control-line); }
+.day-sheet-header h2 { margin:0; font-size:20px; line-height:1.4; font-weight:700; text-transform:capitalize; color:var(--ui-heading); }
+.day-sheet-close { position:absolute; right:12px; top:24px; display:grid; place-items:center; width:44px; height:44px; border-radius:50%; background:var(--ui-raised); color:var(--ui-link); }
+.day-sheet-content { overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:16px; min-height:0; }
+.day-sheet-content > aside { margin:0; width:100%; min-width:0; }
+.day-sheet-footer { padding:12px 16px max(16px,env(safe-area-inset-bottom)); border-top:1px solid var(--ui-line); }
+.day-sheet-footer button { width:100%; min-height:46px; padding:10px 16px; border:1px solid var(--ui-control-line); border-radius:13px; color:var(--ui-link); font-weight:600; }
+.day-sheet :focus-visible { outline:3px solid var(--ui-link); outline-offset:3px; }
+.day-sheet h2[tabindex="-1"]:focus { outline:none; }
+.day-sheet .agenda-sidebar { display:block; }
+.day-sheet .agenda-card { --agenda-border:var(--ui-line); }
+.day-sheet-content .day-sheet-inline-title { display:none; }
+
+.day-sheet.patient-agenda { color:var(--ui-text); }
+.day-sheet-content .agenda-selected-date { padding:0; border:0; background:transparent; }
+
+.day-sheet-trigger strong, .day-sheet-header h2 { text-transform:none; }
+.day-sheet .agenda-day-appointment { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 10px; padding:12px; }
+.day-sheet .agenda-day-appointment .agenda-appointment-title { grid-column:1 / -1; margin:0 0 4px; gap:8px; }
+.day-sheet .agenda-day-appointment .agenda-appointment-title h3 { font-size:16px; line-height:1.4; }
+.day-sheet .agenda-day-appointment .agenda-appointment-title p { margin:2px 0 0; font-size:12px; }
+.day-sheet .agenda-day-appointment .agenda-specialty-icon { width:36px; height:36px; min-width:36px; }
+.day-sheet .agenda-day-appointment > .agenda-status { grid-column:1; justify-self:start; width:auto; min-height:25px; margin:0; padding:4px 9px; font-size:11px; }
+.day-sheet .day-sheet-appointment-time { grid-column:1; margin:0; font-size:12px; line-height:1.5; }
+.day-sheet .agenda-day-appointment > button { grid-column:2; grid-row:2 / 4; align-self:center; width:auto; min-height:42px; margin:0; padding:8px 10px; font-size:12px; }

@@ -419,6 +419,84 @@ def update_specialist_profile(credentials, datos):
     return _complete_specialist(fresh)
 
 
+def _specialist_transfer_identity(credentials, conn):
+    user_id = authenticated_user_id(credentials)
+    user = conn.execute(
+        "SELECT u.tipo, e.id_especialista, e.estado FROM public.usuario u "
+        "JOIN public.especialistas e ON e.id_usuario = u.id_usuario WHERE u.id_usuario = %s",
+        (user_id,),
+    ).fetchone()
+    roles = ("nutrióloga", "nutriologa", "nutriologo", "nutriólogo", "nutricionista")
+    if user is None or str(user["tipo"]).strip().lower() not in roles:
+        raise HTTPException(403, "Solo la nutrióloga puede administrar estos datos bancarios.")
+    if not user["estado"]:
+        raise HTTPException(403, "La cuenta de especialista está inactiva.")
+    return user["id_especialista"]
+
+
+def specialist_transfer_details(credentials):
+    if _demo_mode():
+        raise HTTPException(503, "Los datos de transferencia requieren PostgreSQL.")
+    with connection() as conn:
+        specialist_id = _specialist_transfer_identity(credentials, conn)
+        row = conn.execute(
+            "SELECT banco, titular, clabe, actualizada_en FROM public.cuenta_transferencia_especialista "
+            "WHERE id_especialista = %s",
+            (specialist_id,),
+        ).fetchone()
+    return {
+        "banco": row["banco"] if row else "",
+        "titular": row["titular"] if row else "",
+        "clabe": row["clabe"] if row else "",
+        "actualizada_en": row["actualizada_en"] if row else None,
+        "completa": bool(row and row["banco"] and row["titular"] and len(row["clabe"]) == 18),
+    }
+
+
+def update_specialist_transfer_details(credentials, datos):
+    if _demo_mode():
+        raise HTTPException(503, "Los datos de transferencia requieren PostgreSQL.")
+    banco = " ".join(datos.banco.split())
+    titular = " ".join(datos.titular.split())
+    clabe = datos.clabe.strip()
+    if clabe and (len(clabe) != 18 or not clabe.isascii() or not clabe.isdigit()):
+        raise HTTPException(422, "La CLABE debe contener exactamente 18 dígitos.")
+    with connection() as conn:
+        specialist_id = _specialist_transfer_identity(credentials, conn)
+        previous = conn.execute(
+            "SELECT banco, titular, clabe FROM public.cuenta_transferencia_especialista "
+            "WHERE id_especialista = %s FOR UPDATE",
+            (specialist_id,),
+        ).fetchone()
+        changed = (
+            (previous["banco"], previous["titular"], previous["clabe"]) != (banco, titular, clabe)
+            if previous else bool(banco or titular or clabe)
+        )
+        conn.execute(
+            "INSERT INTO public.cuenta_transferencia_especialista "
+            "(id_especialista, banco, titular, clabe) VALUES (%s, %s, %s, %s) "
+            "ON CONFLICT (id_especialista) DO UPDATE SET "
+            "banco = EXCLUDED.banco, titular = EXCLUDED.titular, clabe = EXCLUDED.clabe, "
+            "actualizada_en = CASE WHEN (cuenta_transferencia_especialista.banco, "
+            "cuenta_transferencia_especialista.titular, cuenta_transferencia_especialista.clabe) "
+            "IS DISTINCT FROM (EXCLUDED.banco, EXCLUDED.titular, EXCLUDED.clabe) "
+            "THEN statement_timestamp() ELSE cuenta_transferencia_especialista.actualizada_en END",
+            (specialist_id, banco, titular, clabe),
+        )
+        row = conn.execute(
+            "SELECT banco, titular, clabe, actualizada_en FROM public.cuenta_transferencia_especialista "
+            "WHERE id_especialista = %s",
+            (specialist_id,),
+        ).fetchone()
+    complete = bool(row["banco"] and row["titular"] and len(row["clabe"]) == 18)
+    return {
+        **row,
+        "completa": complete,
+        "cambio": changed,
+        "politica": "Los pagos pendientes conservan los datos de la reserva; los nuevos usan esta cuenta.",
+    }
+
+
 def change_password(credentials, datos):
     if _demo_mode():
         raise HTTPException(503, "El cambio de contraseña requiere activar PostgreSQL en el backend.")

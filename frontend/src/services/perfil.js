@@ -62,6 +62,19 @@ export function updateSpecialistProfile(token, datos) {
   return request('/perfil/especialista', { method: 'POST', token, body: JSON.stringify(datos) })
 }
 
+export function fetchSpecialistTransferDetails(token) {
+  return request('/perfil/transferencia', { token })
+}
+
+export function updateSpecialistTransferDetails(token, datos) {
+  const payload = {
+    banco: datos.banco || '',
+    titular: datos.titular || '',
+    clabe: datos.clabe || '',
+  }
+  return request('/perfil/transferencia', { method: 'PUT', token, body: JSON.stringify(payload) })
+}
+
 export function fetchAdminSpecialists(token) {
   return request('/admin/especialistas', { token })
 }

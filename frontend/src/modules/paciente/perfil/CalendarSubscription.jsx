@@ -44,8 +44,8 @@ export default function CalendarSubscription({ token }) {
     <div className="profile-calendar-body">
       <GoogleCalendarConnection token={token} />
       <h3>Otros calendarios y suscripción</h3>
-      <p>Suscripción gratuita para Google Calendar, Apple Calendar u Outlook. Solo incluye fecha, hora y modalidad; consulta los detalles dentro de NURA.</p>
-      <p>La actualización depende de tu calendario y puede tardar. Para cambios recientes, revisa siempre tu agenda en NURA. Los avisos por correo se gestionan por separado.</p>
+      <p>Suscripción gratuita para Google Calendar, Apple Calendar u Outlook. Solo incluye fecha, hora y modalidad; consulta los detalles dentro de Flor de higo.</p>
+      <p>La actualización depende de tu calendario y puede tardar. Para cambios recientes, revisa siempre tu agenda en Flor de higo. Los avisos por correo se gestionan por separado.</p>
       {error && <p role="alert" className="profile-calendar-error">{error}</p>}
       {!state && !error && <p role="status">Consultando conexión…</p>}
       {error && <button type="button" disabled={busy} className="profile-calendar-button" onClick={() => setRetry(value => value+1)}>Consultar estado</button>}

@@ -13,7 +13,7 @@ import { chipConteo, chipDuracion, chipModalidad, chipPalabra } from '../../../c
 import { precioActividad } from '../../../components/precioActividad.js'
 import TallerDetalle from './TallerDetalle.jsx'
 import EliminarCursoDialog from './EliminarCursoDialog.jsx'
-import TallerForm, { TIPOS_PROGRAMA } from './TallerForm.jsx'
+import TallerForm from './TallerForm.jsx'
 
 const banner = 'rounded-[30px] bg-[#F1ECEF] p-6 sm:p-8'
 const card = 'rounded-[26px] border border-[#ECE4E7] bg-white p-5 sm:p-6'
@@ -39,16 +39,16 @@ function Fecha(iso) {
   return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(anio, mes - 1, dia))
 }
 
-export default function TalleresAdmin({ token }) {
+export default function TalleresAdmin({ token, tipoInicial = '', vacio = 'Aún no hay actividades', idInicial = null }) {
   const [talleres, setTalleres] = useState(null)
   const [error, setError] = useState('')
   const [eliminar, setEliminar] = useState(null)
   const [aviso, setAviso] = useState('')
   const [q, setQ] = useState('')
   const [estado, setEstado] = useState('')
-  const [tipo, setTipo] = useState('')
+  const tipo = tipoInicial
   const [form, setForm] = useState(null) // { taller: null para crear }
-  const [abierto, setAbierto] = useState(null)
+  const [abierto, setAbierto] = useState(idInicial)
   const [recargar, setRecargar] = useState(0) // bumped on return so the list refetches
 
   useEffect(() => {
@@ -111,13 +111,6 @@ export default function TalleresAdmin({ token }) {
             </span>
           </div>
           <div>
-            <label className={label} htmlFor="taller-filtro-tipo">Tipo</label>
-            <select id="taller-filtro-tipo" value={tipo} onChange={event => setTipo(event.target.value)} className={input + ' sm:w-44'}>
-              <option value="">Todos los tipos</option>
-              {TIPOS_PROGRAMA.map(opcion => <option key={opcion}>{opcion}</option>)}
-            </select>
-          </div>
-          <div>
             <label className={label} htmlFor="taller-filtro">Estado</label>
             <select id="taller-filtro" value={estado} onChange={event => setEstado(event.target.value)} className={input + ' sm:w-44'}>
               <option value="">Todos los estados</option><option>Borrador</option><option>Publicado</option><option>Cerrado</option>
@@ -147,7 +140,7 @@ export default function TalleresAdmin({ token }) {
             <IconSchool size={22} stroke={1.5} />
           </span>
           <h3 className="mt-4 font-serif text-xl font-semibold text-[#40373C]">
-            {q || tipo || estado ? 'No hay actividades con esos filtros' : 'Aún no hay actividades'}
+            {q || tipo || estado ? 'No hay actividades con esos filtros' : vacio}
           </h3>
         </section>
       )}

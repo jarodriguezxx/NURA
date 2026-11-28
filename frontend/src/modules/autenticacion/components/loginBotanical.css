@@ -1,0 +1,20 @@
+/* Ramas decorativas contenidas en los márgenes, sin interceptar el formulario. */
+.login-botanical { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; user-select: none; }
+.login-sprig { position: absolute; overflow: hidden; }
+.login-sprig img { position: absolute; display: block; max-width: none; object-fit: contain; }
+.login-sprig--left { left: 0; bottom: 18px; width: clamp(82px, calc((100vw - 1240px) / 2 + 20px), 300px); height: 480px; }
+.login-sprig--left img { right: 0; bottom: 0; width: 320px; height: 480px; }
+.login-sprig--top-left, .login-sprig--top-right { top: 0; width: clamp(40px, calc((100vw - 1440px) / 2 + 60px), 200px); height: 240px; }
+.login-sprig--top-left { left: 0; }
+.login-sprig--top-right { right: 0; }
+.login-sprig--top-left img, .login-sprig--top-right img { top: -70px; width: 180px; height: 270px; transform: rotate(180deg); }
+.login-sprig--top-left img { right: 0; }
+.login-sprig--top-right img { left: 0; transform: rotate(180deg) scaleX(-1); }
+.login-botanical-mobile { display: none; pointer-events: none; user-select: none; }
+@media (max-width: 1359px) {
+  .login-botanical { display: none; }
+}
+@media (max-width: 680px) {
+  .login-botanical-mobile { display: block; position: relative; height: 44px; margin: -14px 16px 4px; overflow: hidden; }
+  .login-botanical-mobile img { position: absolute; right: 6px; bottom: -32px; width: 66px; height: 99px; object-fit: contain; transform: rotate(28deg); }
+}

@@ -55,6 +55,17 @@ class SpecialistProfileUpdate(BaseModel):
     def strip_fields(cls, value):
         return value.strip() if isinstance(value, str) else value
 
+class TransferDetailsUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    banco: str = Field(default="", max_length=100)
+    titular: str = Field(default="", max_length=120)
+    clabe: str = Field(default="", max_length=18)
+
+    @field_validator("banco", "titular", "clabe", mode="before")
+    @classmethod
+    def strip_fields(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
 class ProfilePasswordRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     contrasena_actual: str | None = Field(default=None, max_length=256)

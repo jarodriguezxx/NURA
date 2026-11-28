@@ -10,20 +10,19 @@ import {
 } from '@tabler/icons-react'
 import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
 import { EMOCIONES, MOMENTOS, TIPOS_HAMBRE, localDateTimeKey } from '../diario/diarioModel.js'
+import '../diario/diary.css'
 
-const label = 'mb-2 block text-sm font-semibold text-[#40373C]'
-const input = 'w-full rounded-[12px] border border-[#D6CDD3] bg-[#FFFEFD] px-4 py-3.5 text-sm text-[#40373C] outline-none focus:border-[#7A426E] focus:ring-4 focus:ring-[#EEE3EB]'
-const note = 'mt-2 text-[13px] leading-relaxed text-[#827780]'
-const primary = 'inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[16px] bg-[#581E4B] px-7 text-sm font-semibold text-white transition hover:bg-[#71305F]'
-const ghost = 'inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[16px] border border-[#D6CDD3] px-5 text-sm font-semibold text-[#581E4B] hover:bg-[#FCFAF2]'
-const chipsOn = 'border-[#7A426E] bg-[#7A426E] text-white'
-const chipsOff = 'border-[#E6DCE2] bg-[#FCFAFB] text-[#62545E] hover:border-[#7A426E]'
-const errorBanner = 'rounded-[12px] bg-[#F9EDF1] px-4 py-3 text-sm font-semibold text-[#A02C41]'
+const label = 'diary-label mb-2 block text-sm font-semibold'
+const input = 'diary-input w-full rounded-[12px] px-4 py-3.5 text-sm'
+const note = 'diary-muted mt-2 text-[13px] leading-relaxed'
+const primary = 'diary-primary'
+const ghost = 'diary-secondary'
+const errorBanner = 'diary-error rounded-[12px] px-4 py-3 text-sm font-semibold'
 
 const steps = [
-  { title: 'Contexto y alimento', subtitle: 'Cuéntanos un poquito sobre ese momento.' },
-  { title: 'Antes y durante la comida', subtitle: 'Conectaste con tu cuerpo y reconociste cuán presente estuviste.' },
-  { title: 'Después de comer', subtitle: 'Date un momento para nombrar cómo te sentiste, sin juicios.' },
+  { title: 'Contexto y alimento', shortTitle: 'Contexto', subtitle: 'Cuéntanos un poquito sobre ese momento.' },
+  { title: 'Antes y durante la comida', shortTitle: 'Durante', subtitle: 'Conectaste con tu cuerpo y reconociste cuán presente estuviste.' },
+  { title: 'Después de comer', shortTitle: 'Después', subtitle: 'Date un momento para nombrar cómo te sentiste, sin juicios.' },
 ]
 
 function Scale({ title, value, onChange, min, max, low, high, mid }) {
@@ -32,11 +31,11 @@ function Scale({ title, value, onChange, min, max, low, high, mid }) {
     <div className="mt-5">
       <div className="flex items-center justify-between gap-3">
         <label htmlFor={rangeId} className={label}>{title}</label>
-        <span className="rounded-full bg-[#EEE7EC] px-3 py-1 text-sm font-bold text-[#581E4B]">{value} / {max}</span>
+        <span className="diary-badge rounded-full px-3 py-1 text-sm font-bold">{value} / {max}</span>
       </div>
       <input id={rangeId} aria-describedby={rangeId + '-help'} aria-valuetext={`${value} de ${max}${value === min ? ' · ' + low : value === max ? ' · ' + high : ''}`} type="range" min={min} max={max} value={value}
-        onChange={event => onChange(Number(event.target.value))} className="mt-2 w-full accent-[#7A426E]" />
-      <div id={rangeId + '-help'} className="mt-1 flex justify-between gap-4 text-xs text-[#827780]">
+        onChange={event => onChange(Number(event.target.value))} className="diary-range mt-2 w-full" />
+      <div id={rangeId + '-help'} className="diary-muted mt-1 flex justify-between gap-4 text-xs">
         <span>{min} · {low}</span>
         {mid && <span className="text-center">{mid}</span>}
         <span className="text-right">{max} · {high}</span>
@@ -45,33 +44,41 @@ function Scale({ title, value, onChange, min, max, low, high, mid }) {
   )
 }
 
-function StepBadge({ index, active, done, title }) {
+function NumberChoices({ title, value, onChange, min, max, low, high }) {
+  return <fieldset className="mt-7">
+    <legend className={label}>{title}</legend>
+    <div className="flex flex-wrap gap-2">
+      {Array.from({ length: max - min + 1 }, (_, index) => index + min).map(level => (
+        <button key={level} type="button" onClick={() => onChange(level)} aria-pressed={value === level}
+          className="diary-choice flex size-12 items-center justify-center rounded-2xl text-lg">
+          {level}
+        </button>
+      ))}
+    </div>
+    <p className={note}>{min} · {low} &nbsp;—&nbsp; {max} · {high}</p>
+  </fieldset>
+}
+
+function StepBadge({ index, active, done, title, shortTitle }) {
   return (
-    <div
-      className={
-        'flex min-h-12 items-center gap-3 rounded-[14px] border px-3 py-2 text-left text-[13px] transition ' +
-        (active
-          ? 'border-[#7A426E] bg-[#F5EDF3] font-semibold text-[#581E4B]'
-          : done
-            ? 'border-[#EAF0D8] bg-[#EAF0D8] text-[#617223]'
-            : 'border-[#ECE4E7] bg-white text-[#827780]')
-      }
+    <li
+      aria-label={`Paso ${index + 1}: ${title}${done ? ', completado' : ''}`}
       aria-current={active ? 'step' : undefined}
+      data-state={active ? 'active' : done ? 'done' : 'pending'}
+      className="diary-step flex min-h-[64px] min-w-0 flex-col items-center justify-center gap-1 rounded-[14px] border px-2 py-2 text-center text-xs transition sm:min-h-12 sm:flex-row sm:justify-start sm:gap-3 sm:px-3 sm:text-left sm:text-[13px]"
     >
       <span
-        className={
-          'flex size-8 shrink-0 items-center justify-center rounded-full ' +
-          (active ? 'bg-[#7A426E] text-white' : done ? 'bg-[#617223] text-white' : 'border border-[#D6CDD3] text-[#827780]')
-        }
+        className="diary-step-icon flex size-6 shrink-0 items-center justify-center rounded-full sm:size-8"
         aria-hidden="true"
       >
         {done ? <IconCheck size={16} /> : index + 1}
       </span>
-      <span>
-        <small className="block text-xs font-semibold uppercase tracking-[0.11em] opacity-80">Paso {index + 1}</small>
-        {title}
+      <span aria-hidden="true">
+        <small className="hidden text-xs font-semibold uppercase tracking-[0.11em] sm:block">Paso {index + 1}</small>
+        <span className="sm:hidden">{shortTitle}</span>
+        <span className="hidden sm:inline">{title}</span>
       </span>
-    </div>
+    </li>
   )
 }
 
@@ -170,13 +177,13 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
 
   if (saved) {
     return (
-      <div className="mx-auto max-w-2xl space-y-6 pb-8">
-        <section aria-labelledby="diary-done-title" className="rounded-[28px] border border-[#ECE4E7] bg-white p-8 text-center">
-          <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-[#EEF3E9] text-[#3E623A]" aria-hidden="true">
+      <div className="diary mx-auto max-w-2xl space-y-6 pb-8">
+        <section aria-labelledby="diary-done-title" className="diary-card rounded-[28px] p-8 text-center">
+          <span className="diary-success-icon mx-auto flex size-14 items-center justify-center rounded-full" aria-hidden="true">
             <IconHeart size={28} />
           </span>
-          <h2 id="diary-done-title" tabIndex={-1} className="mt-5 font-serif text-2xl font-semibold text-[#40373C]">
-            {form.id ? 'Registro actualizado,' : 'Registro guardado,'} <em className="font-normal not-italic text-[#7A426E]">con cariño.</em>
+          <h2 id="diary-done-title" tabIndex={-1} className="diary-heading mt-5 text-2xl font-semibold">
+            {form.id ? 'Registro actualizado' : 'Registro guardado'}
           </h2>
 
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
@@ -185,7 +192,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
           </div>
 
         </section>
-        <button type="button" disabled={saving} onClick={() => requestLeave(onBack)} className="inline-flex items-center gap-2 text-sm font-semibold text-[#581E4B] hover:underline">
+        <button type="button" disabled={saving} onClick={() => requestLeave(onBack)} className="diary-link inline-flex items-center gap-2 text-sm font-semibold hover:underline">
           <IconArrowLeft size={18} aria-hidden /> Volver a mi diario
         </button>
       </div>
@@ -193,31 +200,31 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-8">
-      <button type="button" disabled={saving} onClick={() => requestLeave(onBack)} className="inline-flex items-center gap-2 text-sm font-semibold text-[#581E4B] hover:underline">
+    <div className="diary diary-registration mx-auto max-w-4xl space-y-4 pb-8 sm:space-y-6">
+      <button type="button" disabled={saving} onClick={() => requestLeave(onBack)} className="diary-link inline-flex items-center gap-2 text-sm font-semibold hover:underline">
         <IconArrowLeft size={18} aria-hidden /> Volver a mi diario
       </button>
-      <p className="flex items-center gap-2 text-sm text-[#62545E]">
-        <IconLock size={18} aria-hidden /> Tu nutrióloga puede consultar tus registros en el expediente.
+      <p className="diary-notice flex items-start gap-2 rounded-xl px-3 py-2.5 text-xs leading-relaxed sm:items-center sm:text-sm">
+        <IconLock size={16} className="mt-0.5 shrink-0 sm:mt-0" aria-hidden /> Tu nutrióloga puede consultar tus registros en el expediente.
       </p>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        {steps.map(({ title }, index) => (
-          <StepBadge key={title} index={index} title={title} active={index === step} done={index < step} />
+      <ol aria-label="Pasos del registro" className="diary-step-list grid grid-cols-3 gap-2 sm:gap-3">
+        {steps.map(({ title, shortTitle }, index) => (
+          <StepBadge key={title} index={index} title={title} shortTitle={shortTitle} active={index === step} done={index < step} />
         ))}
-      </div>
+      </ol>
 
       <progress aria-label={`Paso ${step + 1} de 3 del registro diario`} value={step + 1} max="3"
         className="nura-step-progress h-2 w-full" />
 
-      <section className={'rounded-[28px] border border-[#ECE4E7] bg-white p-5 shadow-sm sm:p-7'}>
+      <section className="diary-card rounded-[28px] p-5 shadow-sm sm:p-7">
         <div className="mb-6 flex items-start gap-4">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-[#EAF0D8] font-semibold text-[#617223]">
+          <span className="diary-success-icon flex size-10 shrink-0 items-center justify-center rounded-2xl font-semibold">
             0{step + 1}
           </span>
           <div>
-            <h3 id="diary-step-title" tabIndex={-1} className="font-serif text-xl font-semibold text-[#581E4B]">{steps[step].title}</h3>
-            <p className="mt-1 text-sm text-[#827780]">{steps[step].subtitle}</p>
+            <h3 id="diary-step-title" tabIndex={-1} className="diary-heading text-xl font-semibold">{steps[step].title}</h3>
+            <p className="diary-muted mt-1 text-sm">{steps[step].subtitle}</p>
           </div>
         </div>
 
@@ -226,7 +233,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
             <div>
               <label htmlFor="diary-fecha" className={label}>Fecha y hora</label>
               <div className="relative">
-                <IconCalendar size={18} className="pointer-events-none absolute left-4 top-4 text-[#827780]" aria-hidden />
+                <IconCalendar size={18} className="diary-muted pointer-events-none absolute left-4 top-4" aria-hidden />
                 <input id="diary-fecha" type="datetime-local" max={localDateTimeKey(new Date())} value={form.fecha}
                   onChange={event => change('fecha', event.target.value)} className={input + ' pl-11'} />
               </div>
@@ -263,10 +270,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
               <div className="grid gap-3 sm:grid-cols-3">
                 {TIPOS_HAMBRE.map(tipo => (
                   <button type="button" key={tipo} onClick={() => change('tipoHambre', tipo)} aria-pressed={form.tipoHambre === tipo}
-                    className={'rounded-2xl border p-4 text-left text-sm transition ' +
-                      (form.tipoHambre === tipo
-                        ? 'border-[#7A426E] bg-[#F5EDF3] font-semibold text-[#581E4B]'
-                        : 'border-[#ECE4E7] text-[#62545E] hover:bg-[#FCFAFB]')}
+                    className="diary-choice rounded-2xl p-4 text-left text-sm"
                   >
                     {tipo}
                   </button>
@@ -282,8 +286,7 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
                     onClick={() => change('emociones', form.emociones.includes(emocion)
                       ? form.emociones.filter(item => item !== emocion)
                       : [...form.emociones, emocion])}
-                    className={'rounded-full border px-4 py-2 text-[13px] font-medium transition ' +
-                      (form.emociones.includes(emocion) ? chipsOn : chipsOff)}
+                    className="diary-choice rounded-full px-4 py-2 text-[13px] font-medium"
                   >
                     {emocion}
                   </button>
@@ -294,22 +297,8 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
               <label htmlFor="diary-otra" className={label}>¿Qué otra emoción sentiste?</label>
               <input id="diary-otra" maxLength={255} value={form.otraEmocion} onChange={event => change('otraEmocion', event.target.value)} className={input} />
             </div>}
-            <fieldset className="mt-7">
-              <legend className={label}>¿Qué tanta atención prestaste al comer?</legend>
-              <div className="flex flex-wrap gap-2">
-                {[1, 2, 3, 4, 5].map(nivel => (
-                  <button key={nivel} type="button" onClick={() => change('atencion', nivel)} aria-pressed={form.atencion === nivel}
-                    className={'flex size-12 items-center justify-center rounded-2xl border text-lg ' +
-                      (form.atencion === nivel
-                        ? 'border-[#7A426E] bg-[#F5EDF3] text-[#581E4B]'
-                        : 'border-[#E6DCE2] text-[#827780]')}
-                  >
-                    {nivel}
-                  </button>
-                ))}
-              </div>
-              <p className={note}>1 · Con distracciones &nbsp;—&nbsp; 5 · Plenamente presente</p>
-            </fieldset>
+            <NumberChoices title="¿Qué tanta atención prestaste al comer?" value={form.atencion} onChange={value => change('atencion', value)}
+              min={1} max={5} low="Con distracciones" high="Plenamente presente" />
           </>
         )}
 
@@ -323,14 +312,14 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
                 placeholder="Ej. Disfruté mi comida, comí rápido, me sentí tranquila..." className={input} />
               <p className={note}>Este espacio es libre de juicios. Escribe lo que necesites.</p>
             </div>
-            <Scale title="¿Experimentaste culpa después de comer?" value={form.culpa} onChange={value => change('culpa', value)}
+            <NumberChoices title="¿Experimentaste culpa después de comer?" value={form.culpa} onChange={value => change('culpa', value)}
               min={0} max={5} low="Sin culpa" high="Culpa intensa" />
           </>
         )}
 
         {error && <p id="diary-error" role="alert" className={errorBanner + ' mt-5'}>{error}</p>}
 
-        <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-[#ECE4E7] pt-5">
+        <div className="diary-border mt-7 flex flex-wrap items-center justify-between gap-3 border-t pt-5">
           {step > 0 ? (
             <button type="button" className={ghost} disabled={saving} onClick={() => { setStep(previous => previous - 1); setError('') }}>
               <IconChevronLeft size={18} aria-hidden /> Atrás
@@ -345,15 +334,6 @@ export default function HungerEmotionsDiary({ onBack, onSaved, onViewHistory, in
           )}
         </div>
       </section>
-
-      <div className="rounded-[24px] bg-[#EAF0D8] p-5">
-        <div className="flex items-start gap-3">
-          <IconHeart size={22} className="mt-0.5 shrink-0 text-[#617223]" aria-hidden />
-          <p className="text-sm leading-6 text-[#526020]">
-            Tu bienestar es un proceso, no una calificación. Este diario está pensado para acompañarte con amabilidad.
-          </p>
-        </div>
-      </div>
     </div>
   )
 }
