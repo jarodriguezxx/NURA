@@ -8,3 +8,5 @@ Verificación: lint/build y 60 pruebas Node PASS; smoke de acceso/restauración/
 Repetir: Vite temporal local, PLAYWRIGHT_MODULE apuntando a playwright-core instalado fuera del proyecto; NURA_WEB_URL opcional (por defecto http://127.0.0.1:4179); node frontend/tests/panelDiaMovil.browser.cjs. La prueba no permite destinos de interfaz remotos y todas las APIs están simuladas.
 
 Integración concurrente: c7472a5 del equipo se integró conservando autoría, ajustes de nombres de actividades y documentación. Ese commit reintroducía los cuatro bloques de Inicio retirados por petición del usuario, sin restaurar sus dependencias; se conserva expresamente su eliminación al resolver la convivencia. Sin otros cambios del equipo descartados.
+
+Publicación completada: a0c961a en Vercel Producción READY, nura-ge4ghokoe-nura-f83c.vercel.app. Dominio público comparado con despliegue exacto; APIs de acceso/Agenda HTTP 200. Edge sobre la página pública, APIs interceptadas: paciente claro y profesional oscuro a 390 px, Inicio/Agenda, apertura/cierre y conservación de scroll/selección PASS (4 vistas adicionales). Sin migraciones ni datos reales.
