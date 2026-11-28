@@ -130,4 +130,6 @@ de clics del Inicio profesional con los del Inicio de la paciente.
   verificar lint, build, Node, navegador y los tres smoke tests.
 - [x] Quitar el enlace duplicado de las tarjetas de pendientes del Inicio de la paciente:
   solo el título sigue abriendo su destino; el pie del calendario conserva «Ver en Agenda».
+- [x] Renombrar a «actividades» los textos de «cursos» en el Inicio de la nutrióloga
+  (tarjeta, conteo, botón, nota y descripción del calendario).
 - [x] Actualizar README, requirements y memorias sin añadir secretos ni datos personales.

@@ -206,7 +206,7 @@ export default function CalendarioProfesional({
 
   return <CalendarioSeccion
     titulo="Tu calendario"
-    descripcion="Tus citas, sesiones de tus cursos y pendientes en un solo lugar."
+    descripcion="Tus citas, sesiones de tus actividades y pendientes en un solo lugar."
     today={today} month={month} selected={selected}
     onChangeMonth={changeMonth} onSelectDay={selectDay} onToday={goToday}
     legend={[
