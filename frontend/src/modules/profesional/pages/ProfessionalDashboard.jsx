@@ -37,7 +37,6 @@ const sections = [
   { name: 'Pacientes', icon: IconFolders },
   { name: 'Actividades', icon: IconSchool },
   { name: 'Comunidad', icon: IconShieldCheck },
-  { name: 'Asistente', icon: IconSparkles },
 ]
 const sectionNames = [...sections.map(item => item.name), 'Perfil']
 
