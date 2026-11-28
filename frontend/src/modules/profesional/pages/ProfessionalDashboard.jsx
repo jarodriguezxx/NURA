@@ -29,6 +29,7 @@ import ForumNotifications from '../../../components/comunidad/ForumNotifications
 import { agendaZone, listAppointments } from '../../../services/agenda.js'
 import ChatAssistant from '../../chatbot/ChatAssistant.jsx'
 import './professionalDarkMode.css'
+import FloatingAssistant from '../../chatbot/FloatingAssistant.jsx'
 
 const sections = [
   { name: 'Inicio', icon: IconHome2 },
@@ -36,7 +37,6 @@ const sections = [
   { name: 'Pacientes', icon: IconFolders },
   { name: 'Actividades', icon: IconSchool },
   { name: 'Comunidad', icon: IconShieldCheck },
-  { name: 'Asistente', icon: IconSparkles },
 ]
 const sectionNames = [...sections.map(item => item.name), 'Perfil']
 
@@ -251,9 +251,21 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
       {section === 'Comunidad' && (
         <ComunidadProfesional token={token} profile={profile} tab={communityTab} onTabChange={setCommunityTab} />
       )}
-      {section === 'Asistente' && (
-        <ChatAssistant profile={profile} token={token} messages={chatMessages} onMessages={setChatMessages} />
-      )}
+      <FloatingAssistant
+  profile={profile}
+  token={token}
+  messages={chatMessages}
+  onMessages={setChatMessages}
+  destinos={{
+    inicio: 'Inicio',
+    agenda: 'Agenda y Citas',
+    pacientes: 'Pacientes',
+    actividades: 'Actividades',
+    comunidad: 'Comunidad',
+    perfil: 'Perfil',
+  }}
+  onNavigate={setSection}
+/>
       {section === 'Perfil' && (
         <div className="grid gap-5 max-w-[720px]">
           <section className={cardClass}>

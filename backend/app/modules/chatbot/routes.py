@@ -2,6 +2,7 @@
 
 Flujo: token -> usuario y rol desde la base (nunca desde React) -> intención -> permiso
 del rol -> consulta fija y parametrizada -> respuesta construida con los datos recuperados.
+La respuesta puede traer tarjetas y botones de navegación; llevan un destino lógico, nunca un enlace.
 """
 import logging
 import os
@@ -18,8 +19,8 @@ from .intenciones import INTENCIONES, ROLES_CHAT, detectar_intencion, normalizar
 logger = logging.getLogger("nura.chatbot")
 router = APIRouter(prefix="/api/v1/chat", tags=["Asistente"])
 
-MENSAJE_NO_ENTENDI = ("Todavía no sé responder esa pregunta. Por ahora puedo decirte qué cursos, "
-                      "talleres y eventos hay disponibles en NURA, qué especialistas están activas y cuáles son tus citas.")
+# Lo que no se reconoce (o no tiene que ver con NURA) recibe siempre esta respuesta.
+MENSAJE_NO_ENTENDI = ("No tengo una respuesta para eso. Solo puedo ayudarte con temas de **NURA**: ")
 
 
 class ChatRequest(BaseModel):
@@ -27,10 +28,27 @@ class ChatRequest(BaseModel):
     zona_horaria: str | None = Field(default=None, max_length=100)  # zona del navegador, para hoy/mañana
 
 
+class Tarjeta(BaseModel):
+    titulo: str
+    destino: str | None = None
+    detalle: str | None = None
+    etiquetas: list[str] = []
+    enlace: str | None = None          # sitio externo (Meet, Facebook): solo https, validado en el backend
+    etiqueta_enlace: str | None = None
+    persona: bool = False              # dibuja el ícono de perfil
+
+
+class Boton(BaseModel):
+    destino: str
+    etiqueta: str | None = None
+
+
 class ChatResponse(BaseModel):
     respuesta: str
     intencion: str | None = None
     encontrado: bool = False
+    tarjetas: list[Tarjeta] = []
+    botones: list[Boton] = []
 
 
 @router.post("", response_model=ChatResponse)
@@ -55,19 +73,25 @@ def preguntar(datos: ChatRequest, response: Response, credentials=Depends(securi
     via = "palabras"
     if nombre is None:
         # Respaldo: solo aquí sale la pregunta hacia la IA, que únicamente puede elegir una intención
-        # de INTENCIONES. Sin GEMINI_API_KEY devuelve None y se responde «no sé» como antes.
+        # de INTENCIONES. Sin GEMINI_API_KEY devuelve None y se responde «no puedo» como antes.
         nombre = clasificar_con_ia(pregunta, INTENCIONES, cuenta["id_usuario"])
         via = "ia"
-    if nombre not in INTENCIONES:
+
+    intencion = INTENCIONES.get(nombre) if nombre else None
+    if intencion is None:  # sin intención, o un nombre que no está en la lista cerrada
+
         return ChatResponse(respuesta=MENSAJE_NO_ENTENDI)
 
-    intencion = INTENCIONES[nombre]
     if rol not in intencion["roles"]:
         return ChatResponse(respuesta="No tienes permisos para consultar esa información.", intencion=nombre)
 
     # El token se reenvía tal cual al servicio de agenda, que decide qué citas son de esta persona.
     contexto = {"token": credentials.credentials, "zona": datos.zona_horaria}
-    respuesta, encontrado = intencion["ejecutar"](cuenta, normalizar(pregunta), contexto)
+    resultado = intencion["ejecutar"](cuenta, normalizar(pregunta), contexto)
     # Se registra quién y qué intención; no el texto de la pregunta, que puede traer datos personales.
-    logger.info("chat usuario=%s rol=%s intencion=%s via=%s encontrado=%s", cuenta["id_usuario"], rol, nombre, via, encontrado)
-    return ChatResponse(respuesta=respuesta, intencion=nombre, encontrado=encontrado)
+    logger.info("chat usuario=%s rol=%s intencion=%s via=%s encontrado=%s", cuenta["id_usuario"], rol, nombre, via, resultado.encontrado)
+    return ChatResponse(
+        respuesta=resultado.texto, intencion=nombre, encontrado=resultado.encontrado,
+        tarjetas=[Tarjeta(**item) for item in resultado.tarjetas],
+        botones=[Boton(**item) for item in resultado.botones],
+    )

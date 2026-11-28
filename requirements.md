@@ -319,4 +319,3 @@ las actividades cerradas; no se borra ni se cambia ninguna inscripción.
 - El Inicio de la profesional habla de «actividades» en lugar de «cursos»: etiqueta
   «TUS ACTIVIDADES», conteo «n actividad/actividades para administrar», botón
   «Administrar actividades», nota de PostgreSQL y descripción del calendario.
-
