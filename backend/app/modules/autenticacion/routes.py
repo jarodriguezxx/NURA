@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, Request, Response, File, UploadFile
 from fastapi.security import HTTPAuthorizationCredentials
-from .schemas import (LoginRequest, RegisterRequest, GoogleLoginRequest, GoogleLinkRequest, ProfileUpdateRequest, ProfilePasswordRequest, ProfileDeleteRequest, SpecialistProfileUpdate, AdminLoginRequest, AdminCreateSpecialist, AdminUpdateSpecialist, AdminResetPassword, AdminUpdateEstado)
+from .schemas import (LoginRequest, RegisterRequest, GoogleLoginRequest, GoogleLinkRequest, ProfileUpdateRequest, ProfilePasswordRequest, ProfileDeleteRequest, SpecialistProfileUpdate, TransferDetailsUpdate, AdminLoginRequest, AdminCreateSpecialist, AdminUpdateSpecialist, AdminResetPassword, AdminUpdateEstado)
 from .service import (authenticated_profile, create_session, register_user, security, authenticated_admin_id, admin_profile, list_specialists, create_specialist, update_specialist, reset_specialist_password, unlink_specialist_google, set_specialist_estado, update_specialist_profile)
 from .session_cookie import COOKIE_NAME, require_frontend_origin
 
@@ -50,6 +50,21 @@ def perfil_actualizar(datos: ProfileUpdateRequest, credentials: HTTPAuthorizatio
 def perfil_especialista(datos: SpecialistProfileUpdate, credentials: HTTPAuthorizationCredentials | None = Depends(security)):
     from .service import update_specialist_profile
     return update_specialist_profile(credentials, datos)
+
+
+@router.get("/perfil/transferencia")
+def perfil_transferencia(credentials: HTTPAuthorizationCredentials | None = Depends(security)):
+    from .service import specialist_transfer_details
+    return specialist_transfer_details(credentials)
+
+
+@router.put("/perfil/transferencia")
+def perfil_transferencia_actualizar(
+    datos: TransferDetailsUpdate,
+    credentials: HTTPAuthorizationCredentials | None = Depends(security),
+):
+    from .service import update_specialist_transfer_details
+    return update_specialist_transfer_details(credentials, datos)
 
 
 @router.post("/perfil/contrasena")

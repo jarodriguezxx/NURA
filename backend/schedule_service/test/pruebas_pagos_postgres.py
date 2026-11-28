@@ -50,10 +50,20 @@ def verificar_pagos(test, client, config, headers, test_app):
     test.assertEqual(accepted.status_code, 200, accepted.text)
     test.assertEqual(accepted.json()["estado"], "pendiente_pago")
 
+    with psycopg.connect(dbname="nura_auth_test_isolated", **config) as conn:
+        conn.execute("""
+            UPDATE public.cuenta_transferencia_especialista
+            SET banco='Banco actualizado', titular='Titular actualizado',
+                clabe='987654321098765432', actualizada_en=statement_timestamp()
+            WHERE id_especialista=31
+        """)
+
     payment = client.get(f"/api/agenda/citas/{cita}/pago", headers=paciente)
     test.assertEqual(payment.status_code, 200, payment.text)
     test.assertEqual(payment.headers["cache-control"], "no-store")
     test.assertEqual(payment.json()["transferencia"]["referencia"], f"NURA-CITA-{cita}")
+    test.assertEqual(payment.json()["transferencia"]["banco"], "Banco sintético")
+    test.assertTrue(payment.json()["transferencia"]["datos_cambiaron"])
     test.assertEqual(payment.json()["precio_centavos"], 15050)
     invalid = client.post(f"/api/agenda/citas/{cita}/pago/comprobante", headers=paciente,
                           files={"archivo": ("recibo.png", b"texto", "image/png")})

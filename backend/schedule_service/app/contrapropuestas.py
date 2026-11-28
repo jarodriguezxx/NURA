@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database import get_db
+from app.database import get_auth_db, get_db
 from app.franjas import bloquear_agenda
 from app.horarios import MAX_HORARIOS, instante_actual, rango_consulta
 from app.plazos_citas import VIGENCIA_PAGO, VIGENCIA_SOLICITUD, puede_solicitar_cita, vencimiento_solicitud
@@ -267,10 +267,10 @@ async def listar_contrapropuestas(
     return {"contrapropuestas": [dict(fila) for fila in filas]}
 
 
-async def decidir_propuesta(id_cita, aceptar, identity, db, reloj):
+async def decidir_propuesta(id_cita, aceptar, identity, db, auth_db, reloj):
     try:
         fila = (await db.execute(text("""
-            SELECT c.estado,c.modalidad,c.fecha_inicio,c.solicitud_vence,c.precio_centavos,
+            SELECT c.estado,c.modalidad,c.id_especialista,c.fecha_inicio,c.solicitud_vence,c.precio_centavos,
                    c.operacion_meet,c.evento_meet,c.enlace_virtual
             FROM public.cita c JOIN public.contrapropuesta_cita p ON p.id_cita_propuesta=c.id_cita
             WHERE c.id_cita=:cita AND c.id_paciente=:paciente FOR UPDATE OF c
@@ -289,6 +289,11 @@ async def decidir_propuesta(id_cita, aceptar, identity, db, reloj):
         elif fila["precio_centavos"] > 0:
             estado, operacion, preparando = "pendiente_pago", None, None
             vence_pago = ahora + VIGENCIA_PAGO
+            cuenta = (await auth_db.execute(text("""
+                SELECT c.banco, c.titular, c.clabe, c.actualizada_en
+                FROM public.cuenta_transferencia_especialista c
+                WHERE c.id_especialista=:especialista
+            """), {"especialista": fila["id_especialista"]})).mappings().one_or_none()
         elif fila["modalidad"] == "presencial":
             estado = "confirmada"
         elif fila["modalidad"] == "virtual":
@@ -298,11 +303,17 @@ async def decidir_propuesta(id_cita, aceptar, identity, db, reloj):
         await db.execute(text("""
             UPDATE public.cita SET estado=:estado,solicitud_vence=NULL,
                 estado_pago=CASE WHEN :requiere_pago THEN 'pendiente' ELSE estado_pago END,
-                pago_vence=:pago_vence, operacion_meet=:operacion,preparando_desde=:preparando
+                pago_vence=:pago_vence, operacion_meet=:operacion,preparando_desde=:preparando,
+                transferencia_banco=:banco, transferencia_titular=:titular,
+                transferencia_clabe=:clabe, transferencia_actualizada_en=:actualizada
             WHERE id_cita=:cita
         """), {"cita": id_cita, "estado": estado, "operacion": operacion,
                 "preparando": preparando, "requiere_pago": estado == "pendiente_pago",
-                "pago_vence": vence_pago if estado == "pendiente_pago" else None})
+                "pago_vence": vence_pago if estado == "pendiente_pago" else None,
+                "banco": cuenta["banco"] if estado == "pendiente_pago" and cuenta else None,
+                "titular": cuenta["titular"] if estado == "pendiente_pago" and cuenta else None,
+                "clabe": cuenta["clabe"] if estado == "pendiente_pago" and cuenta else None,
+                "actualizada": cuenta["actualizada_en"] if estado == "pendiente_pago" and cuenta else None})
         await db.commit()
     except HTTPException:
         await db.rollback()
@@ -315,11 +326,13 @@ async def decidir_propuesta(id_cita, aceptar, identity, db, reloj):
 
 @router.post("/contrapropuestas/{id_cita}/aceptar")
 async def aceptar_propuesta(id_cita: int, identity: Patient = Depends(patient_identity),
-                            db: AsyncSession = Depends(get_db), reloj=Depends(reloj_contrapropuestas)):
-    return await decidir_propuesta(id_cita, True, identity, db, reloj)
+                            db: AsyncSession = Depends(get_db), auth_db: AsyncSession = Depends(get_auth_db),
+                            reloj=Depends(reloj_contrapropuestas)):
+    return await decidir_propuesta(id_cita, True, identity, db, auth_db, reloj)
 
 
 @router.post("/contrapropuestas/{id_cita}/rechazar")
 async def rechazar_propuesta(id_cita: int, identity: Patient = Depends(patient_identity),
-                             db: AsyncSession = Depends(get_db), reloj=Depends(reloj_contrapropuestas)):
-    return await decidir_propuesta(id_cita, False, identity, db, reloj)
+                             db: AsyncSession = Depends(get_db), auth_db: AsyncSession = Depends(get_auth_db),
+                             reloj=Depends(reloj_contrapropuestas)):
+    return await decidir_propuesta(id_cita, False, identity, db, auth_db, reloj)

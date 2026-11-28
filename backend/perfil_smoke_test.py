@@ -275,9 +275,34 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(self.client.post("/perfil/especialista", json={"cedula_profesional": "MED-1"}, headers=self.auth(token)).status_code, 422)
         # La contraseña temporal se consume con el flujo de cambio obligatorio.
         cambio = self.client.post("/perfil/contrasena", json={"contrasena_actual": "Clave-larga-2026", "contrasena": "Nueva-clave-1234"},
-                                 headers=self.auth(token))
+                                  headers=self.auth(token))
         self.assertEqual(cambio.status_code, 200, cambio.text)
         self.assertFalse(self.client.get("/perfil", headers=self.auth(token)).json()["must_change_password"])
+
+    def test_datos_transferencia_solo_nutriologa_y_persistentes(self):
+        token, _ = self.cuenta_especialista()
+        headers = self.auth(token)
+        inicial = self.client.get("/perfil/transferencia", headers=headers)
+        self.assertEqual(inicial.status_code, 200, inicial.text)
+        self.assertFalse(inicial.json()["completa"])
+        self.assertEqual(inicial.json()["clabe"], "")
+        self.assertEqual(self.client.put(
+            "/perfil/transferencia", json={"banco": "Banco", "titular": "Titular", "clabe": "1234"},
+            headers=headers,
+        ).status_code, 422)
+
+        cuenta = {"banco": "Banco Uno", "titular": "Nutrióloga Ejemplo", "clabe": "012345678901234567"}
+        guardada = self.client.put("/perfil/transferencia", json=cuenta, headers=headers)
+        self.assertEqual(guardada.status_code, 200, guardada.text)
+        self.assertTrue(guardada.json()["completa"])
+        self.assertTrue(guardada.json()["cambio"])
+        self.assertIn("pagos pendientes conservan", guardada.json()["politica"])
+        recuperada = self.client.get("/perfil/transferencia", headers=headers).json()
+        self.assertEqual({key: recuperada[key] for key in cuenta}, cuenta)
+        self.assertIsNotNone(recuperada["actualizada_en"])
+
+        paciente = self.cuenta_local()
+        self.assertEqual(self.client.get("/perfil/transferencia", headers=self.auth(paciente)).status_code, 403)
 
     def cuenta_admin(self):
         correo = f"admin_{uuid.uuid4().hex[:10]}@cuentas.nura.dev"

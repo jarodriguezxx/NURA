@@ -27,7 +27,7 @@ test('solo los comprobantes vigentes son pendientes y se marcan en su vencimient
     { id_cita: 3, estado: 'pendiente_pago', estado_pago: 'pendiente', pago_vence: '2026-11-20T18:00:00Z', inicio_utc: '2026-11-27T16:00:00Z' },
     { id_cita: 4, estado: 'confirmada', estado_pago: 'confirmado', inicio_utc: '2026-11-27T16:00:00Z' },
   ]
-  const pagos = actionablePayments(citas, ZONA)
+  const pagos = actionablePayments(citas, ZONA, AHORA)
   assert.equal(pagos.length, 1)
   assert.equal(pagos[0].id_cita, 1)
   assert.equal(pagos[0].fecha, '2026-11-25')

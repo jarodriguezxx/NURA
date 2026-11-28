@@ -49,7 +49,7 @@ export default function App() {
   useEffect(() => {
     let cancelled = false
     request('/session/restore', { method: 'POST' })
-      .then(completeSession)
+      .then(result => { if (!cancelled) return completeSession(result) })
       .catch(() => {})
       .finally(() => { if (!cancelled) setSessionReady(true) })
     return () => { cancelled = true }
@@ -83,19 +83,10 @@ export default function App() {
         activityRequest.current = false
       }
     }
-    const activityEvents = ['pointerdown', 'keydown', 'touchstart', 'wheel', 'focus']
+    const activityEvents = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel', 'focus']
     const onActivity = () => { void renew() }
     activityEvents.forEach(name => window.addEventListener(name, onActivity, { passive: true }))
     return () => activityEvents.forEach(name => window.removeEventListener(name, onActivity))
-  }, [session])
-
-  useEffect(() => {
-    if (!session) return
-    const timer = setTimeout(() => {
-      setSession(null)
-      navigate('/iniciar-sesion', true)
-    }, Math.max(0, session.expiresAt - Date.now()))
-    return () => clearTimeout(timer)
   }, [session])
 
   function navigate(next, replace = false) {
@@ -122,6 +113,7 @@ export default function App() {
     const [profile, health] = await Promise.all([
       request('/perfil', { token: result.access_token }), request('/health'),
     ])
+    lastActivityRenewal.current = Date.now()
     setSession({ profile, health, token: result.access_token, expiresAt: Date.now() + result.expires_in * 1000 })
     const search = new URLSearchParams(window.location.search)
     const activityId = Number(search.get('actividad'))

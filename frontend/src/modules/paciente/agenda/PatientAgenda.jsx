@@ -112,6 +112,16 @@ function PaymentPanel({ appointment, token, onRefresh }) {
       {payment.comprobante_motivo && <p className="agenda-field-hint">Motivo: {payment.comprobante_motivo}</p>}
       {payment.transferencia && <>
         {transferenciaDemo && <p className="agenda-muted">Datos de prueba · No realices transferencias con estos datos.</p>}
+        {payment.transferencia.datos_cambiaron && (
+          <p className="agenda-form-error" role="alert">
+            La cuenta cambió después de generar esta reserva. Esta reserva conserva los datos que se emitieron para ella; usa exactamente la cuenta mostrada aquí o confirma con la nutrióloga antes de transferir.
+          </p>
+        )}
+        {payment.transferencia.sin_snapshot && (
+          <p className="agenda-form-error" role="alert">
+            Esta reserva no conserva una copia verificable de los datos emitidos originalmente. Los datos mostrados pueden ser actuales; confirma la cuenta con la nutrióloga antes de transferir.
+          </p>
+        )}
         <dl className="agenda-transfer-details">
         <div><dt>Banco</dt><dd>{payment.transferencia.banco}</dd></div>
         <div><dt>Titular</dt><dd>{payment.transferencia.titular}</dd></div>

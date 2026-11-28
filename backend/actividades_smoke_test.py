@@ -32,12 +32,21 @@ def run():
             # the linking table exists so the Google-account requirement can be evaluated.
             conn.execute("""CREATE TABLE cuenta_social(id_usuario integer NOT NULL, proveedor text, sujeto_proveedor text);
                 INSERT INTO cuenta_social VALUES (1,'google','google-1'), (2,'google','google-2')""")
+            conn.execute("""CREATE TABLE especialistas (
+                id_especialista integer PRIMARY KEY, id_usuario integer UNIQUE NOT NULL,
+                estado boolean NOT NULL DEFAULT true);
+                INSERT INTO especialistas VALUES (31,3,true), (32,4,true)""")
             for migration in ("005_talleres.sql", "006_talleres_recursos.sql", "007_talleres_ediciones.sql",
                               "011_talleres_solicitudes.sql", "012_talleres_fichas.sql",
                               "013_talleres_comentarios.sql", "014_talleres_orden.sql", "017_actividades_tipo_cupos.sql",
                               "018_actividades_costo_acceso.sql", "019_actividades_reserva_pago.sql", "020_actividades_comprobantes.sql",
-                              "021_taller_dossier.sql", "025_actividades_fechas_pago.sql"):
+                              "021_taller_dossier.sql", "025_actividades_fechas_pago.sql",
+                              "030_datos_bancarios_transferencia.sql"):
                 conn.execute((BASE / "migrations" / migration).read_text(encoding="utf-8"))
+            conn.execute(
+                "INSERT INTO cuenta_transferencia_especialista (id_especialista,banco,titular,clabe) "
+                "VALUES (31,'Banco sintético','Titular sintético','012345678901234567')"
+            )
             for activity_id, state, shift, capacity in ((10, "Publicado", 2, 5), (11, "Borrador", 2, 5),
                                                         (12, "Cerrado", 2, 5), (13, "Publicado", -2, 5),
                                                         (14, "Publicado", 2, 1)):
@@ -158,6 +167,13 @@ def run():
                 assert not activity_sessions(headers(waiting))
                 reservation = approvals[reserved].json()
                 assert reservation["solicitud"] == "Pendiente de pago" and reservation["precio_reservado_centavos"] == 15050
+                with psycopg.connect(**config, dbname=name) as conn:
+                    conn.execute("UPDATE cuenta_transferencia_especialista SET banco='Banco actualizado', "
+                                 "titular='Titular actualizado', clabe='987654321098765432', "
+                                 "actualizada_en=statement_timestamp() WHERE id_especialista=31")
+                payment = client.get(f"{endpoint}/{id_mixed}/pago", headers=headers(reserved))
+                assert payment.status_code == 200 and payment.json()["transferencia"]["banco"] == "Banco sintético"
+                assert payment.json()["transferencia"]["datos_cambiaron"]
                 assert approve(reserved).json() == reservation
                 repeated = client.post(f"{endpoint}/{id_mixed}/solicitudes", headers=headers(reserved)).json()
                 assert repeated["reserva_pago_hasta"] == reservation["reserva_pago_hasta"]
@@ -185,6 +201,10 @@ def run():
                 assert renewed.status_code == 201 and renewed.json()["solicitud"] == "Pendiente"
                 next_reservation = approve(waiting)
                 assert next_reservation.status_code == 200 and next_reservation.json()["precio_reservado_centavos"] == 20000
+                next_payment = client.get(f"{endpoint}/{id_mixed}/pago", headers=headers(waiting))
+                assert next_payment.status_code == 200
+                assert next_payment.json()["transferencia"]["banco"] == "Banco actualizado"
+                assert not next_payment.json()["transferencia"]["datos_cambiaron"]
 
                 payment_path = f"{endpoint}/{id_mixed}/pago"
                 upload = payment_path + "/comprobante"

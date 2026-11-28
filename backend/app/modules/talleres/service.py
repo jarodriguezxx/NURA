@@ -1283,11 +1283,22 @@ def decide_request(credentials, id_taller, id_paciente, datos: SolicitudDecision
                 raise HTTPException(409, "Todos los lugares de esta actividad están confirmados o reservados.")
             if (taller["precio_centavos"] or 0) > 0:
                 desde, hasta = _plazo_pago(conn, taller)
+                cuenta = conn.execute(
+                    "SELECT c.banco, c.titular, c.clabe, c.actualizada_en "
+                    "FROM public.especialistas e LEFT JOIN public.cuenta_transferencia_especialista c "
+                    "ON c.id_especialista=e.id_especialista WHERE e.id_usuario=%s",
+                    (taller["creada_por"],),
+                ).fetchone()
                 reserva = conn.execute(
                     "UPDATE public.taller_inscripcion SET reserva_pago_hasta = %s, pago_desde = %s, "
                     "precio_reservado_centavos = %s, inscrita_por = %s "
+                    ", transferencia_banco = %s, transferencia_titular = %s, transferencia_clabe = %s, "
+                    "transferencia_actualizada_en = %s "
                     "WHERE id_inscripcion = %s RETURNING reserva_pago_hasta, pago_desde, precio_reservado_centavos",
-                    (hasta, desde, taller["precio_centavos"], especialista["id_usuario"], solicitud["id_inscripcion"]),
+                    (hasta, desde, taller["precio_centavos"], especialista["id_usuario"],
+                     cuenta["banco"] if cuenta else None, cuenta["titular"] if cuenta else None,
+                     cuenta["clabe"] if cuenta else None, cuenta["actualizada_en"] if cuenta else None,
+                     solicitud["id_inscripcion"]),
                 ).fetchone()
                 return {"solicitud": "Pendiente de pago", "id": id_paciente, **reserva}
             inscritas = conn.execute(

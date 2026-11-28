@@ -21,11 +21,11 @@ export function zoneDayKey(value, zone) {
 }
 
 // Comprobantes que la paciente aún puede enviar (misma regla que la agenda).
-export function actionablePayments(appointments, zone) {
+export function actionablePayments(appointments, zone, now = Date.now()) {
   return (appointments || [])
     .filter(item => item.estado === 'pendiente_pago'
       && ['pendiente', 'reemplazo'].includes(item.estado_pago)
-      && (!item.pago_vence || new Date(item.pago_vence).getTime() > Date.now()))
+      && (!item.pago_vence || new Date(item.pago_vence).getTime() > now))
     .map(item => ({
       tipo: 'pago',
       id_cita: item.id_cita,

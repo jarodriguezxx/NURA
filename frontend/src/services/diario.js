@@ -41,6 +41,13 @@ export async function sharedDiary(token, offset = 0, filters = {}, patientId) {
   return { ...data, entradas: data.entradas.map(local) }
 }
 
+export async function sharedDiaryCount(token, filters = {}) {
+  const query = diaryQuery(0, filters)
+  query.set('limit', '1')
+  const data = await request(`/especialista/diario?${query}`, { token })
+  return data.total
+}
+
 export async function sharedDiaryDetail(token, id, patientId) {
   return local(await request(`/especialista/diario/${id}${patientId ? `?paciente=${patientId}` : ''}`, { token }))
 }

@@ -61,6 +61,20 @@ class PostgreSQLIntegration(unittest.TestCase):
                              "(9, 'Psicóloga', 'Dra. Nueve', 'nueve@example.test')")
                 conn.execute("INSERT INTO public.especialistas (id_especialista, id_usuario, estado) "
                              "VALUES (31, 7, true), (32, 9, true)")
+                conn.execute("""
+                    CREATE TABLE public.cuenta_transferencia_especialista (
+                        id_especialista integer PRIMARY KEY,
+                        banco varchar(100) NOT NULL DEFAULT '',
+                        titular varchar(120) NOT NULL DEFAULT '',
+                        clabe varchar(18) NOT NULL DEFAULT '',
+                        actualizada_en timestamptz NOT NULL DEFAULT statement_timestamp()
+                    )
+                """)
+                conn.execute("""
+                    INSERT INTO public.cuenta_transferencia_especialista
+                        (id_especialista, banco, titular, clabe)
+                    VALUES (31, 'Banco sintético', 'Titular sintético', '012345678901234567')
+                """)
             with psycopg.connect(dbname="nura_schedule_test_isolated", **config) as conn:
                 schema = (ROOT / "docker-init/04-schedule_db.sql").read_text(encoding="utf-8")
                 conn.execute("\n".join(line for line in schema.splitlines() if not line.startswith("\\connect")))
@@ -89,6 +103,7 @@ class PostgreSQLIntegration(unittest.TestCase):
                 conn.execute((ROOT / "backend/migrations/019_schedule_pagos.sql").read_text(encoding="utf-8"))
                 conn.execute((ROOT / "backend/migrations/020_schedule_meet_fallido.sql").read_text(encoding="utf-8"))
                 conn.execute((ROOT / "backend/migrations/024_schedule_avisos.sql").read_text(encoding="utf-8"))
+                conn.execute((ROOT / "backend/migrations/025_schedule_datos_bancarios.sql").read_text(encoding="utf-8"))
                 conn.execute((ROOT / "backend/migrations/030_schedule_aceptacion_pago.sql").read_text(encoding="utf-8"))
                 conn.execute("INSERT INTO public.tarifa_especialista (id_especialista, precio_centavos) "
                              "VALUES (31,0),(32,0)")
@@ -195,10 +210,7 @@ class PostgreSQLIntegration(unittest.TestCase):
 
             os.environ.update(DB_USER="admin", DB_PASSWORD=PASSWORD, DB_HOST="127.0.0.1", DB_PORT=str(port),
                               DB_NAME="nura_schedule_test_isolated", AUTH_DB_NAME="nura_auth_test_isolated",
-                              PATIENTS_DB_NAME="nura_patients_test_isolated", JWT_SECRET=KEY,
-                              AGENDA_TRANSFERENCIA_BANCO="Banco sintético",
-                              AGENDA_TRANSFERENCIA_TITULAR="Titular sintético",
-                              AGENDA_TRANSFERENCIA_CLABE="012345678901234567")
+                              PATIENTS_DB_NAME="nura_patients_test_isolated", JWT_SECRET=KEY)
             import jwt
             from fastapi import Depends, FastAPI
             from fastapi.testclient import TestClient

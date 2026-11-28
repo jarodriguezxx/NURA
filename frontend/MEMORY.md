@@ -19,6 +19,8 @@
 - 25 nov: tema oscuro del panel de nutrióloga usa superficies carbón ciruela y acentos equilibrados; tarjetas, conteos, etiquetas y avisos de éxito/pendientes en Agenda tienen contraste y paleta alineada a paciente. Limitado al rol; modo claro/otros roles sin cambio. Build/lint PASS.
 - 25 nov: Comunidad/Facebook ya no muestra botón manual de actualizar; las publicaciones cargan al abrir la sección y los errores conservan Reintentar. Prueba browser ajustada; build/lint PASS.
 - 25 nov: sesión: login restaurable por cookie HttpOnly, JWT en memoria, 5 min por inactividad; dashboards persisten sección principal en `?seccion=` con allowlist por rol y atrás/adelante. Edge temporal: refresh, selección de Diario, recarga, back/forward, actividad/logout PASS; build/lint PASS. API local anterior daba 404; respaldo + 029 local + reinicio corrigieron; Neon intacta. Evitar token en storage.
+- 27 nov: estabilidad de sesión: se conservó la renovación coordinada publicada en `sessionRenewal.js`; los fallos transitorios no cierran sesión y solo se renueva cada 2 min de actividad.
+- 27 nov: Perfil bancario guarda una whitelist (`banco`, `titular`, `clabe`); la respuesta GET también trae `actualizada_en`/`completa`, que Pydantic rechaza si se reenvían. Ver `test:perfil-transferencia`.
 - 24 nov: Agenda paciente usa fondo completo por tipo (nutricion/psicologia/actividad/disponibilidad), franjas si coinciden, conteos en texto y borde independiente de seleccion. Mismo estilo en calendarios Inicio de paciente/especialista, con pendientes rosa y conteos. Solo visual; sin cambios de datos/estados.
 - 24-25 nov, Comunidad: Foro/Facebook compactos, moderación y etiquetas; tema compartido, paleta oscura acotada y encabezado paciente intacto. Sin cambios de base en las últimas mejoras. Ver docs/comunidad/publicacion-develop-20261124/ y docs/comunidad/contraste-20261124/.
 ## Estado actual
@@ -34,7 +36,9 @@
 - Los calendarios muestran citas y sesiones de actividades, y actualizan citas al volver a la ventana y cada 30 segundos mientras está visible. La vista paciente marca días reservables para la especialista seleccionada.
 - Citas y notas abre el detalle desde Agenda o Pacientes. El formulario de la nota es visible en el detalle, incluso con pago pendiente. Conserva las notas generales y de agendas anteriores.
 - Citas profesional compacta los pendientes, separa los contadores y abre detalles con pago, reagenda y acceso protegido a Meet.
-- Horarios adicionales inicialmente vacíos; se validan repetidos/cruzados antes de enviar. Disponibilidad distingue guardado completo/parcial y explica rechazos con fechas, horas y acciones en español.
+- Citas profesional: «Perfil» se abre desde el menú de cuenta, fuera de navegación principal; Inicio Nutrióloga cuenta entradas del Diario del día y enlaza a Pacientes; Psicóloga conserva la tarjeta virtual.
+- Los horarios adicionales empiezan vacíos. El formulario valida horarios repetidos o cruzados del mismo día antes de enviar.
+- El aviso de disponibilidad profesional distingue guardado completo o parcial y explica los horarios rechazados con fechas, horas y acciones en español.
 - La agenda paciente/profesional integra el contrato 2B: solicitudes y contrapropuestas, decisiones, cancelación, reagendas individuales, consultorio fijo, franjas y cambios multi-cita.
 - Franjas sin modalidad/ubicación; paciente elige modalidad y consultorio profesional es único. Repeticiones materializadas en fechas de un período finito, no regla semanal indefinida.
 - La agenda profesional tiene tres secciones: Citas (con sesiones), Mi disponibilidad (franjas y horas libres) y Definir disponibilidad (alta de franjas, tarifa y consultorio). Los atajos conservan la fecha seleccionada.

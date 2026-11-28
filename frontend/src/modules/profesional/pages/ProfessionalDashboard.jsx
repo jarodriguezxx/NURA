@@ -2,18 +2,22 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   IconArrowRight,
   IconCalendarEvent,
-  IconClock,
+  IconBook2,
   IconFolders,
   IconHome2,
   IconSchool,
   IconSparkles,
   IconShieldCheck,
-  IconUser,
+  IconVideo,
 } from '@tabler/icons-react'
 import GoogleAccountLink from '../../autenticacion/components/GoogleAccountLink.jsx'
 import ProfileAvatar from '../../autenticacion/components/ProfileAvatar.jsx'
 import PasswordChange from '../../autenticacion/components/PasswordChange.jsx'
-import { updateSpecialistProfile } from '../../../services/perfil.js'
+import {
+  fetchSpecialistTransferDetails,
+  updateSpecialistProfile,
+  updateSpecialistTransferDetails,
+} from '../../../services/perfil.js'
 import { normalizarTelefono, telefonoValido, formatTelefono, TELEFONO_MENSAJE } from '../../../services/telefono.js'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import ProfessionalAgenda from '../agenda/ProfessionalAgenda.jsx'
@@ -26,6 +30,7 @@ import CalendarioProfesional from '../inicio/CalendarioProfesional.jsx'
 import { fetchWorkshops } from '../../../services/talleres.js'
 import ForumNotifications from '../../../components/comunidad/ForumNotifications.jsx'
 import { agendaZone, listAppointments } from '../../../services/agenda.js'
+import { sharedDiaryCount } from '../../../services/diario.js'
 import ChatAssistant from '../../chatbot/ChatAssistant.jsx'
 import './professionalDarkMode.css'
 
@@ -36,9 +41,8 @@ const sections = [
   { name: 'Actividades', icon: IconSchool },
   { name: 'Comunidad', icon: IconShieldCheck },
   { name: 'Asistente', icon: IconSparkles },
-  { name: 'Perfil', icon: IconUser },
 ]
-const sectionNames = sections.map(item => item.name)
+const sectionNames = [...sections.map(item => item.name), 'Perfil']
 
 const eyebrowClass = 'text-xs font-semibold tracking-[0.11em] text-[#617223]'
 const cardClass = 'rounded-[26px] border border-[#ECE4E7] bg-white p-6'
@@ -85,6 +89,8 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
   const [chatMessages, setChatMessages] = useState([])
   const [agendaLoading, setAgendaLoading] = useState(true)
   const [agendaError, setAgendaError] = useState('')
+  const [diarioHoyTotal, setDiarioHoyTotal] = useState(null)
+  const [diarioHoyError, setDiarioHoyError] = useState(false)
   const zone = agendaZone()
   const [talleres, setTalleres] = useState(null)
   const [pendingReports, setPendingReports] = useState(null)
@@ -101,6 +107,10 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
   const [sobreError, setSobreError] = useState('')
   const [sobreErrorTelefono, setSobreErrorTelefono] = useState('')
   const [sobreOcupado, setSobreOcupado] = useState(false)
+  const [transferencia, setTransferencia] = useState(null)
+  const [transferenciaError, setTransferenciaError] = useState('')
+  const [transferenciaMensaje, setTransferenciaMensaje] = useState('')
+  const [transferenciaOcupada, setTransferenciaOcupada] = useState(false)
   const name = profile.nombre.split(' ')[0]
 
   const refreshAgenda = useCallback(async (quiet = false) => {
@@ -120,6 +130,48 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
   useEffect(() => {
     if (section === 'Inicio' || section === 'Agenda y Citas') refreshAgenda()
   }, [section, refreshAgenda])
+
+  useEffect(() => {
+    if (section !== 'Inicio' || profile.rol !== 'Nutrióloga') return
+    let vigente = true
+    const refreshDiaryCount = async () => {
+      const now = new Date()
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+      try {
+        const total = await sharedDiaryCount(token, { desde: today, hasta: today })
+        if (vigente) {
+          setDiarioHoyTotal(total)
+          setDiarioHoyError(false)
+        }
+      } catch {
+        if (vigente) setDiarioHoyError(true)
+      }
+    }
+    void refreshDiaryCount()
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') void refreshDiaryCount()
+    }, 60_000)
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void refreshDiaryCount()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      vigente = false
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [profile.rol, section, token])
+
+  useEffect(() => {
+    if (section !== 'Perfil' || profile.rol !== 'Nutrióloga') return
+    let vigente = true
+    setTransferencia(null)
+    setTransferenciaError('')
+    fetchSpecialistTransferDetails(token)
+      .then(data => { if (vigente) setTransferencia(data) })
+      .catch(failure => { if (vigente) setTransferenciaError(failure.message) })
+    return () => { vigente = false }
+  }, [profile.rol, section, token])
 
   const weekEnd = new Date(Date.now() + 7 * 86400000)
   const weekAppointments = citas.filter(cita => cita.estado !== 'cancelada' && new Date(cita.inicio_utc) >= new Date() && new Date(cita.inicio_utc) < weekEnd)
@@ -158,6 +210,23 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
       setSobreOcupado(false)
     }
   }
+  async function guardarTransferencia(event) {
+    event.preventDefault()
+    setTransferenciaError('')
+    setTransferenciaMensaje('')
+    setTransferenciaOcupada(true)
+    try {
+      const data = await updateSpecialistTransferDetails(token, transferencia)
+      setTransferencia(data)
+      setTransferenciaMensaje(data.cambio
+        ? 'Datos actualizados. Los pagos ya reservados conservan sus datos originales; los pagos nuevos usarán esta cuenta.'
+        : 'Tus datos de transferencia se guardaron.')
+    } catch (failure) {
+      setTransferenciaError(failure.message)
+    } finally {
+      setTransferenciaOcupada(false)
+    }
+  }
   return (
     <DashboardLayout token={token} avatarVersion={avatarVersion}
       contentClassName={profile.rol === 'Nutrióloga' ? 'professional-dark-theme' : ''}
@@ -172,6 +241,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
       active={section}
       onSelect={next => { if (next !== section) requestLeave(() => { setCommunityTab('Facebook'); setSectionDirect(next) }) }}
       profile={{ ...profile, tiene_avatar: avatarTiene ?? profile.tiene_avatar }}
+      onProfile={() => setSection('Perfil')}
       onLogout={onLogout}
     >
       {section === 'Inicio' && (
@@ -189,13 +259,25 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
               </button>
             </article>
             <article className={cardClass}>
-              <span className={cardIconClass} aria-hidden="true"><IconClock size={20} stroke={1.5} /></span>
-              <h2 className={cardTitleClass}>Citas preparando Meet</h2>
-              <strong className="mt-1 block text-[22px] text-[#40373C]">{agendaLoading ? 'Cargando…' : agendaError ? 'No disponible' : `${citas.filter(cita => cita.estado === 'preparando').length} citas`}</strong>
-              <p className="mt-2 text-sm leading-relaxed text-[#766C72]">Si el worker prepara el enlace, confirmará la cita; no requiere aprobación manual.</p>
-              <button className={actionClass} onClick={() => setSection('Agenda y Citas')}>
-                Revisar agenda <IconArrowRight size={16} aria-hidden="true" />
-              </button>
+              {profile.rol === 'Nutrióloga' ? <>
+                <span className={cardIconClass} aria-hidden="true"><IconBook2 size={20} stroke={1.5} /></span>
+                <h2 className={cardTitleClass}>Entradas del diario hoy</h2>
+                <strong className="mt-1 block text-[22px] text-[#40373C]">
+                  {diarioHoyError ? 'No disponible' : diarioHoyTotal === null ? 'Cargando…' : diarioHoyTotal === 0 ? 'Sin entradas hoy' : `${diarioHoyTotal} ${diarioHoyTotal === 1 ? 'entrada' : 'entradas'}`}
+                </strong>
+                <p className="mt-2 text-sm leading-relaxed text-[#766C72]">Revisa los registros que tus pacientes compartieron hoy</p>
+                <button className={actionClass} onClick={() => setSection('Pacientes')}>
+                  Ver pacientes <IconArrowRight size={16} aria-hidden="true" />
+                </button>
+              </> : <>
+                <span className={cardIconClass} aria-hidden="true"><IconVideo size={20} stroke={1.5} /></span>
+                <h2 className={cardTitleClass}>Citas Virtuales</h2>
+                <strong className="mt-1 block text-[22px] text-[#40373C]">{agendaLoading ? 'Cargando…' : agendaError ? 'No disponible' : `${citas.filter(cita => cita.estado === 'preparando').length} citas`}</strong>
+                <p className="mt-2 text-sm leading-relaxed text-[#766C72]">Conecta a distancia con tus pacientes</p>
+                <button className={actionClass} onClick={() => setSection('Agenda y Citas')}>
+                  Revisar agenda <IconArrowRight size={16} aria-hidden="true" />
+                </button>
+              </>}
             </article>
             <article className={cardClass}>
               <span className={cardIconClass} aria-hidden="true"><IconShieldCheck size={20} stroke={1.5} /></span>
@@ -301,6 +383,46 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
               Estos datos provienen de tu perfil autenticado. El nombre legal, la cédula profesional y el rol los gestiona tu equipo administrativo.
             </p>
           </section>
+          {profile.rol === 'Nutrióloga' && (
+            <section className={cardClass} aria-labelledby="transfer-profile-title">
+              <h2 id="transfer-profile-title" className="font-serif text-[24px] font-semibold text-[#581E4B]">
+                Datos para recibir transferencias
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-[#766C72]">
+                Esta misma cuenta se muestra en las instrucciones de pago de citas y actividades.
+              </p>
+              <div className="mt-4 rounded-2xl border border-[#E9D9B2] bg-[#FFF8E8] p-4 text-sm leading-relaxed text-[#594516]" role="note">
+                Si cambias la cuenta, las reservas de pago existentes conservan los datos con que se generaron.
+                Las nuevas reservas mostrarán la cuenta actualizada. Avisa a tus pacientes antes de realizar
+                transferencias que ya tengan pendientes.
+              </div>
+              {transferenciaError && <p role="alert" className="account-error mt-4">{transferenciaError}</p>}
+              {!transferencia && !transferenciaError && <p role="status" className="mt-4 text-sm text-muted">Cargando datos de transferencia…</p>}
+              {transferencia && <form className="mt-5" onSubmit={guardarTransferencia}>
+                <label className="account-label" htmlFor="professional-bank">Banco</label>
+                <input id="professional-bank" className="account-input" maxLength={100} value={transferencia.banco || ''}
+                  onChange={event => setTransferencia({ ...transferencia, banco: event.target.value })} />
+                <label className="account-label" htmlFor="professional-bank-holder">Titular de la cuenta</label>
+                <input id="professional-bank-holder" className="account-input" maxLength={120} value={transferencia.titular || ''}
+                  onChange={event => setTransferencia({ ...transferencia, titular: event.target.value })} />
+                <label className="account-label" htmlFor="professional-bank-clabe">CLABE interbancaria</label>
+                <input id="professional-bank-clabe" className="account-input" inputMode="numeric" autoComplete="off"
+                  maxLength={18} value={transferencia.clabe || ''}
+                  aria-describedby="professional-bank-clabe-hint"
+                  onChange={event => setTransferencia({ ...transferencia, clabe: event.target.value.replace(/\D/g, '').slice(0, 18) })} />
+                <p id="professional-bank-clabe-hint" className="mt-1 text-xs text-muted">Escribe los 18 dígitos, sin espacios.</p>
+                {!transferencia.completa && <p className="mt-3 text-sm text-amber-800">
+                  Completa banco, titular y CLABE para mostrar instrucciones de transferencia.
+                </p>}
+                <div className="account-danger-actions">
+                  <button type="submit" className="account-primary" disabled={transferenciaOcupada}>
+                    {transferenciaOcupada ? 'Guardando…' : 'Guardar datos de transferencia'}
+                  </button>
+                </div>
+                {transferenciaMensaje && <p role="status" className="account-status">{transferenciaMensaje}</p>}
+              </form>}
+            </section>
+          )}
           <section className={cardClass}>
             <h2 className="font-serif text-[24px] font-semibold text-[#581E4B]">Tu contraseña</h2>
             <PasswordChange token={token} debeCambiar={Boolean(profile.must_change_password)} sinContrasena={Boolean(profile.creada_con_google)} />
