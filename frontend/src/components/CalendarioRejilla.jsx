@@ -11,13 +11,13 @@ export const dotSesion = 'bg-[#375B94]'
 export const dotFicha = 'bg-[#8E6BC2]'
 export const dotActividad = 'bg-[#A56A2A]'
 export const dotDisponibilidad = 'bg-[#5E9B84]'
-export const dotPendiente = 'bg-[#A02C41]'
+export const dotPendiente = 'bg-[#B87C0B]'
 export const dayFill = color => ({
-  'bg-salvia-600': '#C7DD8B',
-  'bg-lila-200': '#D8B9EE', 'bg-lila-700': '#8E6BC2',
-  [dotSesion]: '#B4D2F4', [dotFicha]: '#D4C2EA',
-  [dotActividad]: '#E8C99A', [dotDisponibilidad]: '#95CCBB',
-  [dotPendiente]: '#EFACB8',
+  'bg-salvia-600': '#6F8C35',
+  'bg-lila-200': '#9860B5', 'bg-lila-700': '#8E6BC2',
+  [dotSesion]: '#3979BA', [dotFicha]: '#9860B5',
+  [dotActividad]: '#B87521', [dotDisponibilidad]: '#278574',
+  [dotPendiente]: '#B87C0B',
 })[color] || '#DFD9DF'
 
 const colorPorCategoria = {
@@ -77,7 +77,7 @@ export default function CalendarioRejilla({
             {date.getDate()}
           </span>
           {barras.length > 0 && <span className="flex w-full flex-col gap-[3px] px-1.5" aria-hidden="true">
-            {visibles.map((color, posicion) => <i key={posicion} className="block h-1 w-full rounded-full"
+            {visibles.map((color, posicion) => <i key={posicion} className="block h-1.5 w-full rounded-full"
               style={{ backgroundColor: dayFill(color) }} />)}
             {resto > 0 && <span className="text-center text-[10px] font-semibold leading-none text-muted dark:text-[#a89ca2]">+{resto}</span>}
           </span>}
