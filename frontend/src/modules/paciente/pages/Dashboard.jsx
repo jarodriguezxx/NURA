@@ -15,7 +15,6 @@ import { useUnsavedChanges } from '../../../components/UnsavedChanges.jsx'
 import { readDashboardSection, writeDashboardSection, replaceDashboardSection } from '../../../services/dashboardSection.js'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import ForumNotifications from '../../../components/comunidad/ForumNotifications.jsx'
-import { pill as pillClass } from '../../../components/ui.js'
 import PatientAgenda from '../agenda/PatientAgenda.jsx'
 import CommunityFeed from '../comunidad/CommunityFeed.jsx'
 import DiarySection from '../diario/DiarySection.jsx'
@@ -79,20 +78,7 @@ function DiaryHome({ entries, total, onRegister, onHistory }) {
 
   return (
     <>
-      <section className="relative overflow-hidden rounded-[30px] bg-[#F1ECEF] p-6 sm:p-8">
-        <div className="relative z-10 max-w-2xl">
-          <span className={pillClass}>Mi diario</span>
-          <h2 className="mt-4 font-serif text-3xl font-semibold leading-tight text-[#581E4B] sm:text-4xl">
-            Escuchar mi día, un momento a la vez.
-          </h2>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-[#6F636B]">
-            Registra cómo te sientes antes, durante y después de comer. Sin conteos, sin juicios: solo la amabilidad de observarte.
-          </p>
-        </div>
-        <IconHeart size={160} stroke={1} className="pointer-events-none absolute -bottom-6 -right-6 text-[#7A426E]/10" aria-hidden />
-      </section>
-
-      <div className="mt-5 grid gap-5 md:grid-cols-2">
+      <div className="grid gap-5 md:grid-cols-2">
         <article className={cardClass}>
           <span className={cardIconClass} aria-hidden="true"><IconHeart size={20} stroke={1.5} /></span>
           <h3 className={cardTitleClass}>Registrar un momento</h3>
