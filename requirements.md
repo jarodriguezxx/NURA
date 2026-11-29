@@ -316,6 +316,8 @@ las actividades cerradas; no se borra ni se cambia ninguna inscripción.
 - En los pendientes del Inicio de la paciente se conserva clicable solo el título; se
   quita el botón inferior («Registrar un momento» / «Ver en Agenda») que repetía el
   mismo destino. El botón general «Ver en Agenda» del pie del calendario se mantiene.
-- El Inicio de la profesional habla de «actividades» en lugar de «cursos»: etiqueta
-  «TUS ACTIVIDADES», conteo «n actividad/actividades para administrar», botón
-  «Administrar actividades», nota de PostgreSQL y descripción del calendario.
+- En el Inicio de la nutrióloga, las palabras «curso/cursos» se sustituyen por
+  «actividad/actividades» en la tarjeta de administración, la nota de PostgreSQL y la
+  descripción del calendario; no cambian los nombres de tipos (Curso, Taller, Evento,
+  Conferencia) ni las pantallas de Actividades.
+

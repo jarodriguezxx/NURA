@@ -128,8 +128,8 @@ de clics del Inicio profesional con los del Inicio de la paciente.
   `ProfessionalAgenda` con los identificadores abiertos desde el calendario.
 - [x] Ampliar el navegador profesional para clics, detalle con enlace y subformulario;
   verificar lint, build, Node, navegador y los tres smoke tests.
+- [x] Renombrar a «actividades» los textos de «cursos» del Inicio de la nutrióloga
+  (tarjeta, nota de PostgreSQL y descripción del calendario), sin tocar los tipos.
 - [x] Quitar el enlace duplicado de las tarjetas de pendientes del Inicio de la paciente:
   solo el título sigue abriendo su destino; el pie del calendario conserva «Ver en Agenda».
-- [x] Renombrar a «actividades» los textos de «cursos» en el Inicio de la nutrióloga
-  (tarjeta, conteo, botón, nota y descripción del calendario).
 - [x] Actualizar README, requirements y memorias sin añadir secretos ni datos personales.

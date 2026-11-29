@@ -142,12 +142,12 @@ async function run() {
     const calendario = page.getByRole('region', { name: 'Tu calendario' })
     const detalle = calendario.getByRole('complementary', { name: 'Detalle del día seleccionado' })
 
-    // 1. El Inicio habla de actividades y el calendario aparece con su leyenda propia.
+    // 1. El calendario aparece al final de Inicio, con su leyenda propia.
     await calendario.waitFor()
     await page.getByText('TUS ACTIVIDADES', { exact: true }).waitFor()
     await page.getByRole('button', { name: 'Administrar actividades', exact: true }).waitFor()
-    assert.equal(await page.getByText('TUS CURSOS', { exact: true }).count(), 0, 'sin «TUS CURSOS» en el Inicio')
-    await calendario.getByText(/sesiones de tus actividades/).waitFor()
+    assert.equal(await page.getByText('TUS CURSOS', { exact: true }).count(), 0, 'el Inicio ya no dice TUS CURSOS')
+    await calendario.getByText('Tus citas, sesiones de tus actividades y pendientes en un solo lugar.', { exact: true }).waitFor()
     const leyenda = calendario.getByRole('list', { name: 'Leyenda', exact: true })
     await leyenda.getByText('Cita por aceptar', { exact: true }).waitFor()
     await leyenda.getByText('Cita agendada', { exact: true }).waitFor()
@@ -164,7 +164,7 @@ async function run() {
     await celdaHoy.click()
     await detalle.getByText('1 solicitud de taller por revisar', { exact: true }).waitFor()
 
-    // 3. «Ver en Actividades» cambia a la sección de actividades y vuelve al Inicio.
+    // 3. «Ver en Actividades» cambia a la sección de cursos y vuelve al Inicio.
     await detalle.getByRole('button', { name: 'Ver en Actividades', exact: false }).click()
     await page.getByText('Publica actividades y revisa sus solicitudes de ingreso.').waitFor()
     await menu.getByRole('button', { name: 'Inicio', exact: true }).click()
