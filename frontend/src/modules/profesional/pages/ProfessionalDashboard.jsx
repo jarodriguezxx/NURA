@@ -4,7 +4,6 @@ import {
   IconFolders,
   IconHome2,
   IconSchool,
-  IconSparkles,
   IconShieldCheck,
 } from '@tabler/icons-react'
 import GoogleAccountLink from '../../autenticacion/components/GoogleAccountLink.jsx'
@@ -27,7 +26,6 @@ import CalendarioProfesional from '../inicio/CalendarioProfesional.jsx'
 import { fetchWorkshops } from '../../../services/talleres.js'
 import ForumNotifications from '../../../components/comunidad/ForumNotifications.jsx'
 import { agendaZone, listAppointments } from '../../../services/agenda.js'
-import ChatAssistant from '../../chatbot/ChatAssistant.jsx'
 import './professionalDarkMode.css'
 import FloatingAssistant from '../../chatbot/FloatingAssistant.jsx'
 

@@ -208,7 +208,7 @@ def resumen_pacientes(cuenta, texto, contexto=None):
     Nunca incluye expedientes, notas, teléfono ni correo de pacientes.
     """
     if normalizar(str(cuenta['tipo']).strip()) != 'nutriologa' or nutritionist()['id'] != cuenta['id_usuario']:
-        return 'La consulta de pacientes está disponible únicamente para la nutrióloga autorizada.', False
+        return Resultado('La consulta de pacientes está disponible únicamente para la nutrióloga autorizada.', False)
     quiere_numero = bool(PALABRAS_NUMERO & set(re.findall(r"[a-z]+", texto)))
     with connection() as conn:
         activa = conn.execute(

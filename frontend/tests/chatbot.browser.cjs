@@ -29,13 +29,8 @@ try{for(const role of ['Paciente','Nutrióloga','Psicóloga'])for(const width of
  })
  await page.goto(WEB+'/iniciar-sesion')
  await page.locator('#login-correo').fill('fixture@example.com');await page.locator('#login-password').fill('fixture-password');await page.locator('button[type=submit]').click()
- const assistantButton=page.getByRole('button',{name:'Asistente',exact:true})
- // Patient mobile uses the More menu for secondary sections; professional mobile can scroll its navigation.
- if(!await assistantButton.isVisible()){
-  const more=page.getByRole('button',{name:/Más/});if(await more.count())await more.first().click()
- }
- await assistantButton.click()
- const chat=page.getByRole('region',{name:'Asistente NURA',exact:true})
+ await page.getByRole('button',{name:'Abrir el Asistente NURA',exact:true}).click()
+ const chat=page.getByRole('dialog',{name:'Asistente NURA',exact:true})
  await chat.waitFor()
  if(role==='Psicóloga')assert.equal(await chat.getByRole('button',{name:'¿Cuántos pacientes tengo asignados?',exact:true}).count(),0)
  await chat.getByLabel('Escribe tu pregunta',{exact:true}).fill('Qué cursos hay disponibles')

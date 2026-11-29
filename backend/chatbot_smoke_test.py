@@ -62,7 +62,8 @@ class ChatbotTest(unittest.TestCase):
     def test_catalogue_only_published_and_real_cupo(self):
         r=self.ask('¿Qué cursos hay disponibles?');self.assertEqual(r.status_code,200,r.text)
         self.assertEqual(r.headers['cache-control'],'no-store')
-        self.assertIn('Curso visible',r.json()['respuesta']);self.assertIn('4 lugares',r.json()['respuesta']);self.assertIn('$150 MXN',r.json()['respuesta'])
+        contenido=json.dumps(r.json(),ensure_ascii=False)
+        self.assertIn('Curso visible',contenido);self.assertIn('4 lugares',contenido);self.assertIn('$150 MXN',contenido)
         for hidden in ['Curso secreto','Curso pasado','carpeta_drive','enlace']:self.assertNotIn(hidden,r.json()['respuesta'])
 
     def test_specialists_active_only(self):
