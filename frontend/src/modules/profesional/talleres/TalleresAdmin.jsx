@@ -46,7 +46,7 @@ export default function TalleresAdmin({ token, tipoInicial = '', vacio = 'Aún n
   const [aviso, setAviso] = useState('')
   const [q, setQ] = useState('')
   const [estado, setEstado] = useState('')
-  const tipo = tipoInicial
+  const [tipo, setTipo] = useState(tipoInicial)
   const [form, setForm] = useState(null) // { taller: null para crear }
   const [abierto, setAbierto] = useState(idInicial)
   const [recargar, setRecargar] = useState(0) // bumped on return so the list refetches
@@ -109,6 +109,13 @@ export default function TalleresAdmin({ token, tipoInicial = '', vacio = 'Aún n
               <input id="taller-buscar" value={q} onChange={event => setQ(event.target.value)}
                 className={input + ' pl-9 sm:w-64'} placeholder="Nombre o descripción" />
             </span>
+          </div>
+          <div>
+            <label className={label} htmlFor="taller-tipo">Tipo</label>
+            <select id="taller-tipo" value={tipo} onChange={event => setTipo(event.target.value)} className={input + ' sm:w-44'}>
+              <option value="">Todos los tipos</option>
+              <option>Curso</option><option>Taller</option><option>Evento</option><option>Conferencia</option>
+            </select>
           </div>
           <div>
             <label className={label} htmlFor="taller-filtro">Estado</label>

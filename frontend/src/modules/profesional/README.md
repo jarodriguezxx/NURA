@@ -6,9 +6,9 @@ interdisciplinario (ver `contexto-proyecto-nura.md` §4.B y RF-12…RF-14).
 
 - Pantalla: `pages/ProfessionalDashboard.jsx` — sidebar de 6 opciones: Inicio, Agenda y Citas,
   Pacientes y expedientes, Actividades, Comunidad y Perfil.
-- Actividades: `talleres/GestionTalleres.jsx` abre las pestañas por tipo (Todas, Cursos, Talleres,
-  Eventos y Conferencias) sobre la lista real de `talleres/TalleresAdmin.jsx`
-  (`GET/POST /api/v1/workshops`); `TallerDetalle.jsx` resuelve las solicitudes de ingreso
+- Actividades: `talleres/GestionTalleres.jsx` envuelve la lista real de `talleres/TalleresAdmin.jsx`
+  (`GET/POST /api/v1/workshops`), que filtra por tipo (Todos, Curso, Taller, Evento y Conferencia),
+  estado y búsqueda; `TallerDetalle.jsx` resuelve las solicitudes de ingreso
   (aceptar con cupo / rechazar; la inscripción manual con `BuscarPaciente.jsx` se retiró),
   administra las fichas del curso —nueve tipos con su `vista_previa`, botón "Ver vista previa"
   y ciclo de vida (crear, editar, habilitar/deshabilitar, eliminar)— con el dropzone solo en
