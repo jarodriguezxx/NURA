@@ -413,7 +413,7 @@ export default function Dashboard({ profile, onLogout, token }) {
   }
 
   return (
-    <DashboardLayout
+    <DashboardLayout assistant
       token={token}
       avatarVersion={avatarVersion}
       notifications={<ForumNotifications token={token} />}

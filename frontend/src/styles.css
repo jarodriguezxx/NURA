@@ -349,3 +349,12 @@ main:focus:not(:focus-visible), h1[tabindex="-1"]:focus:not(:focus-visible), #di
   .dashboard-wordmark { font-size: 22px; }
   .dashboard-wordmark small { font-size: 8px; }
 }
+
+/* En móvil el asistente vive en la cabecera, sin invadir contenido ni navegación. */
+@media (max-width: 400px) {
+  .dashboard-has-assistant { gap: 8px; padding-inline: 16px; }
+  .dashboard-has-assistant .dashboard-brand { gap: 6px; }
+  .dashboard-has-assistant .dashboard-brand > :first-child { width: 28px; height: 36px; }
+  .dashboard-has-assistant .dashboard-wordmark { font-size: 18px; }
+  .dashboard-has-assistant .dashboard-wordmark small { font-size: 7px; }
+}

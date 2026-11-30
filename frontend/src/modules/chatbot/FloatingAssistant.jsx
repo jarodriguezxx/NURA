@@ -4,7 +4,7 @@ import { IconSparkles } from '@tabler/icons-react'
 import ChatAssistant from './ChatAssistant.jsx'
 import { EVENTO_ABRIR_ASISTENTE } from './abrirAsistente.js'
 
-// Burbuja flotante del Asistente NURA.
+// Asistente: acceso en cabecera móvil y burbuja movible en escritorio.
 //  - Se mantiene en pantalla en todas las pestañas: se dibuja al nivel del panel, no dentro de una pestaña.
 //  - Se arrastra con el dedo o el mouse (y con las flechas del teclado cuando tiene el foco).
 //  - Al tocarla se abre el chat justo donde está la burbuja; «Minimizar» (o Esc) la devuelve a su lugar.
@@ -48,7 +48,7 @@ function posicionInicial() {
 function geometriaPanel(burbuja) {
   const ancho = window.innerWidth
   const alto = window.innerHeight
-  const movil = ancho < 480
+  const movil = ancho < 768
   const anchoPanel = movil ? ancho - 2 * MARGEN : Math.min(ANCHO_PANEL, ancho - 2 * MARGEN)
   const altoPanel = Math.min(ALTO_PANEL, alto - 2 * MARGEN)
   const haciaIzquierda = burbuja.x + BURBUJA / 2 > ancho / 2
@@ -63,6 +63,7 @@ function geometriaPanel(burbuja) {
 
 export default function FloatingAssistant({ profile, token, messages, onMessages, destinos, onNavigate }) {
   const [abierto, setAbierto] = useState(false)
+  const [movil, setMovil] = useState(() => window.innerWidth < 768)
   const [visible, setVisible] = useState(false)       // para animar el crecimiento del panel
   const [arrastrando, setArrastrando] = useState(false)
   const [posicion, setPosicion] = useState(posicionInicial)
@@ -81,6 +82,7 @@ export default function FloatingAssistant({ profile, token, messages, onMessages
   // Si la ventana se hace más chica, la burbuja no puede quedar fuera de la pantalla.
   useEffect(() => {
     function alCambiarTamano() {
+      setMovil(window.innerWidth < 768)
       fijarPosicion(dentroDeLaVentana(posicionRef.current))
       setVentana(valor => valor + 1)
     }
@@ -105,7 +107,10 @@ export default function FloatingAssistant({ profile, token, messages, onMessages
   // Al minimizar, el foco vuelve a la burbuja (no al iniciar la página).
   useEffect(() => {
     if (primeraVez.current) { primeraVez.current = false; return }
-    if (!abierto) botonRef.current?.focus()
+    if (!abierto) {
+      const boton = window.innerWidth < 768 ? document.getElementById('dashboard-mobile-assistant') : botonRef.current
+      boton?.focus({ preventScroll: true })
+    }
   }, [abierto])
 
   function alPresionar(evento) {
@@ -168,7 +173,7 @@ export default function FloatingAssistant({ profile, token, messages, onMessages
 
   return createPortal(
     <>
-      {!abierto && (
+      {!abierto && !movil && (
         <button ref={botonRef} type="button" onClick={alHacerClick} onKeyDown={alPresionarTecla}
           onPointerDown={alPresionar} onPointerMove={alMover} onPointerUp={terminarGesto} onPointerCancel={terminarGesto}
           aria-label="Abrir el Asistente NURA" aria-describedby="asistente-ayuda-mover"
@@ -180,9 +185,9 @@ export default function FloatingAssistant({ profile, token, messages, onMessages
           <IconSparkles size={28} stroke={1.6} aria-hidden="true" />
         </button>
       )}
-      <span id="asistente-ayuda-mover" className="sr-only">
+      {!movil && <span id="asistente-ayuda-mover" className="sr-only">
         Puedes mover la burbuja con las flechas del teclado o arrastrándola.
-      </span>
+      </span>}
 
       {abierto && (
         <div role="dialog" aria-label="Asistente NURA"

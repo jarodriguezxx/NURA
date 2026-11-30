@@ -268,7 +268,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
     }
   }
   return (
-    <DashboardLayout token={token} avatarVersion={avatarVersion}
+    <DashboardLayout assistant token={token} avatarVersion={avatarVersion}
       contentClassName={profile.rol === 'Nutrióloga' ? 'professional-dark-theme' : ''}
       notifications={<ForumNotifications token={token} canModerate={profile.rol === 'Nutrióloga'}
         onModerationCount={setPendingReports} onModerationError={setModerationError}

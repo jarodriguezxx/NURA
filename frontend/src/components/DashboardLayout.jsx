@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import BrandLogo from './BrandLogo.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
+import { IconSparkles } from '@tabler/icons-react'
+import { abrirAsistente } from '../modules/chatbot/abrirAsistente.js'
 import { fetchAvatarUrl } from '../services/perfil.js'
 
 
@@ -14,7 +16,7 @@ function BellIcon() {
   )
 }
 
-export default function DashboardLayout({ subtitle, tag, sections, active, onSelect, profile, onProfile, onLogout, token, avatarVersion = 0, status, title, headerActions, notifications, contentClassName = '', children }) {
+export default function DashboardLayout({ subtitle, tag, sections, active, onSelect, profile, onProfile, onLogout, token, avatarVersion = 0, status, title, headerActions, notifications, assistant = false, contentClassName = '', children }) {
   const heading = useRef(null)
   const previousSection = useRef(active)
   const menuRef = useRef(null)
@@ -67,7 +69,7 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
     <div className="nura-app flex flex-col">
       {/* Barra superior */}
       <header className="sticky top-0 z-30 border-b border-white/60 bg-white/55 backdrop-blur-xl dark:border-white/10 dark:bg-[#1c1820]/60">
-        <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center justify-between gap-4 px-5 lg:h-[72px] lg:px-10">
+        <div className={`mx-auto flex h-16 w-full max-w-[1280px] items-center justify-between gap-4 px-5 lg:h-[72px] lg:px-10 ${assistant ? 'dashboard-has-assistant' : ''}`}>
           <div className="dashboard-brand flex shrink-0 items-center gap-2.5">
             <BrandLogo className="h-10 w-9" decorative />
             <span className="brand-wordmark dashboard-wordmark text-ink dark:text-[#f1e6ee]">Flor de higo<small>Florece desde tu interior</small></span>
@@ -96,7 +98,13 @@ export default function DashboardLayout({ subtitle, tag, sections, active, onSel
             </ul>
           </nav>
 
-          <div className="flex items-center gap-2" ref={menuRef}>
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2" ref={menuRef}>
+            {assistant && <button id="dashboard-mobile-assistant" type="button"
+              aria-label="Abrir el Asistente NURA" aria-haspopup="dialog" title="Asistente"
+              onClick={abrirAsistente}
+              className="grid size-10 shrink-0 place-items-center rounded-full bg-lila-100 text-lila-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lila-700 dark:bg-[#3a2f4d] dark:text-[#e6d9f7] md:hidden">
+              <IconSparkles size={22} stroke={1.7} aria-hidden="true" />
+            </button>}
             {notifications || <button
               type="button"
               aria-label="Notificaciones"
