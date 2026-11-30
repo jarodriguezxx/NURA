@@ -33,6 +33,7 @@
 - 27 nov: Perfil bancario guarda una whitelist (`banco`, `titular`, `clabe`); la respuesta GET también trae `actualizada_en`/`completa`, que Pydantic rechaza si se reenvían. Ver `test:perfil-transferencia`.
 - 24-25 nov, Comunidad: Foro/Facebook compactos, moderación y etiquetas; tema compartido, paleta oscura acotada y encabezado paciente intacto. Sin cambios de base en las últimas mejoras. Ver docs/comunidad/publicacion-develop-20261124/ y docs/comunidad/contraste-20261124/.
 ## Estado actual
+- 30 nov: por corrección del usuario se conservan/restauran las tres tarjetas de Inicio profesional (citas próximas, diario y Foro), con sus consultas y enlaces originales; los colores diferenciados y panel móvil de notificaciones siguen vigentes.
 - 30 nov: notificaciones móviles con márgenes de 12px, altura limitada y scroll interno; cierre/Escape conservan foco. Retirados los tres resúmenes de Inicio profesional y consulta exclusiva de diario. Calendario compartido: por aceptar amarillo, agendada verde, fechas naranja rojizo, pendientes ocre. Edge 320/390/600/1440 claro/oscuro PASS; lint/build/smoke PASS. Ver docs/notificaciones-movil/.
 - 29 nov: revisión de chatbotv2 fa5897c para publicación; corregida respuesta Resultado de especialista no autorizada. 9 chatbot, smoke/cloud, 60 Node y Edge 3 roles en móvil/escritorio PASS; sin migraciones ni activación de IA. Ver docs/publicacion-asistente-20261129/.
 - 24 nov: conexion individual Google Calendar preparada (OAuth WEB/PKCE/cookie, token cifrado, calendar.app.created, calendario secundario y sync idempotente). Botones conectar/sincronizar/desconectar y Apple webcal. 17 pruebas aisladas, smoke/cloud y navegador 390/1440 PASS. Cliente web validado, 028 local/Neon y secretos Produccion preparados; publicada y APIs/navegador verificados; consentimiento real individual pendiente. Ver docs/calendario-google/operacion.md.
@@ -63,4 +64,3 @@
 - No presentar una cita pendiente como confirmada ni un retiro de Meet como finalizado si requiere verificación.
 - No editar cambios paralelos del backend al trabajar en la agenda.
 - En `TallerDetalle.jsx` la bandera `cerrado` (taller Cerrado) oculta controles de escritura; el backend también lo rechaza con 409. No volver a mostrar el borrado de fichas en cerrado. `FichaRow` recibe props sueltas (`titulo`, `tipo`, `nombre`): envolver la ficha en un objeto causaba `Cannot read properties of undefined (reading 'titulo')`; mantener `renderFicha(ficha, posicion)`.
-
