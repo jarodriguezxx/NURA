@@ -172,7 +172,10 @@ async function run() {
     // Modo aislado: autenticar la interfaz sin depender de cuentas demo locales.
     // No se emite un JWT valido ni se consulta informacion de personas.
     if (process.env.NURA_MOCK_AUTH === '1') {
-      await page.route(API + '/login', r => r.fulfill(json({ access_token: 'fixture-calendario-no-real', expires_in: 3600 })))
+      let signedIn = false
+      await page.route(API + '/session/restore', r => r.fulfill(signedIn ? json({ access_token: 'fixture-calendario-no-real', expires_in: 3600 }) : { ...json({ detail: 'Sin sesión ficticia' }), status: 401 }))
+      await page.route(API + '/session/touch', r => r.fulfill(json({ access_token: 'fixture-calendario-no-real', expires_in: 3600 })))
+      await page.route(API + '/login', r => { signedIn = true; return r.fulfill(json({ access_token: 'fixture-calendario-no-real', expires_in: 3600 })) })
       await page.route(API + '/perfil', r => r.fulfill(json({ nombre: 'Cuenta de prueba', correo: 'prueba@example.com', rol: 'Paciente' })))
       await page.route(API + '/health', r => r.fulfill(json({ status: 'ok', backend: 'FastAPI' })))
       await page.route(API + '/auth/google/config', r => r.fulfill(json({ enabled: false })))

@@ -618,9 +618,16 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
               : <AppointmentFacts appointment={item} />}
             <button type="button" className="agenda-primary agenda-full" onClick={() => { dayPanel.hide(); onDialog({ kind: 'details', id: item.id_cita }) }}>Ver detalles</button>
           </article>) : null}
-          {selectedAvailable > 0 && <p className="mt-3 text-sm font-semibold text-[#53651C]">
-            {selectedAvailable} {selectedAvailable === 1 ? 'horario disponible' : 'horarios disponibles'}
-          </p>}
+          {selectedAvailable > 0 && <div className="mt-3">
+            <p className="text-sm font-semibold text-[#53651C]">
+              {selectedAvailable} {selectedAvailable === 1 ? 'horario disponible' : 'horarios disponibles'}
+            </p>
+            {dayPanel.mobile && selectedDate >= today && !error && <button type="button"
+              className="agenda-primary agenda-full mt-3"
+              onClick={() => { dayPanel.hide(); onDialog({ kind: 'book' }) }}>
+              Agendar cita <IconArrowRight size={17} aria-hidden="true" />
+            </button>}
+          </div>}
           {dayTasks.length > 0 && <section aria-label="Pendientes del día" className="mt-4 space-y-3">
             <h3 className="ui-heading font-semibold">Pendientes</h3>
             {dayTasks.map(item => <article key={`${item.tipo}-${item.id_cita || item.id}`} className="rounded-xl border border-line p-3">
