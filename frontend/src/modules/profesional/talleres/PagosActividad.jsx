@@ -8,7 +8,9 @@ import { revisarPago, rutaComprobante } from '../../../services/actividades.js'
 
 export default function PagosActividad({ token, tallerId, reservas, onCambio }) {
   const [seleccion, setSeleccion] = useState(null)
-  const comprobantes = reservas.filter(pago => pago.estado_pago === 'Pago en revisión' && pago.puede_revisar)
+  // También aparecen las inscripciones aceptadas automáticamente: su comprobante
+  // sigue en revisión aunque la etiqueta de la inscripción ya diga «Aceptada».
+  const comprobantes = reservas.filter(pago => pago.comprobante_pendiente && pago.puede_revisar)
   const pago = comprobantes.find(item => item.id === seleccion) || comprobantes[0]
 
   return (

@@ -97,12 +97,27 @@ export function franjaChanges(franjas) {
     }))
 }
 
-// Solicitudes de inscripción a nuestros talleres: el listado solo trae un conteo
-// sin fecha, así que se muestran como pendiente del día de hoy.
-export function workshopRequests(talleres, today) {
-  const total = (talleres || [])
+// Solicitudes de ingreso a actividades que esperan respuesta de la profesional.
+// Las actividades cerradas no cuentan: ya no admiten nuevas decisiones.
+export function pendingWorkshopRequests(talleres) {
+  return (talleres || [])
     .filter(taller => taller?.estado !== 'Cerrado')
     .reduce((suma, taller) => suma + (Number(taller.solicitudes) || 0), 0)
+}
+
+// El listado trae un conteo sin fecha, así que se muestran como pendiente del día de hoy.
+export function workshopRequests(talleres, today) {
+  const total = pendingWorkshopRequests(talleres)
   if (!total || !today) return []
   return [{ tipo: 'taller', fecha: today, cantidad: total }]
+}
+
+// Comprobantes de pago de actividades por revisar (manuales y automáticos): el
+// listado solo trae un conteo sin fecha, así que viven en el día de hoy y abren
+// Actividades, donde sí se ve cada comprobante.
+export function workshopPaymentReviews(talleres, today) {
+  const total = (talleres || [])
+    .reduce((suma, taller) => suma + (Number(taller?.comprobantes_pendientes) || 0), 0)
+  if (!total || !today) return []
+  return [{ tipo: 'pago_taller', fecha: today, cantidad: total }]
 }

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { avisoReservaPago, fechaHoraPago } from '../src/components/plazoPagoActividad.js'
+import { avisoReservaPago, fechaHoraPago, fechaPagoDia } from '../src/components/plazoPagoActividad.js'
 
 test('el cierre a medianoche usa Mazatlán aunque el dispositivo esté en otra zona', () => {
   const anterior = process.env.TZ
@@ -26,6 +26,16 @@ test('una reserva antigua sin apertura muestra su vencimiento exacto', () => {
   const aviso = avisoReservaPago('Paciente de prueba', { reserva_pago_hasta: '2026-12-03T17:21:00Z' })
   assert.match(aviso, /antes del 3 dic 2026, 10:21 a\.m\./)
   assert.doesNotMatch(aviso, /Inicio de pagos/)
+})
+
+test('las fechas configuradas conservan el día aunque el dispositivo esté en otra zona', () => {
+  const anterior = process.env.TZ
+  try {
+    process.env.TZ = 'Pacific/Kiritimati'
+    assert.match(fechaPagoDia('2026-11-29'), /29 de noviembre de 2026/)
+  } finally { if (anterior === undefined) delete process.env.TZ; else process.env.TZ = anterior }
+  assert.equal(fechaPagoDia(''), '')
+  assert.equal(fechaPagoDia('no-fecha'), '')
 })
 
 test('una fecha ausente o inválida no inventa un plazo ni muestra Invalid Date', () => {

@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
+  IconArrowRight,
   IconCalendarEvent,
+  IconBook2,
   IconFolders,
   IconHome2,
   IconSchool,
   IconShieldCheck,
+  IconVideo,
 } from '@tabler/icons-react'
 import GoogleAccountLink from '../../autenticacion/components/GoogleAccountLink.jsx'
 import ProfileAvatar from '../../autenticacion/components/ProfileAvatar.jsx'
@@ -23,9 +26,11 @@ import { readDashboardSection, writeDashboardSection, replaceDashboardSection } 
 import GestionTalleres from '../talleres/GestionTalleres.jsx'
 import ComunidadProfesional from '../gestion/ComunidadProfesional.jsx'
 import CalendarioProfesional from '../inicio/CalendarioProfesional.jsx'
+import { pendingWorkshopRequests } from '../inicio/inicioModelPro.js'
 import { fetchWorkshops } from '../../../services/talleres.js'
 import ForumNotifications from '../../../components/comunidad/ForumNotifications.jsx'
 import { agendaZone, listAppointments } from '../../../services/agenda.js'
+import { sharedDiaryCount } from '../../../services/diario.js'
 import './professionalDarkMode.css'
 import FloatingAssistant from '../../chatbot/FloatingAssistant.jsx'
 
@@ -38,7 +43,11 @@ const sections = [
 ]
 const sectionNames = [...sections.map(item => item.name), 'Perfil']
 
+const eyebrowClass = 'text-xs font-semibold tracking-[0.11em] text-[#617223]'
 const cardClass = 'rounded-[26px] border border-[#ECE4E7] bg-white p-6'
+const cardIconClass = 'flex size-11 items-center justify-center rounded-[14px] bg-[#ECEFDF] text-[#617223]'
+const cardTitleClass = 'mt-5 font-serif text-[19px] font-bold leading-[1.25] text-[#40373C]'
+const actionClass = 'inline-flex items-center gap-2 pt-3 text-[13px] font-semibold text-[#581E4B] hover:underline'
 const demoNoteClass = 'mt-5 text-[11px] leading-relaxed text-[#766C72]'
 const footerClass = 'mt-7 text-center text-xs text-[#796B77]'
 const noteLabelClass = 'text-[10px] font-semibold tracking-[0.12em] text-[#617223]'
@@ -99,8 +108,12 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
   const [chatMessages, setChatMessages] = useState([])
   const [agendaLoading, setAgendaLoading] = useState(true)
   const [agendaError, setAgendaError] = useState('')
+  const [diarioHoyTotal, setDiarioHoyTotal] = useState(null)
+  const [diarioHoyError, setDiarioHoyError] = useState(false)
   const zone = agendaZone()
   const [talleres, setTalleres] = useState(null)
+  const [pendingReports, setPendingReports] = useState(null)
+  const [moderationError, setModerationError] = useState('')
   const [communityTab, setCommunityTab] = useState('Facebook')
   const [avatarTiene, setAvatarTiene] = useState(null)
   const [avatarVersion, setAvatarVersion] = useState(0)
@@ -138,6 +151,37 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
   }, [section, refreshAgenda])
 
   useEffect(() => {
+    if (section !== 'Inicio' || profile.rol !== 'Nutrióloga') return
+    let vigente = true
+    const refreshDiaryCount = async () => {
+      const now = new Date()
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+      try {
+        const total = await sharedDiaryCount(token, { desde: today, hasta: today })
+        if (vigente) {
+          setDiarioHoyTotal(total)
+          setDiarioHoyError(false)
+        }
+      } catch {
+        if (vigente) setDiarioHoyError(true)
+      }
+    }
+    void refreshDiaryCount()
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') void refreshDiaryCount()
+    }, 60_000)
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void refreshDiaryCount()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      vigente = false
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [profile.rol, section, token])
+
+  useEffect(() => {
     if (section !== 'Perfil' || profile.rol !== 'Nutrióloga') return
     let vigente = true
     setTransferencia(null)
@@ -148,6 +192,9 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
     return () => { vigente = false }
   }, [profile.rol, section, token])
 
+  const weekEnd = new Date(Date.now() + 7 * 86400000)
+  const weekAppointments = citas.filter(cita => cita.estado !== 'cancelada' && new Date(cita.inicio_utc) >= new Date() && new Date(cita.inicio_utc) < weekEnd)
+  const solicitudesPendientes = pendingWorkshopRequests(talleres)
 
   useEffect(() => {
     if (profile.must_change_password) setSection('Perfil')
@@ -155,11 +202,31 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
 
   useEffect(() => {
     let vigente = true
-    fetchWorkshops(token)
-      .then(lista => { if (vigente) setTalleres(lista) })
-      .catch(() => { if (vigente) setTalleres([]) })
-    return () => { vigente = false }
-  }, [token])
+    const cargar = async (silencioso = false) => {
+      try {
+        const lista = await fetchWorkshops(token)
+        if (vigente) setTalleres(lista)
+      } catch {
+        // Un fallo al refrescar no debe borrar el aviso que ya estaba visible.
+        if (vigente && !silencioso) setTalleres([])
+      }
+    }
+    void cargar()
+    if (section !== 'Inicio') return () => { vigente = false }
+
+    const alVolver = () => {
+      if (document.visibilityState === 'visible') void cargar(true)
+    }
+    const interval = setInterval(alVolver, 30_000)
+    document.addEventListener('visibilitychange', alVolver)
+    window.addEventListener('focus', alVolver)
+    return () => {
+      vigente = false
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', alVolver)
+      window.removeEventListener('focus', alVolver)
+    }
+  }, [token, section])
 
   async function guardarSobre(event) {
     event.preventDefault()
@@ -204,6 +271,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
     <DashboardLayout token={token} avatarVersion={avatarVersion}
       contentClassName={profile.rol === 'Nutrióloga' ? 'professional-dark-theme' : ''}
       notifications={<ForumNotifications token={token} canModerate={profile.rol === 'Nutrióloga'}
+        onModerationCount={setPendingReports} onModerationError={setModerationError}
         onReview={() => requestLeave(() => { setCommunityTab('Moderación'); setSectionDirect('Comunidad') })} />}
       subtitle="Tu panel profesional."
       tag="PANEL PROFESIONAL"
@@ -218,6 +286,81 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
     >
       {section === 'Inicio' && (
         <>
+          <div className="grid gap-5 lg:grid-cols-3">
+            <article className={cardClass}>
+              <span className={cardIconClass} aria-hidden="true"><IconCalendarEvent size={20} stroke={1.5} /></span>
+              <h2 className={cardTitleClass}>Citas en los próximos siete días</h2>
+              <strong className="mt-1 block text-[22px] text-[#40373C]">{agendaLoading ? 'Cargando…' : agendaError ? 'No disponible' : `${weekAppointments.length} citas`}</strong>
+              <p className="mt-2 text-sm leading-relaxed text-[#766C72]">
+                {agendaError || (weekAppointments.length ? weekAppointments.map(cita => `${cita.inicio_local.slice(0, 16).replace('T', ' ')} ${cita.nombre_paciente || 'Paciente'}`).join('; ') : 'Sin citas próximas en los siguientes siete días.')}
+              </p>
+              <button className={actionClass} onClick={() => setSection('Agenda y Citas')}>
+                Ver agenda <IconArrowRight size={16} aria-hidden="true" />
+              </button>
+            </article>
+            <article className={cardClass}>
+              {profile.rol === 'Nutrióloga' ? <>
+                <span className={cardIconClass} aria-hidden="true"><IconBook2 size={20} stroke={1.5} /></span>
+                <h2 className={cardTitleClass}>Entradas del diario hoy</h2>
+                <strong className="mt-1 block text-[22px] text-[#40373C]">
+                  {diarioHoyError ? 'No disponible' : diarioHoyTotal === null ? 'Cargando…' : diarioHoyTotal === 0 ? 'Sin entradas hoy' : `${diarioHoyTotal} ${diarioHoyTotal === 1 ? 'entrada' : 'entradas'}`}
+                </strong>
+                <p className="mt-2 text-sm leading-relaxed text-[#766C72]">Revisa los registros que tus pacientes compartieron hoy</p>
+                <button className={actionClass} onClick={() => setSection('Pacientes')}>
+                  Ver pacientes <IconArrowRight size={16} aria-hidden="true" />
+                </button>
+              </> : <>
+                <span className={cardIconClass} aria-hidden="true"><IconVideo size={20} stroke={1.5} /></span>
+                <h2 className={cardTitleClass}>Citas Virtuales</h2>
+                <strong className="mt-1 block text-[22px] text-[#40373C]">{agendaLoading ? 'Cargando…' : agendaError ? 'No disponible' : `${citas.filter(cita => cita.estado === 'preparando').length} citas`}</strong>
+                <p className="mt-2 text-sm leading-relaxed text-[#766C72]">Conecta a distancia con tus pacientes</p>
+                <button className={actionClass} onClick={() => setSection('Agenda y Citas')}>
+                  Revisar agenda <IconArrowRight size={16} aria-hidden="true" />
+                </button>
+              </>}
+            </article>
+            <article className={cardClass}>
+              <span className={cardIconClass} aria-hidden="true"><IconShieldCheck size={20} stroke={1.5} /></span>
+              <h2 className={cardTitleClass}>{profile.rol === 'Nutrióloga' ? 'Revisión del Foro' : 'Comunidad'}</h2>
+              {profile.rol === 'Nutrióloga' && <strong className="mt-1 block text-[22px] text-[#40373C]">{moderationError ? 'No disponible' : pendingReports === null ? 'Cargando…' : `${pendingReports} pendientes de revisión`}</strong>}
+              <p className="mt-2 text-sm leading-relaxed text-[#766C72]">
+                {profile.rol === 'Nutrióloga' ? moderationError || 'Revisa publicaciones y comentarios nuevos, ediciones y reportes del Foro.' : 'Lee las publicaciones de Facebook y participa en el Foro.'}
+              </p>
+              <button className={actionClass} onClick={() => setSection('Comunidad')}>
+                Ver comunidad <IconArrowRight size={16} aria-hidden="true" />
+              </button>
+            </article>
+          </div>
+          <section className="mt-7 flex items-center justify-between gap-6 rounded-[32px] bg-[#EEE9E8] p-6 lg:p-8">
+            <div>
+              <span className={eyebrowClass}>TUS ACTIVIDADES</span>
+              <h2 className="mt-2 font-serif text-2xl font-semibold leading-tight text-[#581E4B]">
+                {talleres === null
+                  ? 'Cargando tus actividades…'
+                  : `${talleres.length} ${talleres.length === 1 ? 'actividad' : 'actividades'} para administrar`}
+              </h2>
+              <p className="text-sm leading-relaxed text-[#796B77]">
+                {(talleres || []).filter(item => item.estado === 'Publicado').length} publicadas ·{' '}
+                {(talleres || []).reduce((total, item) => total + (item.actividades || 0), 0)} actividades abiertas
+                para practicar.
+              </p>
+              {solicitudesPendientes > 0 && (
+                <div role="status" className="mt-3 rounded-2xl border border-[#EBC4CE] bg-[#FFF5F7] px-4 py-3 dark:border-[#6d3542] dark:bg-[#3a2029]">
+                  <p className="text-sm font-semibold text-[#8B2C41] dark:text-[#f2c9d4]">
+                    {solicitudesPendientes} {solicitudesPendientes === 1 ? 'paciente quiere' : 'pacientes quieren'} ingresar a una actividad
+                  </p>
+                  <p className="mt-1 text-xs text-[#766C72] dark:text-[#c9b3bd]">Solicitudes esperando tu respuesta.</p>
+                  <button className={actionClass} onClick={() => setSection('Actividades')}>
+                    Revisar solicitudes <IconArrowRight size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+              <button className={actionClass} onClick={() => setSection('Actividades')}>
+                Administrar actividades <IconArrowRight size={16} aria-hidden="true" />
+              </button>
+            </div>
+            <IconSchool className="hidden h-24 w-24 shrink-0 text-[#7A426E]/50 lg:block" aria-hidden />
+          </section>
           <CalendarioProfesional
             token={token}
             zone={zone}

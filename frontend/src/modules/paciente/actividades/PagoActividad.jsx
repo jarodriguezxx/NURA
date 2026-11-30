@@ -69,7 +69,9 @@ export default function PagoActividad({ token, actividad, onActualizado, onMyAct
             <SelectorArchivo id="comprobante-actividad" archivo={archivo} onCambio={setArchivo}
               etiqueta="Comprobante de transferencia" ayuda={`PDF, JPG o PNG de hasta ${uploadLimitMB()} MB.`}
               cargando={enviando} disabled={cargando} />
-            <p className="text-sm text-muted">Si lo envías a tiempo, tu lugar sigue reservado durante la revisión.</p>
+            <p className="text-sm text-muted">{pago.confirmacion_automatica
+              ? 'Al enviarlo, tu inscripción se confirma automáticamente; la especialista revisará el comprobante después.'
+              : 'Si lo envías a tiempo, tu lugar sigue reservado durante la revisión.'}</p>
             <button type="submit" className={primary} disabled={!archivo || enviando || cargando}>
               {enviando ? 'Enviando…' : 'Enviar comprobante'}
             </button>
@@ -80,6 +82,11 @@ export default function PagoActividad({ token, actividad, onActualizado, onMyAct
             <p>Recibimos tu comprobante. Tu lugar sigue reservado mientras la especialista lo revisa.</p>
             {pago.comprobante_nombre && <p className="break-words text-muted">{pago.comprobante_nombre}</p>}
           </div>
+        )}
+        {solicitud === 'Aceptada' && pago.confirmacion_automatica && pago.comprobante_estado === 'revision' && (
+          <p role="status" className="text-sm text-muted">
+            Recibimos tu comprobante y tu inscripción quedó confirmada. La especialista lo revisará y, si hace falta, te pedirá otro.
+          </p>
         )}
         {solicitud === 'Aceptada' && <button type="button" className={primary} onClick={onMyActivities}>Ir a Mis actividades</button>}
         {solicitud === 'Reserva vencida' && <p className="text-sm text-muted">El lugar reservado se liberó al vencer el plazo.</p>}

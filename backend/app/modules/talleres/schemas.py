@@ -31,6 +31,7 @@ class DatosPrograma(BaseModel):
     fecha_pago_fin: date | None = None
     tipo_programa: TipoPrograma = "Curso"
     precio_centavos: int | None = Field(default=None, strict=True, ge=0, le=99_999_999)
+    confirmacion_automatica: bool = False
     sede: str | None = Field(default=None, max_length=250)
     enlace: str | None = Field(default=None, max_length=2000)
     numero_sesiones: int | None = Field(default=None, ge=1, le=100)

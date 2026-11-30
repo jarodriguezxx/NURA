@@ -3,11 +3,14 @@ import assert from 'node:assert/strict'
 import {
   actionableChanges,
   actionablePayments,
+  activityPaymentAlerts,
   activityDateEvents,
   buildDayIndex,
   markerCounts,
   missingDiaryEntry,
   nextSession,
+  resumenActividadesInscritas,
+  resumenInicioPaciente,
   zoneDayKey,
 } from '../src/modules/paciente/inicio/inicioModel.js'
 import { citasParaCalendario } from '../src/modules/paciente/agenda/agendaModel.js'
@@ -35,6 +38,58 @@ test('solo los comprobantes vigentes son pendientes y se marcan en su vencimient
   assert.equal(pagos[0].id_cita, 1)
   assert.equal(pagos[0].fecha, '2026-11-25')
   assert.equal(pagos[0].tipo, 'pago')
+})
+
+test('el aviso de pago solo incluye aprobaciones vigentes que esperan comprobante', () => {
+  const actividades = [
+    { id: 80, nombre: 'Pago pendiente', solicitud: 'Pendiente de pago', estado: 'Publicado', fecha_fin: '2027-01-10', fecha_pago_inicio: '2026-11-29', fecha_pago_fin: '2026-11-30' },
+    { id: 81, nombre: 'Otro comprobante', solicitud: 'Requiere otro comprobante', estado: 'Publicado', fecha_fin: '2027-01-10' },
+    { id: 82, nombre: 'En revisión', solicitud: 'Pago en revisión', estado: 'Publicado', fecha_fin: '2027-01-10' },
+    { id: 83, nombre: 'Cerrada', solicitud: 'Pendiente de pago', estado: 'Cerrado', fecha_fin: '2027-01-10' },
+    { id: 84, nombre: 'Terminada', solicitud: 'Pendiente de pago', estado: 'Publicado', fecha_fin: '2020-01-10' },
+  ]
+  const avisos = activityPaymentAlerts(actividades)
+  assert.deepEqual(avisos.map(item => item.id), [80, 81])
+  assert.equal(avisos[0].fecha_pago_fin, '2026-11-30')
+  assert.deepEqual(activityPaymentAlerts(null), [])
+})
+
+test('el Inicio muestra hasta cuatro inscripciones vigentes y deja el resto en Mis actividades', () => {
+  const actividades = [
+    ...Array.from({ length: 6 }, (_, i) => ({
+      id: 90 + i, inscrito: true, estado: 'Publicado', fecha_fin: '2027-01-10',
+    })),
+    { id: 97, inscrito: true, estado: 'Cerrado', fecha_fin: '2027-01-10' },
+    { id: 98, inscrita: true, estado: 'Publicado', fecha_fin: '2020-01-10' },
+  ]
+  const resumen = resumenActividadesInscritas(actividades)
+  assert.deepEqual(resumen.visibles.map(item => item.id), [90, 91, 92, 93])
+  assert.equal(resumen.total, 6)
+  assert.deepEqual(resumenActividadesInscritas(null), { visibles: [], total: 0 })
+})
+
+test('los avisos de pago y las inscripciones comparten el límite de cuatro del Inicio', () => {
+  const actividades = [
+    ...Array.from({ length: 3 }, (_, i) => ({
+      id: 70 + i, solicitud: 'Pendiente de pago', estado: 'Publicado', fecha_fin: '2027-01-10',
+    })),
+    ...Array.from({ length: 4 }, (_, i) => ({
+      id: 90 + i, inscrito: true, estado: 'Publicado', fecha_fin: '2027-01-10',
+    })),
+  ]
+  const resumen = resumenInicioPaciente(actividades)
+  assert.equal(resumen.avisos.length + resumen.inscritas.length, 4)
+  assert.deepEqual(resumen.avisos.map(item => item.id), [70, 71, 72])
+  assert.deepEqual(resumen.inscritas.map(item => item.id), [90])
+  assert.equal(resumen.ocultas, 3)
+  const muchosAvisos = resumenInicioPaciente([
+    ...Array.from({ length: 5 }, (_, i) => ({ id: 70 + i, solicitud: 'Pendiente de pago', estado: 'Publicado', fecha_fin: '2027-01-10' })),
+    ...actividades.slice(3),
+  ])
+  assert.equal(muchosAvisos.avisos.length, 4)
+  assert.equal(muchosAvisos.inscritas.length, 0)
+  assert.equal(muchosAvisos.ocultas, 5)
+  assert.deepEqual(resumenInicioPaciente(null), { avisos: [], inscritas: [], ocultas: 0 })
 })
 
 test('solo los cambios de la especialista y sin vencer cuentan como pendientes', () => {

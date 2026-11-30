@@ -25,6 +25,19 @@ function syntheticData() {
   const finActividad = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 5)
   const finPasado = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 3)
   const inicioPasado = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 5)
+  // Seis inscripciones vigentes: el Inicio debe mostrar solo cuatro y «Mis
+  // actividades → Vigentes» debe conservar todas.
+  const inscritasExtras = Array.from({ length: 5 }, (_, i) => {
+    const id = 82 + i
+    const inicio = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 12 + i * 3)
+    const fin = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 14 + i * 3)
+    return {
+      id, nombre: `Inscripción vigente ${id}`, descripcion: 'Actividad de prueba inscrita.',
+      palabras_clave: [], fecha_inicio: keyOf(inicio), fecha_fin: keyOf(fin),
+      modalidad: 'En línea', estado: 'Publicado', tipo_programa: i % 2 ? 'Curso' : 'Taller',
+      precio_centavos: 0, inscrito: true, actividades: 0, calendario: [],
+    }
+  })
   return {
     hoy: keyOf(hoy),
     manana: keyOf(manana),
@@ -77,6 +90,34 @@ function syntheticData() {
       ],
     },
     diario: { entradas: [], total: 0 },
+    pagos: {
+      80: {
+        solicitud: 'Pendiente de pago', reserva_pago_hasta: `${keyOf(manana)}T07:00:00Z`,
+        pago_desde: `${keyOf(hoy)}T07:00:00Z`, pago_abierto: true,
+        precio_reservado_centavos: 10000, confirmacion_automatica: false,
+      },
+      81: {
+        solicitud: 'Pendiente de pago', reserva_pago_hasta: `${keyOf(new Date(pasado.getFullYear(), pasado.getMonth(), pasado.getDate() + 1))}T07:00:00Z`,
+        pago_desde: `${keyOf(pasado)}T07:00:00Z`, pago_abierto: false,
+        precio_reservado_centavos: 15000, confirmacion_automatica: false,
+      },
+    },
+    proximas: {
+      total: 2,
+      actividades: [{
+        id: 80, nombre: 'Taller de pago aprobado', descripcion: 'Curso de pago aprobado.',
+        palabras_clave: [], fecha_inicio: keyOf(pasado), fecha_fin: keyOf(finActividad),
+        modalidad: 'En línea', estado: 'Publicado', tipo_programa: 'Taller',
+        precio_centavos: 10000, precio_reservado_centavos: 10000, lugares_disponibles: 2,
+        solicitud: 'Pendiente de pago', numero_sesiones: 0, calendario: [], sede: null,
+      }, {
+        id: 81, nombre: 'Pago con fecha futura', descripcion: 'Pago aún no abierto.',
+        palabras_clave: [], fecha_inicio: keyOf(pasado), fecha_fin: keyOf(finActividad),
+        modalidad: 'En línea', estado: 'Publicado', tipo_programa: 'Curso',
+        precio_centavos: 15000, precio_reservado_centavos: 15000, lugares_disponibles: 3,
+        solicitud: 'Pendiente de pago', numero_sesiones: 0, calendario: [], sede: null,
+      }],
+    },
     talleres: [{
       id: 77, nombre: 'Respiración y calma ante la ansiedad', descripcion: 'Curso de prueba.',
       palabras_clave: ['calma'], fecha_inicio: keyOf(inicioActividad), fecha_fin: keyOf(finActividad),
@@ -97,7 +138,21 @@ function syntheticData() {
       palabras_clave: [], fecha_inicio: keyOf(inicioPasado), fecha_fin: keyOf(finActividad),
       modalidad: 'En línea', estado: 'Cerrado', tipo_programa: 'Taller',
       precio_centavos: 0, inscrito: true, actividades: 0, calendario: [],
-    }],
+    }, {
+      id: 80, nombre: 'Taller de pago aprobado', descripcion: 'Curso de pago aprobado.',
+      palabras_clave: [], fecha_inicio: keyOf(pasado), fecha_fin: keyOf(finActividad),
+      modalidad: 'En línea', estado: 'Publicado', tipo_programa: 'Taller',
+      precio_centavos: 10000, inscrito: false, inscrita: false, solicitud: 'Pendiente de pago',
+      fecha_pago_inicio: keyOf(hoy), fecha_pago_fin: keyOf(manana),
+      actividades: 0, calendario: [],
+    }, {
+      id: 81, nombre: 'Pago con fecha futura', descripcion: 'Pago aún no abierto.',
+      palabras_clave: [], fecha_inicio: keyOf(pasado), fecha_fin: keyOf(finActividad),
+      modalidad: 'En línea', estado: 'Publicado', tipo_programa: 'Curso',
+      precio_centavos: 15000, inscrito: false, inscrita: false, solicitud: 'Pendiente de pago',
+      fecha_pago_inicio: keyOf(pasado), fecha_pago_fin: keyOf(pasado),
+      actividades: 0, calendario: [],
+    }, ...inscritasExtras],
   }
 }
 
@@ -131,6 +186,11 @@ async function run() {
     await page.route(u => u.href.startsWith(API + '/api/v1/actividades/calendario'), r => r.fulfill(json(data.sesiones)))
     await page.route(u => u.href.startsWith(API + '/diario'), r => r.fulfill(json(data.diario)))
     await page.route(u => u.href.startsWith(API + '/api/v1/workshops'), r => r.fulfill(json(data.talleres)))
+    await page.route(u => u.pathname === '/api/v1/actividades/proximas', r => r.fulfill(json(data.proximas)))
+    await page.route(u => /\/api\/v1\/actividades\/(80|81)\/pago$/.test(u.pathname), r => {
+      const id = Number(new URL(r.request().url()).pathname.split('/')[4])
+      return r.fulfill(json(data.pagos[id]))
+    })
     await page.route(u => u.pathname === '/api/agenda/citas/901', r => r.fulfill(json(data.citas.citas[0])))
     await page.route(u => u.pathname === `/api/v1/workshops/${data.talleres[0].id}`, r => r.fulfill(json({
       ...data.talleres[0],
@@ -169,12 +229,43 @@ async function run() {
       'el Inicio oculta la actividad cuya fecha de fin ya pasó')
     assert.equal(await misActividades.getByText('Taller archivado').count(), 0,
       'el Inicio oculta la actividad cerrada')
+    const resumen = misActividades.getByRole('list', { name: 'Resumen de inscripciones', exact: true })
+    const avisosInicio = misActividades.getByRole('list', { name: 'Avisos de pago de actividades', exact: true })
+    assert.equal(await resumen.getByRole('listitem').count(), 2, 'los pagos ocupan parte del resumen')
+    assert.equal(await avisosInicio.getByRole('listitem').count(), 2, 'los dos avisos de pago siguen visibles')
+    assert.equal(await resumen.getByRole('listitem').count() + await avisosInicio.getByRole('listitem').count(), 4,
+      'el Inicio muestra cuatro elementos contando pagos e inscripciones')
+    assert.equal(await misActividades.getByRole('button', { name: /Ver mis actividades/ }).count(), 1,
+      'solo queda el acceso superior al listado completo')
+    assert.equal(await misActividades.getByRole('button', { name: /actividades más/ }).count(), 0,
+      'no se repite el enlace inferior')
     const inicioLabel = await longDate(page, data.inicioActividad)
     const celdaInicio = calendario.locator(`button[aria-label^="${inicioLabel}"]`)
     assert.match(await celdaInicio.getAttribute('aria-label'), /1 fecha de actividad/, 'marca de fecha publicada')
     await celdaInicio.click()
     await calendario.getByText(`Inicio de ${data.talleres[0].nombre}`).waitFor()
     await calendario.getByText(/Inscrita · fecha de la actividad/).waitFor()
+
+    // 1c. Las aprobaciones de pago avisan de las fechas y habilitan la subida según el servidor.
+    const avisosPago = page.getByRole('list', { name: 'Avisos de pago de actividades', exact: true })
+    const avisoAbierto = avisosPago.getByRole('listitem').filter({ hasText: 'Taller de pago aprobado' })
+    await avisoAbierto.getByText('Tu solicitud fue aprobada', { exact: true }).waitFor()
+    await avisoAbierto.getByText(/Tienes un lugar reservado en Taller de pago aprobado/).waitFor()
+    await avisoAbierto.getByText(/Puedes pagar del/).waitFor()
+    assert.match(await avisoAbierto.innerText(), /Sube tu comprobante antes del/)
+    const botonAbierto = avisoAbierto.getByRole('button', { name: 'Subir comprobante', exact: true })
+    assert.equal(await botonAbierto.isDisabled(), false, 'la subida ya está abierta')
+    const avisoFuturo = avisosPago.getByRole('listitem').filter({ hasText: 'Pago con fecha futura' })
+    assert.equal(await avisoFuturo.getByRole('button', { name: 'Subir comprobante', exact: true }).isDisabled(), true,
+      'la subida espera a la fecha configurada')
+    await avisoFuturo.getByText(/La subida se habilita el/).waitFor()
+
+    await botonAbierto.click()
+    await page.getByRole('heading', { name: 'Taller de pago aprobado', exact: true }).waitFor()
+    await page.getByText('Subir comprobante de pago', { exact: true }).waitFor()
+    assert.match(page.url(), /pago=80/, 'la actividad de pago queda identificada en la URL')
+    await menu.getByRole('button', { name: 'Inicio', exact: true }).click()
+    await calendario.waitFor()
 
     // 2. Hoy muestra el pendiente del diario.
     const hoyLabel = await longDate(page, data.hoy)
@@ -261,6 +352,8 @@ async function run() {
     assert.match(page.url(), /vista=Mis/, 'la URL conserva la pestaña activa')
     const tarjeta = page.getByRole('article').filter({ hasText: 'Respiración y calma ante la ansiedad' })
     await tarjeta.waitFor()
+    assert.equal(await page.locator('section[aria-labelledby="mis-actividades-listado"]').getByRole('article').count(), 6,
+      'Vigentes conserva las seis inscripciones sin el corte del Inicio')
     assert.match(await tarjeta.innerText(), /\d{1,2} [\p{L}]+ \d{4}/u, 'muestra fecha de inicio y fin')
     assert.match(await tarjeta.innerText(), /2 sesiones · próxima/, 'muestra total y próxima sesión')
     assert.match(await tarjeta.innerText(), /Abrir taller/, 'texto de acción según el tipo de programa')
@@ -289,7 +382,7 @@ async function run() {
     }
 
     assert.deepEqual(errores, [], 'sin errores de consola')
-    console.log('calendarioInicio.browser: OK (8 grupos de comprobaciones)')
+    console.log('calendarioInicio.browser: OK (9 grupos de comprobaciones)')
   } finally {
     await browser.close()
   }

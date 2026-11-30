@@ -316,8 +316,9 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
   }
 
   const reservasPago = taller.reservas_pago || []
-  const porAdjuntar = reservasPago.filter(reserva => reserva.estado_pago !== 'Pago en revisión')
-  const lleno = (taller.participantes || []).length + reservasPago.length >= taller.cupo_maximo
+  const porAdjuntar = reservasPago.filter(reserva => !reserva.comprobante_pendiente)
+  const ocupados = new Set([...(taller.participantes || []).map(item => item.id), ...reservasPago.map(item => item.id)])
+  const lleno = ocupados.size >= taller.cupo_maximo
   const requierePago = taller.precio_centavos > 0
   const solicitudes = taller.solicitudes || []
   const cerrado = taller.estado === 'Cerrado' // frozen history: content becomes read-only
@@ -423,6 +424,9 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
                 ? `Al aprobar una solicitud, reservas un lugar y el pago queda pendiente. El periodo de pago es del ${Fecha(taller.fecha_pago_inicio)} al ${Fecha(taller.fecha_pago_fin)}, incluido el último día (hora de Mazatlán). Cada reserva conserva el plazo asignado al aprobarla.`
                 : 'Al aprobar una solicitud, reservas un lugar durante 48 horas y el pago queda pendiente.')
               : 'Al aceptar una solicitud, se confirma la inscripción.'}
+            {requierePago && taller.confirmacion_automatica && (
+              ' Confirmación automática activada: al subir el comprobante la inscripción se acepta sola y el archivo queda en Pagos para tu revisión.'
+            )}
           </p>
           <ul className="mt-4 divide-y divide-[#ECE4E7]">
             {solicitudes.map(solicitud => (

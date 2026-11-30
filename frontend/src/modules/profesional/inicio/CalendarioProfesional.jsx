@@ -9,7 +9,7 @@ import CalendarioSeccion, {
 import { listAppointmentPayments, listAvailability, listCounterproposals, listReagendas } from '../../../services/agenda.js'
 import {
   activityDateEventsPro, buildDayIndex, franjaChanges, incomingReagendas, meetFailures,
-  markerCounts, nextSession, pendingReviews, pendingRequests, workshopRequests,
+  markerCounts, nextSession, pendingReviews, pendingRequests, workshopPaymentReviews, workshopRequests,
 } from './inicioModelPro.js'
 
 const dotCita = {
@@ -117,6 +117,16 @@ function PendienteRow({ item, onGoAgenda, onGoActividades }) {
     </li>
   }
 
+  if (item.tipo === 'pago_taller') {
+    return <li className={cardRowPendiente}>
+      <p className="font-semibold text-[#8B2C41] dark:text-[#f2c9d4]">Pago por revisar</p>
+      <p className={muted + ' mt-1'}>
+        {item.cantidad} {item.cantidad === 1 ? 'comprobante' : 'comprobantes'} de transferencia de tus actividades.
+      </p>
+      {accion('Ver en Actividades', onGoActividades)}
+    </li>
+  }
+
   if (item.tipo === 'meet') {
     return <li className={cardRowPendiente}>
       <p className="font-semibold text-[#8B2C41] dark:text-[#f2c9d4]">No se pudo preparar Meet</p>
@@ -177,6 +187,7 @@ export default function CalendarioProfesional({
   const fallsMeet = meetFailures(citasVisibles, zone)
   const cambiosFranja = franjaChanges(pendientes.franjas)
   const solicitudesTaller = workshopRequests(talleres, today)
+  const pagosTaller = workshopPaymentReviews(talleres, today)
   const fechas = activityDateEventsPro(talleres, monthSessions, start, end)
 
   const agendaPendientes = solicitudes.length + reagendasEntrantes.length + comprobantes.length
@@ -186,7 +197,7 @@ export default function CalendarioProfesional({
     sesiones: monthSessions,
     fechas,
     pagos: [...solicitudes, ...reagendasEntrantes, ...comprobantes, ...fallsMeet],
-    cambios: [...cambiosFranja, ...solicitudesTaller],
+    cambios: [...cambiosFranja, ...solicitudesTaller, ...pagosTaller],
     today,
   })
   const counts = markerCounts(index.get(selected))
@@ -200,7 +211,7 @@ export default function CalendarioProfesional({
 
   const footer = counts.citas || agendaPendientes
     ? { label: 'Ver en Agenda y Citas', onClick: onGoAgenda }
-    : solicitudesTaller.length || fechas.length
+    : solicitudesTaller.length || pagosTaller.length || fechas.length
       ? { label: 'Ver en Actividades', onClick: onGoActividades }
       : null
 

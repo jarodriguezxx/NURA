@@ -7,6 +7,8 @@ import {
   meetFailures,
   pendingReviews,
   pendingRequests,
+  pendingWorkshopRequests,
+  workshopPaymentReviews,
   workshopRequests,
 } from '../src/modules/profesional/inicio/inicioModelPro.js'
 
@@ -98,6 +100,20 @@ test('las solicitudes de taller vigentes suman el conteo y viven en el día de h
   assert.deepEqual(workshopRequests([{ solicitudes: 0 }], '2026-11-21'), [])
   assert.deepEqual(workshopRequests(null, '2026-11-21'), [])
   assert.deepEqual(workshopRequests([{ solicitudes: 5 }], ''), [])
+})
+
+test('el aviso del Inicio cuenta solo solicitudes de actividades abiertas', () => {
+  assert.equal(pendingWorkshopRequests([{ solicitudes: 2 }, { estado: 'Cerrado', solicitudes: 9 }, {}]), 2)
+  assert.equal(pendingWorkshopRequests(null), 0)
+  assert.equal(pendingWorkshopRequests([{ solicitudes: '3' }]), 3)
+})
+
+test('los comprobantes de actividades por revisar viven en el día de hoy', () => {
+  assert.deepEqual(workshopPaymentReviews([{ comprobantes_pendientes: 2 }, {}, { comprobantes_pendientes: 1 }], '2026-11-21'),
+    [{ tipo: 'pago_taller', fecha: '2026-11-21', cantidad: 3 }])
+  assert.deepEqual(workshopPaymentReviews([{ comprobantes_pendientes: 0 }], '2026-11-21'), [])
+  assert.deepEqual(workshopPaymentReviews(null, '2026-11-21'), [])
+  assert.deepEqual(workshopPaymentReviews([{ comprobantes_pendientes: 5 }], ''), [])
 })
 
 test('el índice del especialista agrupa citas, sesiones y pendientes sin contar la cita cancelada', () => {

@@ -36,7 +36,7 @@ function ActivityInfo({ activity }) {
   )
 }
 
-export default function UpcomingActivities({ token, profile, onMyActivities }) {
+export default function UpcomingActivities({ token, profile, pagoInicial = null, onMyActivities }) {
   const [items, setItems] = useState([])
   const [total, setTotal] = useState(0)
   const [query, setQuery] = useState('')
@@ -44,7 +44,7 @@ export default function UpcomingActivities({ token, profile, onMyActivities }) {
   const [retry, setRetry] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [selectedId, setSelectedId] = useState(null)
+  const [selectedId, setSelectedId] = useState(() => Number.isSafeInteger(pagoInicial) && pagoInicial > 0 ? pagoInicial : null)
   const [preview, setPreview] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
@@ -66,6 +66,12 @@ export default function UpcomingActivities({ token, profile, onMyActivities }) {
   useEffect(() => {
     if (selectedId !== null) document.getElementById('upcoming-detail-title')?.focus()
   }, [selectedId])
+
+  // Entrada desde el aviso de pago del Inicio: abre directamente el detalle que
+  // ya trae el formulario de comprobante, sin pasar por la lista.
+  useEffect(() => {
+    if (pagoInicial && items.some(item => item.id === pagoInicial)) setSelectedId(pagoInicial)
+  }, [pagoInicial, items])
 
   async function more() {
     setBusy(true)

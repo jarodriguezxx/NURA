@@ -128,8 +128,84 @@ de clics del Inicio profesional con los del Inicio de la paciente.
   `ProfessionalAgenda` con los identificadores abiertos desde el calendario.
 - [x] Ampliar el navegador profesional para clics, detalle con enlace y subformulario;
   verificar lint, build, Node, navegador y los tres smoke tests.
+- [x] Renombrar a «actividades» los textos de «cursos» del Inicio de la nutrióloga
+  (tarjeta, nota de PostgreSQL y descripción del calendario), sin tocar los tipos.
 - [x] Quitar el enlace duplicado de las tarjetas de pendientes del Inicio de la paciente:
   solo el título sigue abriendo su destino; el pie del calendario conserva «Ver en Agenda».
-- [x] Renombrar a «actividades» los textos de «cursos» en el Inicio de la nutrióloga
-  (tarjeta, conteo, botón, nota y descripción del calendario).
 - [x] Actualizar README, requirements y memorias sin añadir secretos ni datos personales.
+
+# Tareas (octava entrega): confirmación automática del pago
+
+Derivado del octavo bloque de [requirements.md](requirements.md). Alcance confirmado:
+confirmar al subir el comprobante, interruptor por actividad que nace apagado y
+pendiente nuevo en el Inicio profesional; se conservan las correcciones posteriores.
+
+- [x] Crear `032_actividades_pago_automatico.sql` y su espejo en `docker-init`, con
+  `confirmacion_automatica boolean NOT NULL DEFAULT false`; registrarla en los
+  preparadores de bases temporales y aplicarla a `auth_db` tras respaldo.
+- [x] Añadir el campo al esquema Pydantic, a `CAMPOS_PROGRAMA`, a la duplicación y
+  forzarlo a `false` cuando la actividad sea gratuita.
+- [x] Confirmar automáticamente la inscripción al adjuntar el comprobante cuando el
+  interruptor esté activo, conservando el comprobante en revisión.
+- [x] Basar la revisión posterior en `comprobante_estado`: «Pedir otro comprobante»
+  devuelve la inscripción a pendiente; regenerar el dossier fuera de la transacción.
+- [x] Exponer los comprobantes pendientes en el detalle y el conteo en el listado de
+  actividades de la profesional; añadir el pendiente del Inicio con su action.
+- [x] Añadir la casilla al formulario, el aviso a la paciente y los textos del detalle.
+- [x] Ampliar smoke de actividades, pruebas Node y del navegador; verificar lint, build
+  y los tres smoke tests de backend.
+- [x] Actualizar README y memorias sin guardar secretos ni datos personales.
+
+# Tareas (novena entrega): aviso de acceso a actividades en el Inicio
+
+Derivado del noveno bloque de [requirements.md](requirements.md). Alcance confirmado:
+aviso para la profesional en su Inicio cuando una paciente pide ingresar a una
+actividad, reutilizando el contador existente y sin correos ni tablas nuevas.
+
+- [x] Extraer el conteo de solicitudes pendientes en `inicioModelPro.js` para
+  compartirlo entre el aviso y el pendiente del calendario.
+- [x] Mostrar el aviso «N paciente(s) quiere(n) ingresar a una actividad» dentro
+  de «TUS ACTIVIDADES», con botón «Revisar solicitudes» hacia Actividades.
+- [x] Refrescar `fetchWorkshops` al entrar a Inicio, al enfocar/visibilizar la
+  pestaña y cada 30 segundos, con limpieza de listeners al salir.
+- [x] Ampliar las pruebas Node y de navegador del Inicio profesional; verificar
+  lint y build.
+- [x] Actualizar README y memorias; mantener el cambio sin commit.
+
+# Tareas (décima entrega): aviso de aprobación y pago para la paciente
+
+Derivado del décimo bloque de [requirements.md](requirements.md). Supuesto aplicado:
+aviso interno en el Inicio de la paciente cuando su solicitud de pago fue
+aprobada, con fechas y subida habilitada según el servidor; pendiente de revisar
+si se espera otro canal.
+
+- [x] Respaldar `auth_db`, aplicar la migración 030 que crea
+  `cuenta_transferencia_especialista` y verificar «Aprobar y reservar» sin
+  cambiar código.
+- [x] Añadir `activityPaymentAlerts()` en `inicioModel.js` para derivar los avisos
+  de las inscripciones aprobadas que aún esperan pago.
+- [x] Mostrar en `ActividadesInicio.jsx` el aviso con rango de pago, plazo exacto
+  de `/pago` y botón «Subir comprobante» deshabilitado hasta `pago_abierto`.
+- [x] Refrescar `useActividadesInicio` y el estado de pago al enfocar/visibilizar
+  Inicio y cada 30 segundos, sin borrar el estado anterior si falla un refresco.
+- [x] Llevar el botón a Actividades → Disponibles con la actividad seleccionada,
+  reutilizando `PagoActividad` sin duplicar el formulario.
+- [x] Ampliar pruebas Node y de navegador del Inicio paciente; verificar lint,
+  build y smokes de backend.
+- [x] Actualizar README y memorias; mantener el cambio sin commit.
+
+# Tareas (undécima entrega): resumen acotado en el Inicio de la paciente
+
+Derivado del undécimo bloque de [requirements.md](requirements.md). Solo se acota
+el avance del Inicio; las inscripciones completas siguen en «Actividades vigentes».
+
+- [x] Añadir `LIMITE_RESUMEN_INICIO = 4` y `resumenInicioPaciente()` en
+  `inicioModel.js`: los avisos de pago ocupan cupo primero y las inscripciones
+  vigentes completan hasta cuatro.
+- [x] Mostrar ese cupo compartido en `ActividadesInicio.jsx` y conservar solo
+  «Ver mis actividades»; retirar el enlace inferior duplicado.
+- [x] Confirmar que `MisTalleres.jsx → Vigentes` no aplica corte y muestra todas
+  las inscripciones.
+- [x] Ampliar pruebas Node y de navegador del Inicio paciente; verificar lint y
+  build.
+- [x] Actualizar README y memoria; mantener el cambio sin commit.

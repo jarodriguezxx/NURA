@@ -37,6 +37,54 @@ export function actionablePayments(appointments, zone, now = Date.now()) {
     }))
 }
 
+const ESTADOS_PAGO_ACTIVIDAD = new Set(['Pendiente de pago', 'Requiere otro comprobante'])
+
+// Solicitudes de actividades de pago ya aprobadas que aún esperan comprobante.
+// El plazo exacto no vive en este listado: se consulta en /pago al renderizar.
+export function activityPaymentAlerts(activities) {
+  return (activities || [])
+    .filter(item => ESTADOS_PAGO_ACTIVIDAD.has(item?.solicitud)
+      && item?.estado !== 'Cerrado' && !actividadTerminada(item))
+    .map(item => ({
+      id: item.id ?? item.id_actividad,
+      nombre: item.nombre,
+      solicitud: item.solicitud,
+      tipo_programa: item.tipo_programa,
+      fecha_pago_inicio: item.fecha_pago_inicio || '',
+      fecha_pago_fin: item.fecha_pago_fin || '',
+    }))
+    .filter(item => item.id)
+}
+
+// El Inicio es solo un avance: cuatro elementos como máximo, contando juntos
+// los avisos de pago y las inscripciones vigentes. «Mis actividades → Vigentes»
+// muestra el listado completo sin este corte.
+export const LIMITE_RESUMEN_INICIO = 4
+
+export function resumenActividadesInscritas(activities, limite = LIMITE_RESUMEN_INICIO) {
+  const vigentes = (activities || [])
+    .filter(item => (item?.inscrito || item?.inscrita) && !actividadTerminada(item))
+  return {
+    visibles: vigentes.slice(0, Math.max(0, limite)),
+    total: vigentes.length,
+  }
+}
+
+// Los avisos de pago tienen prioridad porque piden una acción. Las inscripciones
+// completan los lugares que queden hasta el límite del resumen.
+export function resumenInicioPaciente(activities, limite = LIMITE_RESUMEN_INICIO) {
+  const avisosTodos = activityPaymentAlerts(activities)
+  const avisos = avisosTodos.slice(0, Math.max(0, limite))
+  const { visibles: inscritas, total: totalInscritas } = resumenActividadesInscritas(
+    activities, Math.max(0, limite - avisos.length),
+  )
+  return {
+    avisos,
+    inscritas,
+    ocultas: (avisosTodos.length - avisos.length) + (totalInscritas - inscritas.length),
+  }
+}
+
 // Cambios propuestos por la especialista que esperan respuesta de la paciente.
 export function actionableChanges(counterproposals, reagendas, zone, now = Date.now()) {
   const vencido = item => !item.solicitud_vence
