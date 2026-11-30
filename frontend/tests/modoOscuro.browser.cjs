@@ -8,7 +8,17 @@ assert.ok(['localhost', '127.0.0.1'].includes(new URL(WEB).hostname), 'Solo inte
 
 async function contrast(root) {
   const failures = await root.evaluate(element => {
-    const rgba = value => (value.match(/[\d.]+/g) || []).map(Number)
+    const rgba = value => {
+      if (value.startsWith('rgb')) return (value.match(/[\d.]+/g) || []).map(Number)
+      // Tailwind también usa OKLCH: convertir a sRGB antes de calcular luminancia.
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 1
+      const context = canvas.getContext('2d', { willReadFrequently: true })
+      context.fillStyle = value
+      context.fillRect(0, 0, 1, 1)
+      const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data
+      return [r, g, b, a / 255]
+    }
     const mix = (top, bottom) => top.slice(0, 3).map((channel, index) => channel * (top[3] ?? 1) + bottom[index] * (1 - (top[3] ?? 1)))
     const luminance = color => color.slice(0, 3).map(value => value / 255)
       .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
@@ -62,6 +72,7 @@ async function fixture(browser, width, dark, professional = false) {
     if (p === '/health') return reply({ status: 'ok' })
     if (p === '/perfil') return reply(profile)
     if (p === '/perfil/actualizar') return reply({ ...profile, ...request.postDataJSON() })
+    if (p === '/perfil/transferencia') return reply({ banco: '', titular: '', clabe: '', configurado: false })
     if (p === '/perfil/especialista') return reply({ telefono: '', descripcion: '' })
     if (p === '/auth/google/config') return reply({ enabled: false })
     if (p === '/auth/google/link') return reply({ linked: false })
@@ -110,7 +121,7 @@ async function fixture(browser, width, dark, professional = false) {
   await page.waitForURL(url => url.pathname === '/mi-espacio')
   assert.equal(await page.evaluate(() => document.documentElement.classList.contains('dark')), dark)
   async function navigate(section) {
-    if (section === 'Mi perfil') {
+    if (section === 'Mi perfil' || section === 'Perfil') {
       await page.getByRole('button', { name: 'Menú de cuenta', exact: true }).click()
       await page.getByRole('menuitem', { name: 'Mi perfil', exact: true }).click()
     } else {
@@ -137,7 +148,7 @@ async function run() {
       const f = await fixture(browser, width, dark)
       const { page, navigate, layout } = f
       await navigate('Diario')
-      await page.getByRole('button', { name: 'Registrar un momento', exact: true }).click()
+      await page.getByRole('button', { name: 'Comenzar mi registro', exact: true }).click()
       await page.getByRole('heading', { name: 'Contexto y alimento', exact: true }).waitFor()
       await layout('diario-paso1', page.locator('.diary-registration'))
       await page.getByRole('button', { name: 'Continuar', exact: true }).click()

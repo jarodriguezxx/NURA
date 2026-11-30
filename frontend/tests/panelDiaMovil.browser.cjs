@@ -60,8 +60,10 @@ async function select(page, calendar) {
   await cell.waitFor()
   await cell.evaluate(e => e.scrollIntoView({ block: 'center' }))
   await page.evaluate(() => new Promise(requestAnimationFrame))
-  const before = await page.evaluate(() => window.scrollY)
+  // Playwright puede desplazar el botón antes de pulsarlo: medir al comenzar el gesto real.
+  await cell.evaluate(element => element.addEventListener('pointerdown', () => { window.__panelScrollBefore = window.scrollY }, { once: true }))
   await cell.click()
+  const before = await page.evaluate(() => window.__panelScrollBefore)
   return { cell, before }
 }
 
@@ -98,7 +100,10 @@ async function run() {
           await sheet.getByRole('button', { name: 'Volver al calendario', exact: true }).click()
         } else await sheet.getByRole('button', { name: 'Cerrar detalle del día', exact: true }).click()
         await sheet.waitFor({ state: 'detached' })
-        assert.ok(Math.abs((await page.evaluate(() => window.scrollY)) - before) < 2)
+        // Cambiar el día puede acortar el contenido: el navegador limita el scroll al nuevo máximo.
+        const maxScroll = await page.evaluate(() => Math.max(0, document.documentElement.scrollHeight - innerHeight))
+        const after = await page.evaluate(() => window.scrollY)
+        assert.ok(Math.abs(after - Math.min(before, maxScroll)) < 2, JSON.stringify({ width, dark, professional, section, before, after, maxScroll }))
         assert.equal(await cell.getAttribute('aria-pressed'), 'true')
         assert.equal(await cell.evaluate(e => e === document.activeElement), true)
         assert.notEqual(await page.evaluate(() => document.body.style.position), 'fixed')

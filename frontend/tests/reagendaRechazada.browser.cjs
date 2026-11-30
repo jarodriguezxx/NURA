@@ -52,7 +52,13 @@ async function run() {
       await page.locator('button[type=submit]').click()
       await page.getByRole('button', { name: role === 'Paciente' ? 'Agenda' : 'Agenda y Citas', exact: true }).first().click()
       if (role === 'Paciente') {
-        await page.getByRole('button', { name: 'Rechazar cambio', exact: true }).click()
+        await page.locator('.agenda-workflows-summary').click()
+        await Promise.all([
+          page.waitForResponse(response => response.request().method() === 'GET' && new URL(response.url()).pathname.endsWith('/api/agenda/reagendas')),
+          page.getByRole('button', { name: 'Rechazar cambio', exact: true }).click(),
+        ])
+        const disclosure = page.locator('.agenda-workflows-disclosure')
+        if (await disclosure.getAttribute('open') === null) await page.locator('.agenda-workflows-summary').click()
         const explanation = page.getByRole('region', { name: 'Cambio de horario rechazado', exact: true }).first()
         await explanation.waitFor()
         assert.match(await explanation.innerText(), /10 de enero de 2099/)

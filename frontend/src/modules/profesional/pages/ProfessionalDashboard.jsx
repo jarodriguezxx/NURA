@@ -335,7 +335,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
                   aria-describedby="professional-bank-clabe-hint"
                   onChange={event => setTransferencia({ ...transferencia, clabe: event.target.value.replace(/\D/g, '').slice(0, 18) })} />
                 <p id="professional-bank-clabe-hint" className="mt-1 text-xs text-muted">Escribe los 18 dígitos, sin espacios.</p>
-                {!transferencia.completa && <p className="mt-3 text-sm text-amber-800">
+                {!transferencia.completa && <p className="mt-3 text-sm text-amber-800 dark:text-[#f1d08e]">
                   Completa banco, titular y CLABE para mostrar instrucciones de transferencia.
                 </p>}
                 <div className="account-danger-actions">
