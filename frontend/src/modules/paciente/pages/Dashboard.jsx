@@ -118,6 +118,11 @@ export default function Dashboard({ profile, onLogout, token }) {
     return Number.isSafeInteger(id) && id > 0 ? id : null
   })
 
+  const [pagoInicial, setPagoInicial] = useState(() => {
+    const id = Number(new URLSearchParams(window.location.search).get('pago'))
+    return Number.isSafeInteger(id) && id > 0 ? id : null
+  })
+
   const [citaInicial] = useState(() => {
     const id = Number(new URLSearchParams(window.location.search).get('cita'))
     return Number.isSafeInteger(id) && id > 0 ? id : null
@@ -138,6 +143,7 @@ export default function Dashboard({ profile, onLogout, token }) {
     url.searchParams.set(VISTA_PARAM, vista)
     url.searchParams.delete('actividad')
     url.searchParams.delete('ficha')
+    url.searchParams.delete('pago')
     url.searchParams.delete('cita')
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
   }
@@ -148,6 +154,7 @@ export default function Dashboard({ profile, onLogout, token }) {
     if (vista !== 'Mis actividades') {
       setActividadInicial(null)
       setFichaInicial(null)
+      setPagoInicial(null)
     }
 
     fijarURLActividades(vista)
@@ -158,6 +165,7 @@ export default function Dashboard({ profile, onLogout, token }) {
       setAgendaDialog(null)
       setActividadInicial(null)
       setFichaInicial(null)
+      setPagoInicial(null)
       setVistaActividades(vista)
       setSectionState('Actividades')
       writeDashboardSection('Actividades', { clearContext: true })
@@ -172,6 +180,7 @@ export default function Dashboard({ profile, onLogout, token }) {
       setAgendaDialog(null)
       setActividadInicial(idActividad)
       setFichaInicial(idFicha)
+      setPagoInicial(null)
       setVistaActividades('Mis actividades')
       setSectionState('Actividades')
       writeDashboardSection('Actividades', { clearContext: true })
@@ -184,6 +193,30 @@ export default function Dashboard({ profile, onLogout, token }) {
       if (idFicha) url.searchParams.set('ficha', String(idFicha))
       else url.searchParams.delete('ficha')
 
+      url.searchParams.delete('pago')
+      url.searchParams.delete('cita')
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+    })
+  }
+
+  function abrirPagoActividad(idActividad) {
+    if (!idActividad) return
+
+    requestLeave(() => {
+      setAgendaDialog(null)
+      setActividadInicial(null)
+      setFichaInicial(null)
+      setPagoInicial(idActividad)
+      setVistaActividades('Disponibles')
+      setSectionState('Actividades')
+      writeDashboardSection('Actividades', { clearContext: true })
+
+      const url = new URL(window.location.href)
+      url.searchParams.set('seccion', 'Actividades')
+      url.searchParams.set(VISTA_PARAM, 'Disponibles')
+      url.searchParams.set('pago', String(idActividad))
+      url.searchParams.delete('actividad')
+      url.searchParams.delete('ficha')
       url.searchParams.delete('cita')
       window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
     })
@@ -193,6 +226,7 @@ export default function Dashboard({ profile, onLogout, token }) {
     requestLeave(() => {
       setActividadInicial(null)
       setFichaInicial(null)
+      setPagoInicial(null)
       setAgendaDialog({ kind: 'details', id: idCita })
       setSectionState('Agenda')
       writeDashboardSection('Agenda', { clearContext: true })
@@ -202,6 +236,7 @@ export default function Dashboard({ profile, onLogout, token }) {
       url.searchParams.set('cita', String(idCita))
       url.searchParams.delete('actividad')
       url.searchParams.delete('ficha')
+      url.searchParams.delete('pago')
       url.searchParams.delete(VISTA_PARAM)
       window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
     })
@@ -213,6 +248,7 @@ export default function Dashboard({ profile, onLogout, token }) {
     if (next !== 'Actividades') {
       setActividadInicial(null)
       setFichaInicial(null)
+      setPagoInicial(null)
     }
 
     if (next !== 'Agenda') setAgendaDialog(null)
@@ -223,7 +259,7 @@ export default function Dashboard({ profile, onLogout, token }) {
     let changed = false
 
     if (next !== 'Actividades') {
-      for (const param of [VISTA_PARAM, 'actividad', 'ficha']) {
+      for (const param of [VISTA_PARAM, 'actividad', 'ficha', 'pago']) {
         if (url.searchParams.delete(param)) changed = true
       }
 
@@ -279,7 +315,7 @@ export default function Dashboard({ profile, onLogout, token }) {
   const agendaRequestId = useRef(0)
   const zone = agendaZone()
   const [agendaDialog, setAgendaDialog] = useState(() => citaInicial ? { kind: 'details', id: citaInicial } : null)
-  const { actividades, loading: actividadesLoading, error: actividadesError } = useActividadesInicio(token)
+  const { actividades, loading: actividadesLoading, error: actividadesError } = useActividadesInicio(token, section === 'Inicio')
 
   const [patientDetails, setPatientDetails] = useState(() => ({
     nombre: profile.nombre,
@@ -456,10 +492,12 @@ export default function Dashboard({ profile, onLogout, token }) {
           </section>
 
           <ActividadesInicio
+            token={token}
             actividades={actividades}
             loading={actividadesLoading}
             error={actividadesError}
             onVer={() => abrirActividades('Mis actividades')}
+            onPagar={abrirPagoActividad}
           />
 
           <CalendarioInicio
@@ -547,13 +585,16 @@ export default function Dashboard({ profile, onLogout, token }) {
           onVista={cambiarVistaActividades}
           actividadInicial={actividadInicial}
           fichaInicial={fichaInicial}
+          pagoInicial={pagoInicial}
           onAbrirListado={() => {
             setActividadInicial(null)
             setFichaInicial(null)
+            setPagoInicial(null)
 
             const url = new URL(window.location.href)
             url.searchParams.delete('actividad')
             url.searchParams.delete('ficha')
+            url.searchParams.delete('pago')
             window.history.replaceState({}, '', url.pathname + url.search + url.hash)
           }}
         />

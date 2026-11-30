@@ -18,7 +18,7 @@ export const TIPOS_PROGRAMA = ['Curso', 'Taller', 'Evento', 'Conferencia']
 const MIXTA = 'En línea y presencial'
 const VACIO_TALLER = { tipo_programa: 'Curso', ponente: '',
                               nombre: '', descripcion: '', costo: '', precio: '', fecha_pago_inicio: '', fecha_pago_fin: '', palabras_clave: [],
-                              modalidad: 'En línea', cupo_maximo: 10, estado: 'Borrador' }
+                              modalidad: 'En línea', cupo_maximo: 10, estado: 'Borrador', confirmacion_automatica: false }
 
 function iso(valor) {
   return valor ? String(valor).slice(0, 10) : ''
@@ -50,7 +50,8 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
         estado: taller.estado, tipo_programa: taller.tipo_programa || 'Curso',
         ponente: taller.ponente || '',
         costo: taller.precio_centavos == null ? '' : taller.precio_centavos === 0 ? 'gratis' : 'pago',
-        precio: taller.precio_centavos > 0 ? (taller.precio_centavos / 100).toFixed(2) : '' }
+        precio: taller.precio_centavos > 0 ? (taller.precio_centavos / 100).toFixed(2) : '',
+        confirmacion_automatica: taller.confirmacion_automatica === true }
     : { ...VACIO_TALLER })
   const [sesiones, setSesiones] = useState(() => {
     if (taller?.calendario?.length) return taller.calendario.map((sesion, id) => ({ ...sesion, id }))
@@ -144,6 +145,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
     const payload = {
       ...campos,
       precio_centavos: precioCentavos,
+      confirmacion_automatica: datos.costo === 'pago' && datos.confirmacion_automatica === true,
       fecha_pago_inicio: datos.costo === 'pago' ? datos.fecha_pago_inicio || null : null,
       fecha_pago_fin: datos.costo === 'pago' ? datos.fecha_pago_fin || null : null,
       sede: primeraPresencial?.sede || null,
@@ -284,6 +286,17 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
                   required={datos.estado === 'Publicado'} onChange={cambiar('fecha_pago_fin')} />
               </div>
               <p className="text-xs leading-relaxed text-[#766C72] sm:col-span-2">La fecha límite incluye todo ese día, en horario de Mazatlán, y no debe ser posterior al inicio de la actividad. Las nuevas reservas usarán este periodo; las ya aprobadas conservan su plazo.</p>
+              <label className="flex items-start gap-3 rounded-xl border border-[#ECE4E7] p-3 text-sm text-[#40373C] sm:col-span-2">
+                <input id="taller-confirmacion-automatica" type="checkbox" className="mt-0.5 size-4 accent-[#581E4B]"
+                  checked={datos.confirmacion_automatica} disabled={datos.costo !== 'pago'}
+                  onChange={evento => setDatos(previo => ({ ...previo, confirmacion_automatica: evento.target.checked }))} />
+                <span>
+                  <span className="font-semibold">Confirmar la inscripción al recibir el comprobante</span>
+                  <small className="mt-1 block text-[11px] leading-relaxed text-[#766C72]">
+                    Al subirlo, la participante queda inscrita sin que tengas que confirmar. Tú revisas el comprobante después en Pagos y puedes pedir otro o darla de baja.
+                  </small>
+                </span>
+              </label>
             </>}
           </fieldset>
           <fieldset className="space-y-3 rounded-xl border border-[#ECE4E7] p-4 sm:col-span-2">

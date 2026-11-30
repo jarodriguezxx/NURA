@@ -26,6 +26,7 @@ import { readDashboardSection, writeDashboardSection, replaceDashboardSection } 
 import GestionTalleres from '../talleres/GestionTalleres.jsx'
 import ComunidadProfesional from '../gestion/ComunidadProfesional.jsx'
 import CalendarioProfesional from '../inicio/CalendarioProfesional.jsx'
+import { pendingWorkshopRequests } from '../inicio/inicioModelPro.js'
 import { fetchWorkshops } from '../../../services/talleres.js'
 import ForumNotifications from '../../../components/comunidad/ForumNotifications.jsx'
 import { agendaZone, listAppointments } from '../../../services/agenda.js'
@@ -194,6 +195,7 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
 
   const weekEnd = new Date(Date.now() + 7 * 86400000)
   const weekAppointments = citas.filter(cita => cita.estado !== 'cancelada' && new Date(cita.inicio_utc) >= new Date() && new Date(cita.inicio_utc) < weekEnd)
+  const solicitudesPendientes = pendingWorkshopRequests(talleres)
 
   useEffect(() => {
     if (profile.must_change_password) setSection('Perfil')
@@ -201,11 +203,31 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
 
   useEffect(() => {
     let vigente = true
-    fetchWorkshops(token)
-      .then(lista => { if (vigente) setTalleres(lista) })
-      .catch(() => { if (vigente) setTalleres([]) })
-    return () => { vigente = false }
-  }, [token])
+    const cargar = async (silencioso = false) => {
+      try {
+        const lista = await fetchWorkshops(token)
+        if (vigente) setTalleres(lista)
+      } catch {
+        // Un fallo al refrescar no debe borrar el aviso que ya estaba visible.
+        if (vigente && !silencioso) setTalleres([])
+      }
+    }
+    void cargar()
+    if (section !== 'Inicio') return () => { vigente = false }
+
+    const alVolver = () => {
+      if (document.visibilityState === 'visible') void cargar(true)
+    }
+    const interval = setInterval(alVolver, 30_000)
+    document.addEventListener('visibilitychange', alVolver)
+    window.addEventListener('focus', alVolver)
+    return () => {
+      vigente = false
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', alVolver)
+      window.removeEventListener('focus', alVolver)
+    }
+  }, [token, section])
 
   async function guardarSobre(event) {
     event.preventDefault()
@@ -323,6 +345,17 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
                 {(talleres || []).reduce((total, item) => total + (item.actividades || 0), 0)} actividades abiertas
                 para practicar.
               </p>
+              {solicitudesPendientes > 0 && (
+                <div role="status" className="mt-3 rounded-2xl border border-[#EBC4CE] bg-[#FFF5F7] px-4 py-3 dark:border-[#6d3542] dark:bg-[#3a2029]">
+                  <p className="text-sm font-semibold text-[#8B2C41] dark:text-[#f2c9d4]">
+                    {solicitudesPendientes} {solicitudesPendientes === 1 ? 'paciente quiere' : 'pacientes quieren'} ingresar a una actividad
+                  </p>
+                  <p className="mt-1 text-xs text-[#766C72] dark:text-[#c9b3bd]">Solicitudes esperando tu respuesta.</p>
+                  <button className={actionClass} onClick={() => setSection('Actividades')}>
+                    Revisar solicitudes <IconArrowRight size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
               <button className={actionClass} onClick={() => setSection('Actividades')}>
                 Administrar actividades <IconArrowRight size={16} aria-hidden="true" />
               </button>

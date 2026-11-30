@@ -321,3 +321,196 @@ las actividades cerradas; no se borra ni se cambia ninguna inscripción.
   descripción del calendario; no cambian los nombres de tipos (Curso, Taller, Evento,
   Conferencia) ni las pantallas de Actividades.
 
+# Requisitos (octava entrega): confirmación automática del pago en actividades
+
+## Producto final
+
+En cada curso, taller, evento o conferencia de pago, la profesional puede activar
+**«Confirmar el pago automáticamente al recibir el comprobante»**. Con el interruptor
+activo, al subir la paciente su comprobante de transferencia la inscripción pasa sola a
+`Aceptada`, sin que la profesional tenga que pulsar «Confirmar pago». La profesional
+sigue viendo ese comprobante en **Pagos** y puede pedir otro (la paciente vuelve a quedar
+pendiente y puede resubir) o dar de baja a la participante. Con el interruptor apagado el
+flujo manual actual no cambia.
+
+El Inicio de la nutrióloga muestra un pendiente «comprobante de pago por revisar» que
+abre **Actividades**, tanto para los comprobantes automáticos como para los manuales.
+
+## Fuera de alcance
+
+- No se integra Stripe, Mercado Pago, PayPal, webhooks ni verificación bancaria: no se
+  comprueba que el dinero llegó, solo que se subió un archivo con formato válido.
+- No se añaden reembolsos, notificaciones nuevas, permisos ni funcionalidades clínicas.
+- No se modifica `backend/schedule_service` (pagos de citas) ni el flujo de actividades
+  gratuitas. No se cambia el diseño del acceso ni del dashboard.
+- No se publica en producción: la migración se aplica de forma explícita y previo
+  respaldo en cada instalación.
+
+## Criterios de aceptación
+
+- La columna `taller.confirmacion_automatica` nace con valor `false` en actividades
+  nuevas y existentes; una actividad gratuita siempre la guarda como `false`.
+- El formulario de crear/editar actividad ofrece la casilla solo cuando el costo es
+  «De pago», y el detalle explica la regla vigente en «Solicitudes».
+- Con el interruptor activo: aprobar la solicitud reserva el lugar; subir el comprobante
+  devuelve `Aceptada`, mantiene el comprobante en revisión y la paciente ve
+  «Inscripción confirmada»; el Inicio profesional marca el pendiente y el detalle sigue
+  mostrando el comprobante para revisión.
+- «Pedir otro comprobante» devuelve la inscripción a pendiente, permite una nueva carga y
+  vuelve a confirmar automáticamente; «Confirmar pago» sigue funcionando en ambos modos.
+- Con el interruptor apagado, el flujo manual probado sigue intacto.
+- Pasan lint, build, pruebas Node/de navegador y los tres smoke tests de backend.
+
+## Decisiones
+
+- El interruptor nace apagado para no cambiar el comportamiento de actividades ya
+  creadas; la activación es una decisión explícita por actividad.
+- La aceptación automática ocurre en el servidor, dentro de la misma transacción de la
+  carga, y el cupo ya estaba reservado al aprobar la solicitud: no puede desbordarse.
+- La revisión posterior no desaparece: se distingue por el estado del comprobante, no por
+  la etiqueta de la inscripción, para que una persona ya inscrita pueda ser corregida.
+- El riesgo aceptado es que una captura falsa pueda confirmar una inscripción; por eso se
+  conservan «Pedir otro comprobante» y «Dar de baja».
+
+# Novena entrega: aviso de solicitudes de acceso en el Inicio
+
+## Producto final
+
+Al entrar a su Inicio, la nutrióloga ve un aviso compacto dentro de la sección
+«TUS ACTIVIDADES» cuando una paciente quiere ingresar a una actividad y aún no
+hay respuesta. El aviso indica cuántas solicitudes esperan y ofrece «Revisar
+solicitudes», que abre Actividades con el detalle de cada persona y sus botones
+para aceptar o rechazar. El pendiente del calendario del Inicio sigue existiendo.
+El contador se actualiza solo al volver a la pestaña, al recuperar el foco y cada
+30 segundos mientras la sección Inicio esté visible.
+
+## Alcance
+
+- Solo cuenta solicitudes de ingreso pendientes: `estado='Pendiente'` y
+  `reserva_pago_hasta IS NULL`, en actividades no cerradas. No cuenta reservas de
+  pago ni comprobantes; esos ya tienen su pendiente «Pago por revisar».
+- El destinatario es la profesional que administra la actividad, dentro de su
+  Inicio. No hay correo, push, campana nueva ni mensajes hacia la paciente.
+- Se reutiliza `solicitudes`, que `GET /api/v1/workshops` ya entrega. No se crean
+  tablas, migraciones ni endpoints nuevos.
+
+## Criterios de aceptación
+
+- Con una solicitud pendiente en una actividad no cerrada, el Inicio muestra
+  «1 paciente quiere ingresar a una actividad» y el botón «Revisar solicitudes».
+- Con dos o más, el texto usa el plural; sin solicitudes, el aviso no aparece y
+  las actividades cerradas no contribuyen al conteo.
+- «Revisar solicitudes» cambia a la sección Actividades, igual que el pendiente
+  del calendario.
+- Al enfocar la ventana, hacer visible la pestaña o esperar 30 segundos en
+  Inicio, el listado de actividades se vuelve a consultar y el aviso refleja el
+  estado actual sin recargar la página.
+- Pasan lint, build, pruebas Node y la prueba de navegador del Inicio
+  profesional.
+
+## Decisiones
+
+- El aviso vive dentro de «TUS ACTIVIDADES» en lugar de una tarjeta nueva porque
+  antes se retiraron los resúmenes del Inicio por solicitud del equipo.
+- No se añade una tabla de notificaciones: el dato ya existe y solo faltaba
+  que el Inicio lo consultara de nuevo. Esto evita correos y emisores nuevos.
+- El aviso global no sustituye al pendiente con fecha del calendario: ambos
+  usan el mismo conteo y llevan al mismo destino.
+
+# Décima entrega: aviso de aprobación y pago para la paciente
+
+## Corrección previa
+
+Al aprobar una actividad de pago aparecía «No se pudo consultar la base de datos».
+El error no era de conexión: `auth_db` no tenía la tabla
+`public.cuenta_transferencia_especialista` creada por la migración 030. Se respaldó
+la base, se aplicó esa migración y se verificó que «Aprobar y reservar» devuelve
+`Pendiente de pago` con inicio y fin del plazo. No se cambió el código por ello.
+
+## Producto final
+
+En el Inicio de la paciente, dentro de «Tus actividades», aparece un aviso cuando
+su solicitud a una actividad de pago fue aprobada y aún debe pagar. El aviso dice
+que la solicitud fue aprobada y que tiene un lugar reservado, muestra el periodo
+de pago configurado («Inicio de pagos» y «Fecha límite de pago», fechas de
+Mazatlán) y la fecha exacta en que debe subir el comprobante. El botón «Subir
+comprobante» abre directamente el formulario de esa actividad; mientras el
+periodo no ha comenzado, el botón está deshabilitado y se indica cuándo se
+habilita. El listado del Inicio se refresca al enfocar/visibilizar la pestaña y
+cada 30 segundos, igual que el de la profesional.
+
+## Alcance
+
+- Solo avisa a la paciente de sus propias actividades con `solicitud` en
+  `Pendiente de pago` o `Requiere otro comprobante`, excluyendo cerradas y
+  terminadas. `Pago en revisión` no pide una nueva acción.
+- Se reutilizan `GET /api/v1/workshops` y `GET /api/v1/actividades/{id}/pago`.
+  El servidor sigue siendo quien decide `pago_abierto`; el navegador solo muestra
+  y deshabilita, nunca habilita la subida anticipada.
+- Supuesto: el aviso es interno, en el Inicio. No hay correo, push, campana,
+  tabla de notificaciones ni mensaje nuevo hacia la profesional. Queda revisar
+  si el equipo esperaba otro canal.
+
+## Criterios de aceptación
+
+- Con una solicitud aprobada en una actividad de pago, el Inicio muestra
+  «Tu solicitud fue aprobada», el nombre de la actividad, el rango de fechas de
+  pago y el plazo exacto para subir el comprobante.
+- Con `Requiere otro comprobante`, el aviso indica que se necesita otro archivo
+  y conserva el nuevo plazo devuelto por la API.
+- Si `pago_abierto` es `false`, el botón «Subir comprobante» está deshabilitado
+  y aparece la fecha en que se habilita; cuando el servidor lo habilita, el
+  mismo botón abre el formulario sin recargar la página.
+- «Subir comprobante» abre Actividades → Disponibles con esa actividad ya
+  seleccionada y el formulario existente de pago.
+- Pasan lint, build, pruebas Node del Inicio y de plazos, y la prueba de
+  navegador del Inicio de la paciente.
+
+## Decisiones
+
+- El destino es Disponibles, no Mis actividades, porque el formulario de pago ya
+  vive en el detalle del catálogo; no se duplica en otra vista.
+- El plazo exacto se toma de `/pago` y no se calcula en el navegador: una edición
+  posterior de las fechas de la actividad no debe alterar la reserva ya emitida.
+- El aviso usa el estado derivado de la API; si la solicitud se confirma o
+  vence, desaparece al refrescar. No se guarda historial de avisos leídos.
+
+# Undécima entrega: resumen acotado en el Inicio de la paciente
+
+## Producto final
+
+«Tus actividades» del Inicio pasa a ser un avance: muestra como máximo cuatro
+elementos en total, contando juntos los avisos de pago y las inscripciones
+vigentes. Para llegar al listado completo se conserva un solo acceso, «Ver mis
+actividades», en la esquina superior derecha. Las inscripciones siguen viéndose
+todas en Actividades → Mis actividades → Vigentes; el Inicio solo deja de
+saturar la pantalla.
+
+## Alcance
+
+- El corte se aplica al conjunto: los avisos de pago tienen prioridad por ser
+  acciones pendientes y las inscripciones ocupan los lugares que queden.
+- Se conservan los filtros existentes: cerradas y con `fecha_fin` pasada no
+  cuentan para el resumen, igual que en «Actividades vigentes».
+- Se retira el enlace inferior «Ver N actividades más en Mis actividades» por
+  redundante; queda únicamente «Ver mis actividades» de siempre.
+- No se cambia la API, el orden de la lista, los filtros de Mis actividades ni
+  el calendario: el calendario sigue marcando todas las fechas publicadas.
+
+## Criterios de aceptación
+
+- Con dos avisos de pago y seis inscripciones vigentes, el Inicio muestra dos
+  avisos y dos inscripciones: cuatro elementos en total.
+- «Mis actividades → Vigentes» muestra las seis inscripciones sin corte.
+- Solo aparece un botón «Ver mis actividades» en la sección; no hay enlace
+  inferior de actividades restantes.
+- Pasan lint, build, pruebas Node del Inicio y la prueba de navegador del Inicio
+  de la paciente.
+
+## Decisiones
+
+- El límite es una constante (`LIMITE_RESUMEN_INICIO = 4`) en `inicioModel.js`
+  y `resumenInicioPaciente()` reparte ese cupo entre pagos e inscripciones.
+- Se conserva el enlace superior porque ya existía antes del resumen; el
+  inferior se añadió en esta entrega y era duplicado.
+

@@ -85,7 +85,7 @@ function syntheticData() {
       palabras_clave: ['hambre'], fecha_inicio: keyOf(sumar(-5)), fecha_fin: keyOf(sumar(20)),
       modalidad: 'En línea', cupo_maximo: 12, estado: 'Publicado', creada_en: '2026-11-01T10:00:00',
       tipo_programa: 'Curso', numero_sesiones: 4, hora_inicio: '09:00:00', ponente: null,
-      precio_centavos: 0, sede: null, inscritas: 1, solicitudes: 1, actividades: 3,
+      precio_centavos: 0, sede: null, inscritas: 1, solicitudes: 1, comprobantes_pendientes: 1, actividades: 3,
       calendario: [{ fecha: keyOf(dos), hora: '09:00:00', modalidad: 'En línea', sede: null }],
     }, {
       id_taller: 2, nombre: 'Historial cerrado', estado: 'Cerrado', solicitudes: 5, actividades: 1,
@@ -146,6 +146,8 @@ async function run() {
     await calendario.waitFor()
     await page.getByText('TUS ACTIVIDADES', { exact: true }).waitFor()
     await page.getByRole('button', { name: 'Administrar actividades', exact: true }).waitFor()
+    await page.getByText('1 paciente quiere ingresar a una actividad', { exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Revisar solicitudes', exact: true }).waitFor()
     assert.equal(await page.getByText('TUS CURSOS', { exact: true }).count(), 0, 'el Inicio ya no dice TUS CURSOS')
     await calendario.getByText('Tus citas, sesiones de tus actividades y pendientes en un solo lugar.', { exact: true }).waitFor()
     const leyenda = calendario.getByRole('list', { name: 'Leyenda', exact: true })
@@ -156,16 +158,24 @@ async function run() {
     assert.ok(await calendario.locator('button[aria-pressed]').count() >= 35, 'la rejilla tiene semanas completas')
     assert.ok(await calendario.getByRole('button', { name: 'Hoy', exact: true }).count() === 1, 'botón Hoy')
 
-    // 2. Hoy muestra la solicitud de taller como pendiente del día.
+    // 2. Hoy muestra la solicitud y el comprobante de pago como pendientes del día.
     const hoyLabel = await longDate(page, data.hoy)
     const celdaHoy = calendario.locator(`button[aria-label^="${hoyLabel}"]`)
     assert.equal(await celdaHoy.count(), 1, 'una sola celda para hoy')
-    assert.match(await celdaHoy.getAttribute('aria-label'), /1 pendiente/, 'hoy marca la solicitud')
+    assert.match(await celdaHoy.getAttribute('aria-label'), /2 pendientes/, 'hoy marca solicitud y pago')
     await celdaHoy.click()
     await detalle.getByText('1 solicitud de taller por revisar', { exact: true }).waitFor()
+    await detalle.getByText('Pago por revisar', { exact: true }).waitFor()
+    await detalle.getByText('1 comprobante de transferencia de tus actividades.', { exact: true }).waitFor()
 
     // 3. «Ver en Actividades» cambia a la sección de cursos y vuelve al Inicio.
-    await detalle.getByRole('button', { name: 'Ver en Actividades', exact: false }).click()
+    await detalle.getByRole('button', { name: 'Ver en Actividades', exact: false }).first().click()
+    await page.getByText('Publica actividades y revisa sus solicitudes de ingreso.').waitFor()
+    await menu.getByRole('button', { name: 'Inicio', exact: true }).click()
+    await calendario.waitFor()
+
+    // 3b. El aviso de acceso también lleva a Actividades.
+    await page.getByRole('button', { name: 'Revisar solicitudes', exact: true }).click()
     await page.getByText('Publica actividades y revisa sus solicitudes de ingreso.').waitFor()
     await menu.getByRole('button', { name: 'Inicio', exact: true }).click()
     await calendario.waitFor()
@@ -217,7 +227,7 @@ async function run() {
     assert.equal(await leyendaAgenda.count(), 1, 'leyenda compartida en Citas')
     const fondo = async etiqueta => leyendaAgenda.locator('li', { hasText: etiqueta }).locator('i')
       .evaluate(el => getComputedStyle(el).backgroundColor)
-    assert.equal(await fondo('Cita agendada'), 'rgb(216, 185, 238)', 'confirmada en lila suave')
+    assert.equal(await fondo('Cita agendada'), 'rgb(152, 96, 181)', 'confirmada con el lila reforzado')
     assert.equal(await fondo('Cita por aceptar'), 'rgb(142, 107, 194)', 'por aceptar en lila oscuro')
     await secciones.getByRole('button', { name: 'Mi disponibilidad', exact: true }).click()
     const agendaDisponibilidad = page.getByRole('region', { name: 'Calendario de disponibilidad' })
@@ -270,6 +280,13 @@ async function run() {
     await page.getByLabel('Sede o dirección').waitFor()
     await page.locator('#taller-modalidad').selectOption('En línea y presencial')
     assert.equal(await page.locator('#sesion-fecha-0').count(), 1, 'la subforma sigue visible en mixta')
+    await page.locator('#taller-costo').selectOption('pago')
+    const interruptor = page.locator('#taller-confirmacion-automatica')
+    await interruptor.waitFor()
+    assert.equal(await interruptor.isChecked(), false, 'la confirmación automática nace apagada')
+    assert.equal(await interruptor.isDisabled(), false)
+    await page.locator('#taller-costo').selectOption('gratis')
+    assert.equal(await interruptor.count(), 0, 'sin interruptor en actividad gratuita')
     await page.getByRole('button', { name: 'Cancelar', exact: true }).click()
     await menu.getByRole('button', { name: 'Inicio', exact: true }).click()
     await calendario.waitFor()

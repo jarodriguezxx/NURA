@@ -41,7 +41,8 @@ def run():
                               "013_talleres_comentarios.sql", "014_talleres_orden.sql", "017_actividades_tipo_cupos.sql",
                               "018_actividades_costo_acceso.sql", "019_actividades_reserva_pago.sql", "020_actividades_comprobantes.sql",
                               "021_taller_dossier.sql", "025_actividades_fechas_pago.sql",
-                              "030_datos_bancarios_transferencia.sql", "031_fichas_activacion.sql"):
+                              "030_datos_bancarios_transferencia.sql", "031_fichas_activacion.sql",
+                               "032_actividades_pago_automatico.sql"):
                 conn.execute((BASE / "migrations" / migration).read_text(encoding="utf-8"))
             conn.execute(
                 "INSERT INTO cuenta_transferencia_especialista (id_especialista,banco,titular,clabe) "
@@ -272,6 +273,58 @@ def run():
                 assert free_approval.status_code == 200 and free_approval.json()["solicitud"] == "Aceptada"
                 enrolled = client.get(f"{workshops}/{free_id}", headers=headers(1))
                 assert enrolled.status_code == 200 and enrolled.json()["enlace"] == meeting
+                assert enrolled.json()["confirmacion_automatica"] is False
+
+                # Confirmación automática: se activa por actividad y nace apagada.
+                automatico = client.post(workshops, headers=specialist, json={
+                    "nombre": "Taller de pago automático", "tipo_programa": "Taller",
+                    "modalidad": "En línea", "estado": "Publicado", "cupo_maximo": 2,
+                    "precio_centavos": 10000, "confirmacion_automatica": True,
+                    "hora_inicio": "10:00", "enlace": meeting,
+                })
+                assert automatico.status_code == 201, automatico.text
+                assert automatico.json()["confirmacion_automatica"] is True
+                id_auto = automatico.json()["id"]
+                # Una actividad gratuita nunca conserva el interruptor activo.
+                sin_costo = client.patch(f"{workshops}/{id_auto}", headers=specialist, json={"precio_centavos": 0})
+                assert sin_costo.status_code == 200 and sin_costo.json()["confirmacion_automatica"] is False
+                reactivado = client.patch(f"{workshops}/{id_auto}", headers=specialist,
+                                          json={"precio_centavos": 10000, "confirmacion_automatica": True})
+                assert reactivado.status_code == 200 and reactivado.json()["confirmacion_automatica"] is True
+                assert client.post(f"{endpoint}/{id_auto}/solicitudes", headers=headers(1)).status_code == 201
+                auto_reserva = client.patch(f"{workshops}/{id_auto}/requests/1", headers=specialist,
+                                            json={"accion": "aceptar"})
+                assert auto_reserva.status_code == 200 and auto_reserva.json()["solicitud"] == "Pendiente de pago"
+                auto_pago = f"{endpoint}/{id_auto}/pago"
+                assert client.get(auto_pago, headers=headers(1)).json()["confirmacion_automatica"] is True
+                auto_subida = client.post(auto_pago + "/comprobante", headers=headers(1),
+                                          files={"archivo": ("comprobante.pdf", example_pdf, "application/pdf")})
+                assert auto_subida.status_code == 201, auto_subida.text
+                assert auto_subida.json()["solicitud"] == "Aceptada"
+                assert auto_subida.json()["comprobante_estado"] == "revision"
+                assert client.get(f"{workshops}/{id_auto}", headers=headers(1)).status_code == 200
+                auto_detalle = client.get(f"{workshops}/{id_auto}", headers=specialist).json()
+                assert [row["id"] for row in auto_detalle["participantes"]] == [1]
+                assert [row["id"] for row in auto_detalle["reservas_pago"]] == [1]
+                assert auto_detalle["reservas_pago"][0]["comprobante_pendiente"] is True
+                ruta_auto = f"{endpoint}/{id_auto}/pagos/1"
+                assert client.get(ruta_auto + "/comprobante/1", headers=specialist).status_code == 200
+                auto_listado = next(row for row in client.get(workshops, headers=specialist).json()
+                                    if row["id"] == id_auto)
+                assert auto_listado["comprobantes_pendientes"] == 1
+                # Pedir otro comprobante devuelve la inscripción a pendiente y permite resubir.
+                auto_otro = client.patch(ruta_auto, headers=specialist,
+                                         json={"accion": "pedir_otro", "version": 1, "motivo": "No se lee el total."})
+                assert auto_otro.status_code == 200 and auto_otro.json()["solicitud"] == "Requiere otro comprobante"
+                assert client.get(ruta_auto + "/comprobante/1", headers=specialist).status_code == 404
+                auto_reposicion = client.post(auto_pago + "/comprobante", headers=headers(1),
+                                              files={"archivo": ("comprobante.pdf", example_pdf, "application/pdf")})
+                assert auto_reposicion.status_code == 201 and auto_reposicion.json()["solicitud"] == "Aceptada"
+                assert client.patch(ruta_auto, headers=specialist,
+                                    json={"accion": "confirmar", "version": 2}).json()["solicitud"] == "Aceptada"
+                estado_confirmado = client.get(auto_pago, headers=headers(1)).json()
+                assert estado_confirmado["solicitud"] == "Aceptada"
+                assert estado_confirmado["comprobante_estado"] == "confirmado"
 
                 from pruebas_fechas_pago import verificar_fechas_pago
                 verificar_fechas_pago(client, headers, specialist, workshops, endpoint, config, name)

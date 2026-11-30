@@ -27,7 +27,7 @@ COMENTARIO_MAX = 2000
 EXTENSIONES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".pdf": "application/pdf"}
 logger = logging.getLogger("nura.talleres")
 CAMPOS_PROGRAMA = ("tipo_programa", "numero_sesiones", "hora_inicio", "ponente", "calendario",
-                   "precio_centavos", "sede", "fecha_pago_inicio", "fecha_pago_fin")
+                   "precio_centavos", "confirmacion_automatica", "sede", "fecha_pago_inicio", "fecha_pago_fin")
 CAMPOS_PROGRAMA_PRIVADOS = ("enlace",)
 CAMPOS_TALLER = ("nombre", "descripcion", "palabras_clave", "fecha_inicio", "fecha_fin", "modalidad",
                  "cupo_maximo", "estado") + CAMPOS_PROGRAMA + CAMPOS_PROGRAMA_PRIVADOS
@@ -194,12 +194,15 @@ def list_workshops(credentials, q=None, estado=None):
                 " WHERE i.id_taller = t.id_taller AND i.estado = 'Aceptada') AS inscritas, "
                 "(SELECT count(*) FROM public.taller_inscripcion i "
                 " WHERE i.id_taller = t.id_taller AND i.estado = 'Pendiente' AND i.reserva_pago_hasta IS NULL) AS solicitudes, "
+                "(SELECT count(*) FROM public.taller_inscripcion i "
+                " WHERE i.id_taller = t.id_taller AND i.comprobante_estado = 'revision' "
+                " AND (i.inscrita_por = %s OR t.creada_por = %s)) AS comprobantes_pendientes, "
                 "(SELECT count(*) FROM public.taller_actividad a WHERE a.id_taller = t.id_taller) AS actividades "
                 "FROM public.taller t "
                 "WHERE (%s = '' OR lower(t.nombre) LIKE %s OR lower(coalesce(t.descripcion, '')) LIKE %s) "
                 "AND (%s::text IS NULL OR t.estado = %s) "
                 "ORDER BY t.creada_en DESC, t.id_taller DESC",
-                (termino, filtro, filtro, estado, estado),
+                (cuenta["id_usuario"], cuenta["id_usuario"], termino, filtro, filtro, estado, estado),
             ).fetchall()
         else:
             # Catalog = published courses; plus every course with an accepted enrollment
@@ -221,6 +224,7 @@ def list_workshops(credentials, q=None, estado=None):
             ).fetchall()
     if especialista:
         return [_publico(row, {"inscritas": row["inscritas"], "solicitudes": row["solicitudes"],
+                               "comprobantes_pendientes": row["comprobantes_pendientes"],
                                "actividades": row["actividades"]}, incluye_enlace=True) for row in rows]
     lista = []
     for row in rows:
@@ -277,6 +281,7 @@ def _preparar_programa(campos, actual=None):
             raise HTTPException(422, "La fecha de cierre debe ser igual o posterior a la de inicio.")
     apertura, cierre = datos.get('fecha_pago_inicio'), datos.get('fecha_pago_fin')
     if (datos.get('precio_centavos') or 0) <= 0:
+        campos['confirmacion_automatica'] = False
         if apertura or cierre or (actual and (actual.get('fecha_pago_inicio') or actual.get('fecha_pago_fin'))):
             campos['fecha_pago_inicio'] = campos['fecha_pago_fin'] = None
     else:
@@ -418,10 +423,12 @@ def get_workshop(credentials, id_taller):
                 "THEN i.comprobante_nombre END AS comprobante_nombre, "
                 "CASE WHEN i.inscrita_por = %(especialista)s OR t.creada_por = %(especialista)s "
                 "THEN i.comprobante_mime END AS comprobante_mime, "
-                "i.comprobante_en, i.comprobante_version "
+                "i.comprobante_en, i.comprobante_version, "
+                "i.comprobante_estado = 'revision' AS comprobante_pendiente "
                 "FROM public.taller_inscripcion i JOIN public.usuario u ON u.id_usuario = i.id_paciente "
                 "JOIN public.taller t ON t.id_taller = i.id_taller "
-                f"WHERE i.id_taller = %(taller)s AND {RESERVA_PAGO_VIGENTE} "
+                f"WHERE i.id_taller = %(taller)s AND ({RESERVA_PAGO_VIGENTE} "
+                "OR (i.estado = 'Aceptada' AND i.comprobante_estado = 'revision')) "
                 "ORDER BY i.reserva_pago_hasta, u.nombre",
                 {"taller": id_taller, "especialista": cuenta["id_usuario"]},
             ).fetchall()
@@ -582,14 +589,16 @@ def duplicate_workshop(credentials, id_taller):
         nuevo = conn.execute(
             "INSERT INTO public.taller (nombre, descripcion, palabras_clave, fecha_inicio, fecha_fin, "
             "modalidad, cupo_maximo, estado, carpeta_drive_id, creada_por, creada_en, "
-            "tipo_programa, numero_sesiones, hora_inicio, ponente, calendario, precio_centavos, sede, enlace) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, 'Borrador', NULL, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+            "tipo_programa, numero_sesiones, hora_inicio, ponente, calendario, precio_centavos, "
+            "confirmacion_automatica, sede, enlace) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, 'Borrador', NULL, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
             "RETURNING id_taller, nombre",
             (nuevo_nombre, origen["descripcion"], list(origen["palabras_clave"] or []),
              origen["fecha_inicio"], origen["fecha_fin"], origen["modalidad"], origen["cupo_maximo"],
              especialista["id_usuario"], datetime.now(timezone.utc), origen["tipo_programa"],
              origen["numero_sesiones"], origen["hora_inicio"], origen["ponente"],
-             Jsonb(origen["calendario"] or []), origen["precio_centavos"], origen["sede"], origen["enlace"]),
+             Jsonb(origen["calendario"] or []), origen["precio_centavos"],
+             origen["confirmacion_automatica"], origen["sede"], origen["enlace"]),
         ).fetchone()
         fichas = conn.execute(
             "SELECT id_actividad, titulo, instrucciones, tipo, permite_archivo, vista_previa, estado, orden "
