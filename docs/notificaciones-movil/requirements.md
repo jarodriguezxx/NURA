@@ -5,3 +5,4 @@
 - Conservar campana, cierre, Escape, acciones y aspecto de escritorio y ambos temas.
 - Retirar las tres tarjetas de resumen de Inicio profesional y separar los tonos similares del calendario compartido.
 - Corrección posterior del usuario: conservar las tres tarjetas de resumen de Inicio profesional.
+- Ajuste del usuario: Cita por aceptar debe ser morada (#8054B5), tanto en la leyenda como en las barras del calendario.

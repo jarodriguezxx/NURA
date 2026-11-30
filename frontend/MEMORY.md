@@ -64,3 +64,4 @@
 - No presentar una cita pendiente como confirmada ni un retiro de Meet como finalizado si requiere verificación.
 - No editar cambios paralelos del backend al trabajar en la agenda.
 - En `TallerDetalle.jsx` la bandera `cerrado` (taller Cerrado) oculta controles de escritura; el backend también lo rechaza con 409. No volver a mostrar el borrado de fichas en cerrado. `FichaRow` recibe props sueltas (`titulo`, `tipo`, `nombre`): envolver la ficha en un objeto causaba `Cannot read properties of undefined (reading 'titulo')`; mantener `renderFicha(ficha, posicion)`.
+- 30 nov: Cita por aceptar vuelve a morado #8054B5 por petición del usuario; leyendas y barras comparten dayFill, agendada sigue verde.

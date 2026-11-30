@@ -14,7 +14,7 @@ export const dotDisponibilidad = 'bg-[#5E9B84]'
 export const dotPendiente = 'bg-[#B87C0B]'
 export const dayFill = color => ({
   'bg-salvia-600': '#6F8C35',
-  'bg-lila-200': '#418B53', 'bg-lila-700': '#D9AA00',
+  'bg-lila-200': '#418B53', 'bg-lila-700': '#8054B5',
   [dotSesion]: '#3979BA', [dotFicha]: '#9860B5',
   [dotActividad]: '#C25424', [dotDisponibilidad]: '#278574',
   [dotPendiente]: '#B87C0B',
