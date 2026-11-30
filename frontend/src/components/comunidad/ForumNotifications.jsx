@@ -99,9 +99,9 @@ export default function ForumNotifications({ token, canModerate = false, onRevie
       <IconBell size={20} stroke={1.5} aria-hidden />
       {total > 0 && <span aria-label={`${total} avisos pendientes`} className="absolute -right-1 -top-1 rounded-full bg-[#581E4B] px-1.5 text-[10px] text-white">{total > 99 ? '99+' : total}</span>}
     </button>
-    {open && <section id={id} aria-label="Notificaciones del Foro" className="nura-card nura-popover absolute right-0 top-12 z-50 max-h-[70vh] w-[min(360px,calc(100vw-40px))] overflow-y-auto p-5 shadow-xl">
-      <div className="flex items-center justify-between gap-3"><h2 className="font-semibold text-ink">Notificaciones del Foro</h2>
-        <button type="button" aria-label="Cerrar notificaciones" onClick={() => { setOpen(false); trigger.current?.focus() }}><IconX size={20} aria-hidden /></button>
+    {open && <section id={id} aria-label="Notificaciones del Foro" className="nura-card nura-popover forum-notifications-panel absolute right-0 top-12 z-50 max-h-[70vh] w-[360px] overflow-y-auto p-5 shadow-xl">
+      <div className="flex items-start justify-between gap-3"><h2 className="font-semibold text-ink">Notificaciones del Foro</h2>
+        <button type="button" aria-label="Cerrar notificaciones" className="grid size-9 shrink-0 place-items-center rounded-full hover:bg-black/5 dark:hover:bg-white/10" onClick={() => { setOpen(false); trigger.current?.focus() }}><IconX size={20} aria-hidden /></button>
       </div>
       {summaryError && <p role="alert" className="community-error mt-3 text-sm">{summaryError}</p>}
       {canModerate && <div className="mt-4 rounded-xl bg-lila-50 p-3 dark:bg-[#362d40]">
@@ -117,8 +117,8 @@ export default function ForumNotifications({ token, canModerate = false, onRevie
           : <button type="button" className={ghost + ' mt-2'} onClick={() => read(item)}>Marcar como leída</button>}
       </li>)}</ul>
       {loading && <p role="status" className="mt-3 text-sm">Cargando notificaciones…</p>}
-      {cursor && <button type="button" disabled={loading} className={ghost + ' mt-3'} onClick={more}>Ver notificaciones anteriores</button>}
-      <button type="button" disabled={loading} className={ghost + ' mt-3'} onClick={() => setAttempt(value => value + 1)}>Actualizar notificaciones</button>
+      {cursor && <button type="button" disabled={loading} className={ghost + ' mt-3 max-w-full whitespace-normal text-center'} onClick={more}>Ver notificaciones anteriores</button>}
+      <button type="button" disabled={loading} className={ghost + ' mt-3 max-w-full whitespace-normal text-center'} onClick={() => setAttempt(value => value + 1)}>Actualizar notificaciones</button>
     </section>}
   </div>
 }

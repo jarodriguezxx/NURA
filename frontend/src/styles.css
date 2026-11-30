@@ -358,3 +358,17 @@ main:focus:not(:focus-visible), h1[tabindex="-1"]:focus:not(:focus-visible), #di
   .dashboard-has-assistant .dashboard-wordmark { font-size: 18px; }
   .dashboard-has-assistant .dashboard-wordmark small { font-size: 7px; }
 }
+
+/* La campana no debe desplazar el panel fuera de la pantalla móvil. */
+@media (max-width: 767px) {
+  .forum-notifications-panel {
+    position: fixed;
+    inset: 72px 12px auto;
+    width: auto;
+    max-height: calc(100dvh - 160px);
+    padding: 16px;
+    border-radius: 22px;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+  }
+}

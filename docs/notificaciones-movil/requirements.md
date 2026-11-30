@@ -1,0 +1,6 @@
+# Panel de notificaciones móvil
+
+- Mantener el panel dentro de la pantalla con márgenes laterales.
+- Limitar su altura y permitir desplazamiento interno sin arrastrar el contenido al llegar al borde.
+- Conservar campana, cierre, Escape, acciones y aspecto de escritorio y ambos temas.
+- Retirar las tres tarjetas de resumen de Inicio profesional y separar los tonos similares del calendario compartido.
