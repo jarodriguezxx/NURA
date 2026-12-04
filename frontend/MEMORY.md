@@ -37,6 +37,7 @@
 - 27 nov: Perfil bancario guarda una whitelist (`banco`, `titular`, `clabe`); la respuesta GET también trae `actualizada_en`/`completa`, que Pydantic rechaza si se reenvían. Ver `test:perfil-transferencia`.
 - 24-25 nov, Comunidad: Foro/Facebook compactos, moderación y etiquetas; tema compartido, paleta oscura acotada y encabezado paciente intacto. Sin cambios de base en las últimas mejoras. Ver docs/comunidad/publicacion-develop-20261124/ y docs/comunidad/contraste-20261124/.
 ## Estado actual
+- 3 dic: paginas publicas /privacidad y /condiciones, enlaces desde portada/acceso/registro; no esperan restauracion de sesion ni redirigen una visita legal al panel. Lint/build/smoke y navegador movil/escritorio verificados. No registrar aceptacion ni afirmar verificacion de Google.
 - 3 dic: Solicitudes y cambios al inicio de Agenda paciente, antes de preferencias de avisos y calendario; conserva desplegable y acciones. Publicacion autorizada posteriormente por el usuario.
 - 3 dic: barra de preferencias de avisos al inicio de Agenda paciente, antes del calendario; conserva apertura del modal. Publicacion autorizada posteriormente por el usuario.
 - 3 dic: tarjeta «Conoce a Nuri» movida debajo de la bienvenida de Inicio paciente, antes de actividades y calendario. Publicacion autorizada posteriormente por el usuario.

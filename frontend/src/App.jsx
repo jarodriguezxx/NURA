@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useUnsavedChanges } from './components/UnsavedChanges.jsx'
 import HomePage from './modules/inicio/pages/HomePage.jsx'
+import LegalPage from './modules/inicio/pages/LegalPage.jsx'
+import { legalDocuments } from './modules/inicio/pages/legalContent.js'
 import LoginPage from './modules/autenticacion/pages/LoginPage.jsx'
 import RecoveryPage from './modules/autenticacion/pages/RecoveryPage.jsx'
 import RegisterPage from './modules/autenticacion/pages/RegisterPage.jsx'
@@ -33,7 +35,7 @@ export default function App() {
   }, [requestLeave])
 
   useEffect(() => {
-    document.title = path === '/recuperar-contrasena' ? 'Flor de higo · Recuperar acceso' : path === '/restablecer-contrasena' ? 'Flor de higo · Nueva contraseña' : path === '/' ? 'Flor de higo · Florece desde tu interior' : path === '/registro' ? 'Flor de higo · Crear cuenta' : path === '/mi-espacio' && session ? 'Flor de higo · Mi espacio' : 'Flor de higo · Iniciar sesión'
+    document.title = legalDocuments[path] ? 'Flor de higo · ' + legalDocuments[path].title : path === '/recuperar-contrasena' ? 'Flor de higo · Recuperar acceso' : path === '/restablecer-contrasena' ? 'Flor de higo · Nueva contraseña' : path === '/' ? 'Flor de higo · Florece desde tu interior' : path === '/registro' ? 'Flor de higo · Crear cuenta' : path === '/mi-espacio' && session ? 'Flor de higo · Mi espacio' : 'Flor de higo · Iniciar sesión'
   }, [path, session])
 
   useEffect(() => {
@@ -49,7 +51,7 @@ export default function App() {
   useEffect(() => {
     let cancelled = false
     request('/session/restore', { method: 'POST' })
-      .then(result => { if (!cancelled) return completeSession(result) })
+      .then(result => { if (!cancelled) return completeSession(result, !legalDocuments[window.location.pathname]) })
       .catch(() => {})
       .finally(() => { if (!cancelled) setSessionReady(true) })
     return () => { cancelled = true }
@@ -108,7 +110,7 @@ export default function App() {
     await completeSession(result)
   }
 
-  async function completeSession(result) {
+  async function completeSession(result, redirect = true) {
     if (!result?.access_token) return
     const [profile, health] = await Promise.all([
       request('/perfil', { token: result.access_token }), request('/health'),
@@ -131,7 +133,7 @@ export default function App() {
       }
     }
     const query = params.toString()
-    navigate('/mi-espacio' + (query ? '?' + query : ''), true)
+    if (redirect) navigate('/mi-espacio' + (query ? '?' + query : ''), true)
   }
 
   function logout() {
@@ -144,7 +146,8 @@ export default function App() {
   }
 
   let page
-  if (!sessionReady) page = <main id="main-content" aria-busy="true" />
+  if (legalDocuments[path]) page = <LegalPage path={path} onNavigate={onNavigate} />
+  else if (!sessionReady) page = <main id="main-content" aria-busy="true" />
   else if (path === '/') page = <HomePage onNavigate={onNavigate} />
   else if (path === '/recuperar-contrasena' || path === '/restablecer-contrasena') page = <RecoveryPage key={path} reset={path === '/restablecer-contrasena'} onNavigate={onNavigate} />
   else if (path === '/registro') page = <RegisterPage onNavigate={onNavigate} onGoogleSession={completeSession} />
