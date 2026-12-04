@@ -85,3 +85,9 @@ servicio de agenda; preservar los cambios de diseño existentes.
 - [x] Permitir a la especialista proponer horario manual o bloque disponible al reagendar una cita confirmada.
 - [x] Unificar las etiquetas de citas/pagos en tiras de ancho completo con texto centrado, grande y en negrita.
 - [x] Integrar ambos cambios sobre `develop` y verificar pruebas, build y lint.
+
+
+## Inscripcion e inicio del curso
+
+- [x] Ajustar etiquetas de inscripcion y explicar donde se define el inicio del curso.
+- [x] Ejecutar lint y build del frontend.

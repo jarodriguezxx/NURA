@@ -2,12 +2,16 @@ const FECHA = /^\d{4}-\d{2}-\d{2}$/
 const conFecha = valor => FECHA.test(String(valor || '').slice(0, 10))
 
 // Mensajes compartidos por el formulario de creación/edición. Las sesiones son la
-// fuente de las fechas de la actividad, también en modalidad simple.
-export function validarFechasPrograma({ mixta, modalidad, sesiones = [] }) {
+// fuente de sus propias fechas; el inicio del curso puede ser independiente.
+export function validarFechasPrograma({ mixta, modalidad, sesiones = [], fechaInicio }) {
   if (!sesiones.length) return 'Agrega al menos una fecha para la actividad.'
   if (sesiones.some(sesion => !conFecha(sesion?.fecha))) return 'Asigna una fecha válida a cada sesión.'
   const fechas = sesiones.map(sesion => String(sesion.fecha).slice(0, 10))
   if (new Set(fechas).size !== fechas.length) return 'Asigna una sola modalidad a cada fecha.'
+  if (fechaInicio !== undefined) {
+    if (!conFecha(fechaInicio)) return 'Selecciona la fecha de inicio del curso.'
+    if (fechas.some(fecha => fecha < fechaInicio)) return 'Las sesiones no pueden ser anteriores al inicio del curso.'
+  }
   const modalidades = new Set(sesiones.map(sesion => sesion?.modalidad))
   if (mixta) {
     if (modalidades.size !== 2 || !modalidades.has('En línea') || !modalidades.has('Presencial')) {

@@ -42,12 +42,12 @@ def create_session(correo: str, password: str, request=None, response=None):
 
 
 def restore_session(cookie, request, response):
-    from .session_cookie import SESSION_MAX_AGE, set_session_cookie
+    from .session_cookie import SESSION_MAX_AGE, set_session_cookie, clear_session_cookie
     with _sessions_lock:
         session = _sessions.get(cookie)
         if not session or time.time() - session["last_activity"] >= SESSION_MAX_AGE:
             _sessions.pop(cookie, None)
-            response.delete_cookie("nura_session", path="/", httponly=True, samesite="lax")
+            clear_session_cookie(response, request)
             raise HTTPException(401, "Sesión inválida o expirada")
         session["last_activity"] = time.time()
     set_session_cookie(response, request, cookie)

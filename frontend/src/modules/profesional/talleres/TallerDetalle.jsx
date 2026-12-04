@@ -424,9 +424,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
                 ? `Al aprobar una solicitud, reservas un lugar y el pago queda pendiente. El periodo de pago es del ${Fecha(taller.fecha_pago_inicio)} al ${Fecha(taller.fecha_pago_fin)}, incluido el último día (hora de Mazatlán). Cada reserva conserva el plazo asignado al aprobarla.`
                 : 'Al aprobar una solicitud, reservas un lugar durante 48 horas y el pago queda pendiente.')
               : 'Al aceptar una solicitud, se confirma la inscripción.'}
-            {requierePago && taller.confirmacion_automatica && (
-              ' Confirmación automática activada: al subir el comprobante la inscripción se acepta sola y el archivo queda en Pagos para tu revisión.'
-            )}
+            {requierePago && ' La inscripción se confirma cuando revisas y apruebas el comprobante.'}
           </p>
           <ul className="mt-4 divide-y divide-[#ECE4E7]">
             {solicitudes.map(solicitud => (

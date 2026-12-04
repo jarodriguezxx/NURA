@@ -275,7 +275,7 @@ def run():
                 assert enrolled.status_code == 200 and enrolled.json()["enlace"] == meeting
                 assert enrolled.json()["confirmacion_automatica"] is False
 
-                # Confirmación automática: se activa por actividad y nace apagada.
+                # Revision manual obligatoria, incluso frente a clientes y datos antiguos.
                 automatico = client.post(workshops, headers=specialist, json={
                     "nombre": "Taller de pago automático", "tipo_programa": "Taller",
                     "modalidad": "En línea", "estado": "Publicado", "cupo_maximo": 2,
@@ -283,28 +283,31 @@ def run():
                     "hora_inicio": "10:00", "enlace": meeting,
                 })
                 assert automatico.status_code == 201, automatico.text
-                assert automatico.json()["confirmacion_automatica"] is True
+                assert automatico.json()["confirmacion_automatica"] is False
                 id_auto = automatico.json()["id"]
                 # Una actividad gratuita nunca conserva el interruptor activo.
                 sin_costo = client.patch(f"{workshops}/{id_auto}", headers=specialist, json={"precio_centavos": 0})
                 assert sin_costo.status_code == 200 and sin_costo.json()["confirmacion_automatica"] is False
                 reactivado = client.patch(f"{workshops}/{id_auto}", headers=specialist,
                                           json={"precio_centavos": 10000, "confirmacion_automatica": True})
-                assert reactivado.status_code == 200 and reactivado.json()["confirmacion_automatica"] is True
+                assert reactivado.status_code == 200 and reactivado.json()["confirmacion_automatica"] is False
+                # Simular un registro legado: no debe conceder acceso al subir.
+                with psycopg.connect(**config, dbname=name) as legacy:
+                    legacy.execute("UPDATE taller SET confirmacion_automatica=true WHERE id_taller=%s", (id_auto,))
                 assert client.post(f"{endpoint}/{id_auto}/solicitudes", headers=headers(1)).status_code == 201
                 auto_reserva = client.patch(f"{workshops}/{id_auto}/requests/1", headers=specialist,
                                             json={"accion": "aceptar"})
                 assert auto_reserva.status_code == 200 and auto_reserva.json()["solicitud"] == "Pendiente de pago"
                 auto_pago = f"{endpoint}/{id_auto}/pago"
-                assert client.get(auto_pago, headers=headers(1)).json()["confirmacion_automatica"] is True
+                assert client.get(auto_pago, headers=headers(1)).json()["confirmacion_automatica"] is False
                 auto_subida = client.post(auto_pago + "/comprobante", headers=headers(1),
                                           files={"archivo": ("comprobante.pdf", example_pdf, "application/pdf")})
                 assert auto_subida.status_code == 201, auto_subida.text
-                assert auto_subida.json()["solicitud"] == "Aceptada"
+                assert auto_subida.json()["solicitud"] == "Pago en revisión"
                 assert auto_subida.json()["comprobante_estado"] == "revision"
-                assert client.get(f"{workshops}/{id_auto}", headers=headers(1)).status_code == 200
+                assert client.get(f"{workshops}/{id_auto}", headers=headers(1)).status_code == 404
                 auto_detalle = client.get(f"{workshops}/{id_auto}", headers=specialist).json()
-                assert [row["id"] for row in auto_detalle["participantes"]] == [1]
+                assert auto_detalle["participantes"] == []
                 assert [row["id"] for row in auto_detalle["reservas_pago"]] == [1]
                 assert auto_detalle["reservas_pago"][0]["comprobante_pendiente"] is True
                 ruta_auto = f"{endpoint}/{id_auto}/pagos/1"
@@ -319,12 +322,14 @@ def run():
                 assert client.get(ruta_auto + "/comprobante/1", headers=specialist).status_code == 404
                 auto_reposicion = client.post(auto_pago + "/comprobante", headers=headers(1),
                                               files={"archivo": ("comprobante.pdf", example_pdf, "application/pdf")})
-                assert auto_reposicion.status_code == 201 and auto_reposicion.json()["solicitud"] == "Aceptada"
+                assert auto_reposicion.status_code == 201 and auto_reposicion.json()["solicitud"] == "Pago en revisión"
+                assert client.get(f"{workshops}/{id_auto}", headers=headers(1)).status_code == 404
                 assert client.patch(ruta_auto, headers=specialist,
                                     json={"accion": "confirmar", "version": 2}).json()["solicitud"] == "Aceptada"
                 estado_confirmado = client.get(auto_pago, headers=headers(1)).json()
                 assert estado_confirmado["solicitud"] == "Aceptada"
                 assert estado_confirmado["comprobante_estado"] == "confirmado"
+                assert client.get(f"{workshops}/{id_auto}", headers=headers(1)).status_code == 200
 
                 from pruebas_fechas_pago import verificar_fechas_pago
                 verificar_fechas_pago(client, headers, specialist, workshops, endpoint, config, name)

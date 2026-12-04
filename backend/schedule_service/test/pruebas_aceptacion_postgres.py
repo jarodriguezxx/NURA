@@ -1,5 +1,6 @@
 """Aceptación propia, vencimiento y carreras sobre PostgreSQL aislado."""
 import asyncio
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from threading import Barrier
@@ -15,6 +16,7 @@ from app.solicitudes_expiracion import ejecutar_pasada
 def verificar_aceptacion(test, client, config, headers, test_app):
     ahora = datetime(2042, 1, 1, 12, tzinfo=timezone.utc)
     with psycopg.connect(dbname="nura_schedule_test_isolated", **config) as conn:
+        conn.execute((Path(__file__).resolve().parents[2] / "migrations/033_schedule_modalidad_profesional.sql").read_text(encoding="utf-8"))
         def crear(hora, modalidad, vencimiento):
             inicio = ahora + timedelta(days=1, hours=hora)
             return conn.execute("""
@@ -26,6 +28,8 @@ def verificar_aceptacion(test, client, config, headers, test_app):
                   "Prueba" if modalidad == "presencial" else None,
                   "Calle prueba" if modalidad == "presencial" else None, vencimiento)).fetchone()[0]
 
+        por_definir_virtual = crear(6, "por_definir", ahora + timedelta(hours=1))
+        por_definir_presencial = crear(7, "por_definir", ahora + timedelta(hours=1))
         fisica = crear(0, "presencial", ahora + timedelta(hours=1))
         virtual = crear(1, "virtual", ahora + timedelta(hours=1))
         vencida = crear(2, "presencial", ahora)
@@ -45,6 +49,23 @@ def verificar_aceptacion(test, client, config, headers, test_app):
         test.assertEqual(client.post(ruta(fisica), headers=especialista).json()["estado"], "confirmada")
         test.assertEqual(client.post(ruta(fisica), headers=especialista).status_code, 409)
         test.assertEqual(client.post(ruta(virtual), headers=especialista).json()["estado"], "preparando")
+
+        test.assertEqual(client.post(ruta(por_definir_virtual),headers=especialista).status_code,422)
+        virtual_elegida=client.post(ruta(por_definir_virtual),headers=especialista,json={'modalidad':'virtual'})
+        test.assertEqual(virtual_elegida.status_code,200,virtual_elegida.text)
+        test.assertEqual(virtual_elegida.json()['estado'],'preparando')
+        with psycopg.connect(dbname="nura_schedule_test_isolated",**config) as conn:
+            consultorio_previo=conn.execute('SELECT ubicacion,direccion FROM consultorio_especialista WHERE id_especialista=31').fetchone()
+            if not consultorio_previo:
+                conn.execute("INSERT INTO consultorio_especialista(id_especialista,ubicacion,direccion) VALUES(31,'Consultorio prueba','Direccion prueba')")
+        presencial_elegida=client.post(ruta(por_definir_presencial),headers=especialista,json={'modalidad':'presencial'})
+        test.assertEqual(presencial_elegida.status_code,200,presencial_elegida.text)
+        test.assertEqual(presencial_elegida.json()['estado'],'confirmada')
+        with psycopg.connect(dbname="nura_schedule_test_isolated",**config) as conn:
+            values=conn.execute('SELECT modalidad,estado,direccion FROM cita WHERE id_cita=%s',(por_definir_presencial,)).fetchone()
+            test.assertEqual(values,('presencial','confirmada',consultorio_previo[1] if consultorio_previo else 'Direccion prueba'))
+            values=conn.execute('SELECT modalidad,estado,operacion_meet IS NOT NULL FROM cita WHERE id_cita=%s',(por_definir_virtual,)).fetchone()
+            test.assertEqual(values,('virtual','preparando',True))
 
         barrier = Barrier(2)
 

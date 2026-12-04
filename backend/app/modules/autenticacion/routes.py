@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Request, Response, File, UploadFile
 from fastapi.security import HTTPAuthorizationCredentials
 from .schemas import (LoginRequest, RegisterRequest, GoogleLoginRequest, GoogleLinkRequest, ProfileUpdateRequest, ProfilePasswordRequest, ProfileDeleteRequest, SpecialistProfileUpdate, TransferDetailsUpdate, AdminLoginRequest, AdminCreateSpecialist, AdminUpdateSpecialist, AdminResetPassword, AdminUpdateEstado)
 from .service import (authenticated_profile, create_session, register_user, security, authenticated_admin_id, admin_profile, list_specialists, create_specialist, update_specialist, reset_specialist_password, unlink_specialist_google, set_specialist_estado, update_specialist_profile)
-from .session_cookie import COOKIE_NAME, require_frontend_origin
+from .session_cookie import read_session_cookie, require_frontend_origin
 
 router = APIRouter(tags=["Autenticación"])
 
@@ -16,20 +16,20 @@ def login(datos: LoginRequest, request: Request, response: Response):
 def session_restore(request: Request, response: Response):
     require_frontend_origin(request)
     from .service import restore_session
-    return restore_session(request.cookies.get(COOKIE_NAME), request, response)
+    return restore_session(read_session_cookie(request), request, response)
 
 
 @router.post("/session/activity")
 def session_activity(request: Request, response: Response):
     require_frontend_origin(request)
     from .service import restore_session
-    return restore_session(request.cookies.get(COOKIE_NAME), request, response)
+    return restore_session(read_session_cookie(request), request, response)
 
 
 @router.post("/logout")
 def logout(request: Request, response: Response):
     from .service import logout_session
-    return logout_session(request.cookies.get(COOKIE_NAME), response, request)
+    return logout_session(read_session_cookie(request), response, request)
 
 @router.get("/perfil")
 def perfil(credentials: HTTPAuthorizationCredentials | None = Depends(security)):

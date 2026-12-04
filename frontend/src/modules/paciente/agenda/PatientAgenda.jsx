@@ -57,7 +57,7 @@ function AppointmentFacts({ appointment }) {
   return <dl className="agenda-facts">
     <div><dt><IconCalendarEvent size={21} aria-label="Fecha" /></dt><dd className="agenda-date-label">{longDate(appointmentDate(appointment))}</dd></div>
     <div><dt><IconClock size={21} aria-label="Horario" /></dt><dd>{appointmentTime(appointment)} – {appointmentEnd(appointment)} · {appointment.zona_horaria}</dd></div>
-    <div><dt><Icon size={21} aria-label="Modalidad" /></dt><dd>{appointment.modalidad === 'virtual' ? 'En línea' : 'Presencial'}</dd></div>
+    <div><dt><Icon size={21} aria-label="Modalidad" /></dt><dd>{appointment.modalidad === 'virtual' ? 'En línea' : appointment.modalidad === 'presencial' ? 'Presencial' : 'Modalidad por confirmar'}</dd></div>
     {appointment.modalidad === 'presencial' && <div><dt>Consultorio</dt><dd>{appointment.ubicacion} · {appointment.direccion}</dd></div>}
     {appointment.precio_centavos > 0 && <div><dt>Importe</dt><dd>{new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(appointment.precio_centavos / 100)}</dd></div>}
   </dl>
@@ -266,12 +266,12 @@ function BookingForm({ specialists, initialDate, initialSpecialist, token, zone,
 
   async function submit(event) {
     event.preventDefault()
-    if (saving || uncertain || !chosen || !chosen.modalidades.includes(form.modality)) return
+    if (saving || uncertain || !chosen) return
     setSaving(true)
     setError('')
     try {
       const booked = await onBook({ id_especialista: Number(form.specialist), inicio_utc: chosen.inicio_utc,
-        modalidad: form.modality, zona_horaria: zone })
+        zona_horaria: zone })
       onClose(booked)
     } catch (failure) {
       setSaveError(failure.message)
@@ -301,19 +301,14 @@ function BookingForm({ specialists, initialDate, initialSpecialist, token, zone,
         setForm(previous => ({ ...previous, start, modality: slot?.modalidades.length === 1 ? slot.modalidades[0] : '' }))
       }} slots={slots} />}
     </fieldset>
-    {chosen && <><label htmlFor="agenda-modality">Modalidad</label>
-      <select id="agenda-modality" value={form.modality} required onChange={event => setForm(previous => ({ ...previous, modality: event.target.value }))}>
-        <option value="">Selecciona modalidad</option>
-        {chosen.modalidades.map(option => <option key={option} value={option}>{option === 'virtual' ? 'En línea' : 'Presencial'}</option>)}
-      </select>
-      {form.modality === 'presencial' && <p className="agenda-muted">{chosen.ubicacion} · {chosen.direccion}</p>}</>}
+    {chosen && <p className="agenda-field-hint">La nutrióloga te informará si la cita será presencial o en línea al aceptar tu solicitud.</p>}
     {specialist && <p className="agenda-field-hint">{tariffReady
       ? specialist.precio_centavos === 0 ? 'Consulta gratuita' : `Importe · ${new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(specialist.precio_centavos / 100)}`
       : 'La especialista aún no configura su tarifa; no se puede reservar.'}</p>}
     {error && <p className="agenda-form-error" role="alert">{error}</p>}
     {saveError && <p className="agenda-form-error" role="alert">{saveError}</p>}
     {uncertain && <p className="agenda-muted">Comprueba tu lista de citas antes de volver a intentar la reserva.</p>}
-    <button className="agenda-primary agenda-full" type="submit" disabled={saving || loading || uncertain || !chosen || !form.modality || !tariffReady}>{saving ? 'Reservando…' : 'Reservar cita'}</button>
+    <button className="agenda-primary agenda-full" type="submit" disabled={saving || loading || uncertain || !chosen || !tariffReady}>{saving ? 'Reservando…' : 'Reservar cita'}</button>
   </form>
 }
 
@@ -565,7 +560,7 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
                 const specialist = specialists.find(person => person.id_especialista === item.id_especialista)
                 return <article className="agenda-workflow-item" key={`contra-${item.id_cita_propuesta}`}>
                   <div className="agenda-workflow-title"><div><h3>Propuesta de {specialist?.nombre || 'tu especialista'}</h3>
-                    <p>{workflowTime(item.inicio_utc, zone)} · {item.modalidad === 'virtual' ? 'En línea' : 'Presencial'}</p></div>
+                    <p>{workflowTime(item.inicio_utc, zone)} · {item.modalidad === 'virtual' ? 'En línea' : item.modalidad === 'presencial' ? 'Presencial' : 'Modalidad por confirmar'}</p></div>
                     <Status status={item.estado === 'pendiente' && !actionable ? 'vencida' : item.estado} />
                   </div>
                   <p className="agenda-muted">{item.motivo}</p>
@@ -584,7 +579,7 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
                 const specialist = specialists.find(person => person.id_especialista === original?.id_especialista)
                 return <article className="agenda-workflow-item" key={`reagenda-${item.id_reagenda}`}>
                   <div className="agenda-workflow-title"><div><h3>{incoming ? 'Cambio propuesto por tu especialista' : 'Tu propuesta de cambio'}</h3>
-                    <p>{workflowTime(item.inicio_utc, zone)} · {item.modalidad === 'virtual' ? 'En línea' : 'Presencial'}</p></div>
+                    <p>{workflowTime(item.inicio_utc, zone)} · {item.modalidad === 'virtual' ? 'En línea' : item.modalidad === 'presencial' ? 'Presencial' : 'Modalidad por confirmar'}</p></div>
                     {item.estado === 'rechazada' ? <span className="agenda-status">Cambio rechazado</span> : <Status status={expiredRequest(item) ? 'vencida' : item.estado} />}
                   </div>
                   <p className="agenda-muted">{specialist?.nombre || 'Consulta'} · Cita original {item.id_cita_original}</p>
@@ -688,7 +683,7 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
             <div className="agenda-appointment-title"><SpecialtyIcon specialty={category(item, specialists)} /><div><h3>{titleOf(item, specialists)}</h3><p>{specialistOf(item, specialists)?.nombre || 'Especialista no disponible'}</p></div></div>
             <Status status={item.estado} />
             {dayPanel.mobile
-              ? <p className="day-sheet-appointment-time agenda-muted">{appointmentTime(item)} – {appointmentEnd(item)} · {item.modalidad === 'virtual' ? 'En línea' : 'Presencial'}</p>
+              ? <p className="day-sheet-appointment-time agenda-muted">{appointmentTime(item)} – {appointmentEnd(item)} · {item.modalidad === 'virtual' ? 'En línea' : item.modalidad === 'presencial' ? 'Presencial' : 'Modalidad por confirmar'}</p>
               : <AppointmentFacts appointment={item} />}
             <button type="button" className="agenda-primary agenda-full" onClick={() => { dayPanel.hide(); onDialog({ kind: 'details', id: item.id_cita }) }}>Ver detalles</button>
           </article>) : null}

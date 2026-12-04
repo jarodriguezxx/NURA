@@ -29,6 +29,7 @@ class BaseSimulada:
         self.calls = []
         self.fallar = False
         self.fallar_commit = False
+        self.consultorio = {"ubicacion":"Consultorio prueba","direccion":"Direccion prueba"}
         self.confirmado = False
         self.revertido = False
 
@@ -36,6 +37,8 @@ class BaseSimulada:
         if self.fallar:
             raise SQLAlchemyError("fallo simulado")
         self.calls.append((str(query), params))
+        if "SELECT ubicacion,direccion" in str(query):
+            return Resultado(self.consultorio)
         return Resultado(self.fila)
 
     async def commit(self):
@@ -67,6 +70,36 @@ class AceptacionTests(unittest.TestCase):
 
     def aceptar(self):
         return self.client.post("/api/agenda/citas/101/aceptar")
+
+    def test_solicitud_sin_modalidad_exige_eleccion_profesional(self):
+        self.fila['modalidad']='por_definir'
+        self.assertEqual(self.aceptar().status_code,422)
+        self.assertFalse(any('UPDATE public.cita' in sql for sql,_ in self.db.calls))
+
+    def test_profesional_elige_virtual_y_se_prepara_meet(self):
+        self.fila['modalidad']='por_definir'
+        r=self.client.post('/api/agenda/citas/101/aceptar',json={'modalidad':'virtual'})
+        self.assertEqual(r.status_code,200,r.text)
+        self.assertEqual(r.json()['estado'],'preparando')
+        self.assertEqual(self.db.calls[1][1]['modalidad'],'virtual')
+        self.assertIsNone(self.db.calls[1][1]['direccion'])
+        self.assertTrue(self.db.confirmado)
+
+    def test_profesional_elige_presencial_con_consultorio(self):
+        self.fila['modalidad']='por_definir'
+        r=self.client.post('/api/agenda/citas/101/aceptar',json={'modalidad':'presencial'})
+        self.assertEqual(r.status_code,200,r.text)
+        self.assertEqual(r.json()['estado'],'confirmada')
+        change=next(params for sql,params in self.db.calls if 'SET modalidad=' in sql)
+        self.assertEqual(change['modalidad'],'presencial')
+        self.assertEqual(change['direccion'],'Direccion prueba')
+
+    def test_presencial_sin_consultorio_no_acepta(self):
+        self.fila['modalidad']='por_definir'
+        self.db.consultorio=None
+        r=self.client.post('/api/agenda/citas/101/aceptar',json={'modalidad':'presencial'})
+        self.assertEqual(r.status_code,409)
+        self.assertFalse(self.db.confirmado)
 
     def test_presencial_se_confirma_y_filtra_por_identidad(self):
         r = self.aceptar()

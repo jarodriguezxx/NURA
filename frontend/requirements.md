@@ -124,3 +124,9 @@ operativos ni modifica autenticación, dashboard u otros módulos.
 
 - Retirar el bloque introductorio grande y presentar Registrar un momento y Mi historial como accesos compactos completos.
 - Conservar contador y estado del registro de hoy, apertura del formulario e historial y comportamiento de guardado.
+
+
+## Inscripcion e inicio del curso
+
+- Mostrar Inscripcion en lugar de Costo por persona en el formulario de actividades.
+- Agregar Fecha de inicio del curso independiente de las sesiones y conservarla al guardar/editar; las sesiones no pueden ser anteriores. Ver docs/inicio-curso-independiente/.

@@ -151,6 +151,15 @@ class CitasTests(unittest.TestCase):
     def post(self, body=BODY, headers=None):
         return self.client.post("/api/agenda/citas", json=body, headers=headers or self.patient)
 
+    def test_solicitud_sin_modalidad_queda_por_definir(self):
+        body={k:v for k,v in BODY.items() if k!='modalidad'}
+        r=self.post(body)
+        self.assertEqual(r.status_code,201,r.text)
+        self.assertEqual(r.json()['modalidad'],'por_definir')
+        self.assertEqual(r.json()['estado'],'pendiente')
+        self.assertIsNone(r.json()['ubicacion'])
+        self.assertFalse(r.json()['conferencia_lista'])
+
     def test_solicitud_presencial_toma_datos_del_consultorio(self):
         r = self.post()
         self.assertEqual(r.status_code, 201, r.text)

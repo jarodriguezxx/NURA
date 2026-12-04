@@ -313,3 +313,18 @@ test('cliente envía tipo manual al proponer una reagenda', async () => {
     assert.deepEqual(JSON.parse(call.options.body), proposal)
   } finally { globalThis.fetch = original }
 })
+
+
+test('aceptar una solicitud envia la modalidad elegida por la profesional', async () => {
+  const saved = globalThis.fetch
+  let sent
+  globalThis.fetch = async (url, options) => {
+    sent = options
+    return { ok: true, status: 200, json: async () => ({ estado: 'preparando' }) }
+  }
+  try {
+    await acceptAppointment('token-sintetico', 101, 'virtual')
+    assert.equal(sent.method, 'POST')
+    assert.deepEqual(JSON.parse(sent.body), { modalidad: 'virtual' })
+  } finally { globalThis.fetch = saved }
+})

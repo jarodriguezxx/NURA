@@ -215,7 +215,7 @@ def issue_session(user_id, rol=None, request=None, response=None):
 def restore_session(cookie: str | None, request, response):
     import hashlib
     import uuid
-    from .session_cookie import COOKIE_NAME, SESSION_MAX_AGE, set_session_cookie
+    from .session_cookie import SESSION_MAX_AGE, set_session_cookie, clear_session_cookie
     if _demo_mode():
         from .demo import restore_session as demo_restore
         return demo_restore(cookie, request, response)
@@ -231,7 +231,7 @@ def restore_session(cookie: str | None, request, response):
         if row is None or (now - row["last_activity_at"]).total_seconds() >= SESSION_MAX_AGE:
             if row is not None:
                 conn.execute("UPDATE public.auth_session SET revoked_at=%s WHERE session_id=%s", (now, row["session_id"]))
-            response.delete_cookie(COOKIE_NAME, path="/", httponly=True, samesite="lax")
+            clear_session_cookie(response, request)
             raise HTTPException(401, "Sesión inválida o expirada")
         conn.execute("UPDATE public.auth_session SET last_activity_at=%s WHERE session_id=%s", (now, row["session_id"]))
     set_session_cookie(response, request, cookie)

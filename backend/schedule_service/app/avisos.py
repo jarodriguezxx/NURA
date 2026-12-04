@@ -58,7 +58,7 @@ def mensaje(row, correo, zona, sitio):
         importe=f'${cents//100:,}.{cents%100:02d} MXN'
         fecha=local.strftime('%d/%m/%Y a las %H:%M')+' ('+zona+')'
         limite=row['pago_vence'].astimezone(ZoneInfo(zona)).strftime('%d/%m/%Y a las %H:%M')+' ('+zona+')'
-        modalidad='En línea' if row['modalidad']=='virtual' else 'Presencial'
+        modalidad={'virtual':'En línea','presencial':'Presencial'}.get(row['modalidad'],'Por confirmar')
         enlace=sitio+'/mi-espacio?cita='+str(row['id_cita'])
         title='Tu cita fue aceptada: completa el pago'
         info='La especialista aceptó tu solicitud. La cita aún no está confirmada. Envía tu comprobante antes del plazo indicado para continuar.'
@@ -77,7 +77,7 @@ def mensaje(row, correo, zona, sitio):
         'recordatorio':('Recordatorio de tu próxima cita','Te recordamos tu próxima cita confirmada.')}
     title,info=labels[row['tipo']]
     fecha=local.strftime('%d/%m/%Y a las %H:%M')+' ('+zona+')'
-    modalidad='En línea' if row['modalidad']=='virtual' else 'Presencial'
+    modalidad={'virtual':'En línea','presencial':'Presencial'}.get(row['modalidad'],'Por confirmar')
     enlace=sitio+'/mi-espacio?cita='+str(row['id_cita'])
     return {'to':correo, 'subject':title+' · NURA',
         'text':info+'\n'+fecha+'\nModalidad: '+modalidad+'\nVer en NURA: '+enlace,
