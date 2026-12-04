@@ -37,6 +37,9 @@
 - 27 nov: Perfil bancario guarda una whitelist (`banco`, `titular`, `clabe`); la respuesta GET también trae `actualizada_en`/`completa`, que Pydantic rechaza si se reenvían. Ver `test:perfil-transferencia`.
 - 24-25 nov, Comunidad: Foro/Facebook compactos, moderación y etiquetas; tema compartido, paleta oscura acotada y encabezado paciente intacto. Sin cambios de base en las últimas mejoras. Ver docs/comunidad/publicacion-develop-20261124/ y docs/comunidad/contraste-20261124/.
 ## Estado actual
+- 3 dic: Solicitudes y cambios al inicio de Agenda paciente, antes de preferencias de avisos y calendario; conserva desplegable y acciones. Publicacion autorizada posteriormente por el usuario.
+- 3 dic: barra de preferencias de avisos al inicio de Agenda paciente, antes del calendario; conserva apertura del modal. Publicacion autorizada posteriormente por el usuario.
+- 3 dic: tarjeta «Conoce a Nuri» movida debajo de la bienvenida de Inicio paciente, antes de actividades y calendario. Publicacion autorizada posteriormente por el usuario.
 - 30 nov: por corrección del usuario se conservan/restauran las tres tarjetas de Inicio profesional (citas próximas, diario y Foro), con sus consultas y enlaces originales; los colores diferenciados y panel móvil de notificaciones siguen vigentes.
 - 30 nov: notificaciones móviles con márgenes de 12px, altura limitada y scroll interno; cierre/Escape conservan foco. Retirados los tres resúmenes de Inicio profesional y consulta exclusiva de diario. Calendario compartido: por aceptar amarillo, agendada verde, fechas naranja rojizo, pendientes ocre. Edge 320/390/600/1440 claro/oscuro PASS; lint/build/smoke PASS. Ver docs/notificaciones-movil/.
 - 29 nov: revisión de chatbotv2 fa5897c para publicación; corregida respuesta Resultado de especialista no autorizada. 9 chatbot, smoke/cloud, 60 Node y Edge 3 roles en móvil/escritorio PASS; sin migraciones ni activación de IA. Ver docs/publicacion-asistente-20261129/.

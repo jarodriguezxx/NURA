@@ -491,35 +491,10 @@ export default function Dashboard({ profile, onLogout, token }) {
             />
           </section>
 
-          <ActividadesInicio
-            token={token}
-            actividades={actividades}
-            loading={actividadesLoading}
-            error={actividadesError}
-            onVer={() => abrirActividades('Mis actividades')}
-            onPagar={abrirPagoActividad}
-          />
-
-          <CalendarioInicio
-            token={token}
-            zone={zone}
-            appointments={appointments}
-            specialists={specialists}
-            actividades={actividades}
-            actividadesError={actividadesError}
-            loading={agendaLoading}
-            error={agendaError}
-            onRefresh={() => refreshAgenda()}
-            onGoAgenda={() => setSection('Agenda')}
-            onGoDiary={() => setSection('Diario')}
-            onGoCita={abrirCitaDelCalendario}
-            onGoActivity={abrirActividadDelCalendario}
-          />
-
           {/* Tarjeta que presenta al asistente; el botón abre la burbuja flotante. */}
           <section
             aria-labelledby="tarjeta-nuri"
-            className="relative overflow-hidden rounded-3xl border border-lila-300/40 bg-gradient-to-br from-[#efe7fb] via-white/80 to-[#e6efd9]/70 p-5 shadow-[0_14px_30px_-22px_rgba(106,74,163,.45)] dark:from-[#2d2440] dark:via-[#241d33] dark:to-[#232b22] md:px-7 md:py-6"
+            className="relative mb-8 overflow-hidden rounded-3xl border border-lila-300/40 bg-gradient-to-br from-[#efe7fb] via-white/80 to-[#e6efd9]/70 p-5 shadow-[0_14px_30px_-22px_rgba(106,74,163,.45)] dark:from-[#2d2440] dark:via-[#241d33] dark:to-[#232b22] md:px-7 md:py-6"
           >
             <IconSparkles
               size={110}
@@ -557,6 +532,31 @@ export default function Dashboard({ profile, onLogout, token }) {
               </button>
             </div>
           </section>
+
+          <ActividadesInicio
+            token={token}
+            actividades={actividades}
+            loading={actividadesLoading}
+            error={actividadesError}
+            onVer={() => abrirActividades('Mis actividades')}
+            onPagar={abrirPagoActividad}
+          />
+
+          <CalendarioInicio
+            token={token}
+            zone={zone}
+            appointments={appointments}
+            specialists={specialists}
+            actividades={actividades}
+            actividadesError={actividadesError}
+            loading={agendaLoading}
+            error={agendaError}
+            onRefresh={() => refreshAgenda()}
+            onGoAgenda={() => setSection('Agenda')}
+            onGoDiary={() => setSection('Diario')}
+            onGoCita={abrirCitaDelCalendario}
+            onGoActivity={abrirActividadDelCalendario}
+          />
         </>
       )}
 
