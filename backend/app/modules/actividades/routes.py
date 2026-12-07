@@ -9,6 +9,7 @@ from app.modules.talleres.service import (
     ESTADO_SOLICITUD, OCUPA_CUPO, RESERVA_PAGO_VIGENTE, SPECIALIST_TIPOS,
     _cuenta, _paciente, calendario_publico, request_join,
 )
+from app.modules.talleres.plazos import PLAZO_RESERVA_SQL
 from . import pagos
 
 router = APIRouter(prefix="/api/v1/actividades", tags=["Actividades próximas"])
@@ -104,7 +105,7 @@ def upcoming(response: Response, q: str = Query("", max_length=120),
                         WHERE i.id_taller = t.id_taller AND {OCUPA_CUPO}), 0) AS lugares_disponibles,
                       coalesce(i.estado = 'Aceptada', false) AS inscrita,
                       {ESTADO_SOLICITUD} AS solicitud,
-                      i.reserva_pago_hasta, i.precio_reservado_centavos
+                      ({PLAZO_RESERVA_SQL}) AS reserva_pago_hasta, i.precio_reservado_centavos
                FROM public.taller t
                LEFT JOIN public.taller_inscripcion i
                  ON i.id_taller = t.id_taller AND i.id_paciente = %s

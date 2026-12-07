@@ -98,7 +98,7 @@ function TarjetaActividad({ tallerItem, onAbrir }) {
       )}
       <ul className="mt-3 flex flex-wrap gap-2 text-[11px] text-[#766C72]">
         <li className={chipDuracion}>
-          {Fecha(tallerItem.fecha_inicio)}{tallerItem.fecha_fin ? ` → ${Fecha(tallerItem.fecha_fin)}` : ''}
+          {Fecha(tallerItem.fecha_inicio)}{tallerItem.hora_inicio && ` a las ${tallerItem.hora_inicio.slice(0, 5)} (Mazatlán)`}{tallerItem.fecha_fin ? ` → ${Fecha(tallerItem.fecha_fin)}` : ''}
         </li>
         <li className={chipModalidad}>{tallerItem.modalidad}</li>
         {sesiones.length > 0 && (
@@ -355,7 +355,7 @@ export default function MisTalleres({ token, onExplore, actividadInicial, fichaI
           )}
           <ul className="mt-4 flex flex-wrap gap-2 text-[11px] text-[#766C72]">
             <li className={chipDuracion}>
-              {Fecha(taller.fecha_inicio)}{taller.fecha_fin ? ` → ${Fecha(taller.fecha_fin)}` : ''}
+              {Fecha(taller.fecha_inicio)}{taller.hora_inicio && ` a las ${taller.hora_inicio.slice(0, 5)} (Mazatlán)`}{taller.fecha_fin ? ` → ${Fecha(taller.fecha_fin)}` : ''}
             </li>
             <li className={chipModalidad}>{taller.modalidad}</li>
             <li className={chipConteo}>{precioActividad(taller.precio_centavos)}</li>

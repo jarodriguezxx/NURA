@@ -17,7 +17,7 @@ const chip = 'inline-flex items-center gap-1.5 rounded-full bg-[#EDE5F7] px-3 py
 export const TIPOS_PROGRAMA = ['Curso', 'Taller', 'Evento', 'Conferencia']
 const MIXTA = 'En línea y presencial'
 const VACIO_TALLER = { tipo_programa: 'Curso', ponente: '',
-                              nombre: '', descripcion: '', costo: '', precio: '', fecha_inicio: '', fecha_pago_inicio: '', fecha_pago_fin: '', palabras_clave: [],
+                              nombre: '', descripcion: '', costo: '', precio: '', fecha_inicio: '', hora_inicio: '', fecha_pago_inicio: '', fecha_pago_fin: '', palabras_clave: [],
                               modalidad: 'En línea', cupo_maximo: 10, estado: 'Borrador' }
 
 function iso(valor) {
@@ -45,7 +45,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
   const [datos, setDatos] = useState(() => taller
     ? { ...VACIO_TALLER, nombre: taller.nombre, descripcion: taller.descripcion || '',
         palabras_clave: (taller.palabras_clave || []).slice(),
-        fecha_inicio: iso(taller.fecha_inicio), fecha_pago_inicio: iso(taller.fecha_pago_inicio), fecha_pago_fin: iso(taller.fecha_pago_fin),
+        fecha_inicio: iso(taller.fecha_inicio), hora_inicio: hora(taller.hora_inicio), fecha_pago_inicio: iso(taller.fecha_pago_inicio), fecha_pago_fin: iso(taller.fecha_pago_fin),
         modalidad: taller.modalidad, cupo_maximo: taller.cupo_maximo,
         estado: taller.estado, tipo_programa: taller.tipo_programa || 'Curso',
         ponente: taller.ponente || '',
@@ -126,7 +126,8 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
     event.preventDefault()
     setError('')
     const problemaFechas = validarFechasPrograma({ mixta, modalidad: datos.modalidad, sesiones,
-      fechaInicio: datos.tipo_programa === 'Curso' ? datos.fecha_inicio : undefined })
+      fechaInicio: datos.tipo_programa === 'Curso' ? datos.fecha_inicio : undefined,
+      horaInicio: datos.tipo_programa === 'Curso' ? datos.hora_inicio : undefined })
     if (problemaFechas) {
       setError(problemaFechas)
       return
@@ -157,7 +158,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
       fecha_inicio: inicioPrograma || null,
       fecha_fin: ultimoFin || null,
       numero_sesiones: fechasSesion.length || null,
-      hora_inicio: null,
+      hora_inicio: datos.tipo_programa === 'Curso' ? datos.hora_inicio || null : null,
       ponente: datos.tipo_programa === 'Conferencia' ? datos.ponente.trim() || null : null,
       cupo_maximo: Number(datos.cupo_maximo),
       calendario,
@@ -286,7 +287,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
                   min={datos.fecha_pago_inicio || undefined} max={inicioPrograma || undefined}
                   required={datos.estado === 'Publicado'} onChange={cambiar('fecha_pago_fin')} />
               </div>
-              <p className="text-xs leading-relaxed text-[#766C72] sm:col-span-2">La fecha límite incluye todo ese día, en horario de Mazatlán, y no debe ser posterior al inicio de la actividad. Las nuevas reservas usarán este periodo; las ya aprobadas conservan su plazo.</p>
+              <p className="text-xs leading-relaxed text-[#766C72] sm:col-span-2">{datos.tipo_programa === 'Curso' ? 'Los pagos cierran en la fecha límite o dos horas antes del inicio del curso, lo que ocurra primero. También aplica a la carga y sustitución del comprobante. Horario de Mazatlán.' : 'La fecha límite incluye todo ese día, en horario de Mazatlán, y no debe ser posterior al inicio de la actividad. Las nuevas reservas usarán este periodo; las ya aprobadas conservan su plazo.'}</p>
             </>}
           </fieldset>
           {datos.tipo_programa === 'Curso' && <div className="sm:col-span-2">
@@ -295,6 +296,12 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
               value={datos.fecha_inicio} min={datos.costo === 'pago' ? datos.fecha_pago_fin || undefined : undefined}
               max={primerInicio || undefined} aria-describedby="taller-inicio-curso-ayuda"
               onChange={cambiar('fecha_inicio')} />
+            <label className={label + ' mt-3'} htmlFor="taller-hora-inicio-curso">Hora de inicio del curso (Mazatlán)</label>
+            <input id="taller-hora-inicio-curso" type="time" required className={input}
+              value={datos.hora_inicio} onChange={cambiar('hora_inicio')} />
+            {datos.costo === 'pago' && datos.fecha_inicio && datos.hora_inicio && <p className="mt-1.5 text-xs text-[#766C72]">
+              Cierre máximo de pagos: {new Date(new Date(`${datos.fecha_inicio}T${datos.hora_inicio}:00-07:00`).getTime() - 2 * 3600000).toLocaleString('es-MX', { timeZone: 'America/Mazatlan', dateStyle: 'medium', timeStyle: 'short' })}. Una fecha límite anterior se respeta.
+            </p>}
             <p id="taller-inicio-curso-ayuda" className="mt-1.5 text-xs leading-relaxed text-[#766C72]">
               Define cuándo comienza el curso. Las fechas de sus sesiones se agregan por separado y no pueden ser anteriores.
             </p>
@@ -397,7 +404,7 @@ function VistaPreviaFormulario({ datos, sesiones, precioCentavos }) {
       <p className="font-serif text-xl font-semibold text-[#581E4B]">{datos.nombre.trim() || 'Nombre de la actividad'}</p>
       <ul className="space-y-1">
         <li>{datos.modalidad}</li>
-        {datos.tipo_programa === 'Curso' && datos.fecha_inicio && <li>Inicio del curso: {new Date(datos.fecha_inicio + 'T12:00:00').toLocaleDateString('es-MX')}</li>}
+        {datos.tipo_programa === 'Curso' && datos.fecha_inicio && <li>Inicio del curso: {new Date(datos.fecha_inicio + 'T12:00:00').toLocaleDateString('es-MX')}{datos.hora_inicio && ` a las ${datos.hora_inicio} (Mazatlán)`}</li>}
         {datos.cupo_maximo && <li>{datos.cupo_maximo} lugares en total</li>}
         <li>{precioActividad(precioCentavos)}</li>
         {datos.costo === 'pago' && datos.fecha_pago_inicio && datos.fecha_pago_fin && <li>

@@ -6,7 +6,7 @@ webViewLink is stored in PostgreSQL.
 """
 from app.upload_limits import upload_limit
 import logging
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -17,6 +17,7 @@ from ..autenticacion.service import SPECIALIST_TIPOS, authenticated_user_id, _de
 from ..autenticacion import google_service as google
 from . import drive_service
 from .database import connection
+from .plazos import PLAZO_RESERVA_SQL, ZONA_CURSO, cierre_curso, periodo_pago
 from .schemas import (ActividadCreate, ActividadUpdate, ComentarioCreate, ComentarioUpdate, EvidenciaUpdate,
                       OrdenActividades, RecursoCreate, RecursoUpdate, SolicitudDecision, TIPOS_EVIDENCIA,
                       TallerCreate, TallerUpdate)
@@ -38,14 +39,14 @@ _TALLER_COLUMNS = ("id_taller", "nombre", "descripcion", "palabras_clave", "fech
                    "export_drive_file_id", "export_generada_en") + CAMPOS_PROGRAMA + CAMPOS_PROGRAMA_PRIVADOS
 _MIXTA = "En línea y presencial"
 HORAS_RESERVA_PAGO = 48
-RESERVA_PAGO_VIGENTE = """(i.estado = 'Pendiente' AND
-    (i.reserva_pago_hasta > statement_timestamp() OR i.comprobante_estado = 'revision'))"""
+RESERVA_PAGO_VIGENTE = f"""(i.estado = 'Pendiente' AND
+    (({PLAZO_RESERVA_SQL}) > statement_timestamp() OR i.comprobante_estado = 'revision'))"""
 OCUPA_CUPO = "(i.estado = 'Aceptada' OR " + RESERVA_PAGO_VIGENTE + ")"
-ESTADO_SOLICITUD = """CASE
+ESTADO_SOLICITUD = f"""CASE
     WHEN i.estado = 'Pendiente' AND i.comprobante_estado = 'revision' THEN 'Pago en revisión'
     WHEN i.estado = 'Pendiente' AND i.comprobante_estado = 'reemplazo'
-         AND i.reserva_pago_hasta > statement_timestamp() THEN 'Requiere otro comprobante'
-    WHEN i.estado = 'Pendiente' AND i.reserva_pago_hasta > statement_timestamp() THEN 'Pendiente de pago'
+         AND ({PLAZO_RESERVA_SQL}) > statement_timestamp() THEN 'Requiere otro comprobante'
+    WHEN i.estado = 'Pendiente' AND ({PLAZO_RESERVA_SQL}) > statement_timestamp() THEN 'Pendiente de pago'
     WHEN i.estado = 'Pendiente' AND i.reserva_pago_hasta IS NOT NULL THEN 'Reserva vencida'
     ELSE i.estado END"""
 
@@ -298,6 +299,19 @@ def _preparar_programa(campos, actual=None):
         primera = campos.get('fecha_inicio', datos.get('fecha_inicio'))
         if cierre and primera and cierre > primera:
             raise HTTPException(422, 'La fecha límite de pago no puede ser posterior al inicio de la actividad.')
+    inicio_curso = {**datos, **campos}
+    if inicio_curso.get('tipo_programa') == 'Curso' and inicio_curso.get('hora_inicio'):
+        hora = inicio_curso['hora_inicio']
+        if hora.tzinfo is not None:
+            raise HTTPException(422, 'Indica la hora local del curso en horario de Mazatlán.')
+        for sesion in calendario:
+            if (str(sesion['fecha']) == str(inicio_curso.get('fecha_inicio')) and sesion.get('hora')
+                    and str(sesion['hora'])[:5] < hora.isoformat(timespec='minutes')):
+                raise HTTPException(422, 'Una sesión no puede comenzar antes de la hora de inicio del curso.')
+        cierre_horario = cierre_curso(inicio_curso)
+        if apertura and cierre_horario and (inicio_curso.get('precio_centavos') or 0) > 0:
+            if datetime.combine(apertura, time.min, ZONA_CURSO) >= cierre_horario:
+                raise HTTPException(422, 'Abre los pagos antes del cierre de dos horas previo al curso.')
     if "calendario" in campos:
         sesiones = []
         for sesion in calendario:
@@ -422,7 +436,7 @@ def get_workshop(credentials, id_taller):
                 (id_taller,),
             ).fetchall()
             reservas_pago = conn.execute(
-                "SELECT u.id_usuario AS id, u.nombre, u.correo, i.reserva_pago_hasta, i.precio_reservado_centavos, "
+                f"SELECT u.id_usuario AS id, u.nombre, u.correo, ({PLAZO_RESERVA_SQL}) AS reserva_pago_hasta, i.precio_reservado_centavos, "
                 f"{ESTADO_SOLICITUD} AS estado_pago, "
                 "(i.inscrita_por = %(especialista)s OR t.creada_por = %(especialista)s) IS TRUE AS puede_revisar, "
                 "CASE WHEN i.inscrita_por = %(especialista)s OR t.creada_por = %(especialista)s "
@@ -1223,16 +1237,7 @@ def _cupos_ocupados(conn, id_taller):
 
 
 def _plazo_pago(conn, taller):
-    if taller.get('fecha_pago_fin'):
-        row = conn.execute("SELECT (%s::date::timestamp AT TIME ZONE 'America/Mazatlan') AS desde, "
-            "((%s::date+1)::timestamp AT TIME ZONE 'America/Mazatlan') AS hasta, "
-            "((%s::date+1)::timestamp AT TIME ZONE 'America/Mazatlan') > statement_timestamp() AS vigente",
-            (taller['fecha_pago_inicio'], taller['fecha_pago_fin'], taller['fecha_pago_fin'])).fetchone()
-        if not row['vigente']:
-            raise HTTPException(409, 'El periodo de pago de esta actividad ya terminó.')
-        return row['desde'], row['hasta']
-    row = conn.execute("SELECT statement_timestamp() + %s * interval '1 hour' AS hasta", (HORAS_RESERVA_PAGO,)).fetchone()
-    return None, row['hasta']
+    return periodo_pago(conn, taller, HORAS_RESERVA_PAGO)
 
 
 def request_join(credentials, id_taller, *, upcoming_only=False):
@@ -1245,7 +1250,7 @@ def request_join(credentials, id_taller, *, upcoming_only=False):
         if taller["estado"] != "Publicado":
             raise HTTPException(409, "Este curso no está abierto a nuevas solicitudes.")
         actual = conn.execute(
-            f"SELECT {ESTADO_SOLICITUD} AS estado, inscrita_en, reserva_pago_hasta, precio_reservado_centavos "
+            f"SELECT {ESTADO_SOLICITUD} AS estado, inscrita_en, {PLAZO_RESERVA_SQL} AS reserva_pago_hasta, precio_reservado_centavos "
             "FROM public.taller_inscripcion i "
             "WHERE id_taller = %s AND id_paciente = %s",
             (id_taller, paciente["id_usuario"]),
@@ -1262,7 +1267,7 @@ def request_join(credentials, id_taller, *, upcoming_only=False):
             if actual["estado"] == "Pendiente":
                 # Idempotent: the request is already waiting for a decision.
                 return {"solicitud": "Pendiente", "id": id_taller, "solicitada_en": actual["inscrita_en"]}
-        if (taller['precio_centavos'] or 0) > 0 and taller.get('fecha_pago_fin'):
+        if (taller['precio_centavos'] or 0) > 0:
             _plazo_pago(conn, taller)
         if upcoming_only:
             today = conn.execute("SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mazatlan')::date AS hoy").fetchone()["hoy"]
@@ -1295,7 +1300,7 @@ def decide_request(credentials, id_taller, id_paciente, datos: SolicitudDecision
         if taller is None:
             raise HTTPException(404, "El taller ya no existe.")
         solicitud = conn.execute(
-            f"SELECT id_inscripcion, {ESTADO_SOLICITUD} AS estado, reserva_pago_hasta, pago_desde, precio_reservado_centavos "
+            f"SELECT id_inscripcion, {ESTADO_SOLICITUD} AS estado, {PLAZO_RESERVA_SQL} AS reserva_pago_hasta, pago_desde, precio_reservado_centavos "
             "FROM public.taller_inscripcion i "
             "WHERE id_taller = %s AND id_paciente = %s",
             (id_taller, id_paciente),

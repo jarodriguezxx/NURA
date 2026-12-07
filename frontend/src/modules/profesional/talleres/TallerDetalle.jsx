@@ -352,7 +352,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
         )}
         <ul className="mt-4 flex flex-wrap gap-2 text-[11px] text-[#766C72]">
           <li className={chipDuracion}>
-            {Fecha(taller.fecha_inicio)}{taller.fecha_fin ? ` → ${Fecha(taller.fecha_fin)}` : ''}
+            {Fecha(taller.fecha_inicio)}{taller.hora_inicio && ` a las ${taller.hora_inicio.slice(0, 5)} (Mazatlán)`}{taller.fecha_fin ? ` → ${Fecha(taller.fecha_fin)}` : ''}
           </li>
           <li className={chipModalidad}>{taller.modalidad}</li>
           <li className={chipConteo}>{precioActividad(taller.precio_centavos)}</li>
@@ -421,8 +421,8 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
           <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">
             {requierePago
               ? (taller.fecha_pago_inicio && taller.fecha_pago_fin
-                ? `Al aprobar una solicitud, reservas un lugar y el pago queda pendiente. El periodo de pago es del ${Fecha(taller.fecha_pago_inicio)} al ${Fecha(taller.fecha_pago_fin)}, incluido el último día (hora de Mazatlán). Cada reserva conserva el plazo asignado al aprobarla.`
-                : 'Al aprobar una solicitud, reservas un lugar durante 48 horas y el pago queda pendiente.')
+                ? `Al aprobar una solicitud, reservas un lugar y el pago queda pendiente. El periodo de pago es del ${Fecha(taller.fecha_pago_inicio)} al ${Fecha(taller.fecha_pago_fin)}, ${taller.tipo_programa === 'Curso' && taller.hora_inicio ? 'con cierre máximo dos horas antes del inicio del curso (hora de Mazatlán).' : 'incluido el último día (hora de Mazatlán). Cada reserva conserva el plazo asignado al aprobarla.'}`
+                : (taller.tipo_programa === 'Curso' && taller.hora_inicio ? 'Al aprobar una solicitud, reservas un lugar hasta dos horas antes del inicio del curso, con un máximo de 48 horas para pagar.' : 'Al aprobar una solicitud, reservas un lugar durante 48 horas y el pago queda pendiente.'))
               : 'Al aceptar una solicitud, se confirma la inscripción.'}
             {requierePago && ' La inscripción se confirma cuando revisas y apruebas el comprobante.'}
           </p>

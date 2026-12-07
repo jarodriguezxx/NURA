@@ -34,3 +34,12 @@ test('el curso exige su inicio independiente y permite sesiones posteriores', ()
   assert.equal(validarFechasPrograma({ ...programa, fechaInicio: '2026-12-15' }), '')
   assert.equal(validarFechasPrograma({ ...programa, fechaInicio: '2026-12-16' }), 'Las sesiones no pueden ser anteriores al inicio del curso.')
 })
+
+test('el curso requiere hora y sus sesiones no pueden empezar antes', () => {
+  const curso = { modalidad: 'En línea', fechaInicio: '2027-01-10', sesiones: [{ fecha: '2027-01-10', hora: '17:00', modalidad: 'En línea' }] }
+  assert.equal(validarFechasPrograma({ ...curso, horaInicio: '' }), 'Selecciona la hora de inicio del curso.')
+  assert.equal(validarFechasPrograma({ ...curso, horaInicio: '25:00' }), 'Selecciona la hora de inicio del curso.')
+  assert.equal(validarFechasPrograma({ ...curso, horaInicio: '18:00' }), 'Una sesión no puede comenzar antes de la hora de inicio del curso.')
+  assert.equal(validarFechasPrograma({ ...curso, horaInicio: '17:00' }), '')
+  assert.equal(validarFechasPrograma({ ...curso, horaInicio: '16:00' }), '')
+})

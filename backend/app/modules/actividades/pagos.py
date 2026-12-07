@@ -11,6 +11,8 @@ from app.modules.talleres.service import (
     _especialista, _leer, _paciente, _regenerar_dossier,
 )
 
+from app.modules.talleres.plazos import PLAZO_RESERVA_SQL, cierre_curso
+
 _PUEDE_ADJUNTAR = ("Pendiente de pago", "Requiere otro comprobante")
 _FIRMAS = {"image/png": b"\x89PNG\r\n\x1a\n", "image/jpeg": b"\xff\xd8\xff", "application/pdf": b"%PDF-"}
 
@@ -46,7 +48,7 @@ def _transferencia(id_taller, id_inscripcion, pago):
 def _buscar_pago(conn, id_taller, id_paciente):
     return conn.execute(
         f"SELECT i.id_inscripcion, {ESTADO_SOLICITUD} AS solicitud, i.inscrita_por, "
-        "i.reserva_pago_hasta, i.pago_desde, (i.pago_desde IS NULL OR i.pago_desde <= statement_timestamp()) AS pago_abierto, i.precio_reservado_centavos, i.comprobante_nombre, "
+        f"({PLAZO_RESERVA_SQL}) AS reserva_pago_hasta, i.pago_desde, ((i.pago_desde IS NULL OR i.pago_desde <= statement_timestamp()) AND ({PLAZO_RESERVA_SQL}) > statement_timestamp()) AS pago_abierto, i.precio_reservado_centavos, i.comprobante_nombre, "
         "i.comprobante_motivo, i.comprobante_en, i.comprobante_version, i.comprobante_estado, i.inscrita_en, "
         "i.transferencia_banco, i.transferencia_titular, i.transferencia_clabe, i.transferencia_actualizada_en, "
         "false AS confirmacion_automatica, "
@@ -97,9 +99,9 @@ def adjuntar_comprobante(credentials, id_taller, archivo):
             "UPDATE public.taller_inscripcion SET comprobante_estado = 'revision', comprobante_nombre = %s, "
             "comprobante_mime = %s, comprobante_archivo = %s, comprobante_en = statement_timestamp(), "
             "comprobante_motivo = NULL, comprobante_version = comprobante_version + 1 "
-            "WHERE id_inscripcion = %s AND reserva_pago_hasta > statement_timestamp() "
+            "WHERE id_inscripcion = %s AND LEAST(reserva_pago_hasta, %s::timestamptz) > statement_timestamp() "
             "RETURNING comprobante_en",
-            (nombre, mime, contenido, pago["id_inscripcion"]),
+            (nombre, mime, contenido, pago["id_inscripcion"], cierre_curso(taller)),
         ).fetchone()
         if not recibido:
             raise HTTPException(409, "El plazo de tu reserva venció. Solicita acceso de nuevo si hay lugares.")
@@ -150,9 +152,9 @@ def resolver_pago(credentials, id_taller, id_paciente, decision):
         else:
             resultado = conn.execute(
                 "UPDATE public.taller_inscripcion SET estado = 'Pendiente', comprobante_estado = 'reemplazo', comprobante_motivo = %s, "
-                "reserva_pago_hasta = CASE WHEN pago_desde IS NOT NULL THEN reserva_pago_hasta ELSE statement_timestamp() + %s * interval '1 hour' END WHERE id_inscripcion = %s "
+                "reserva_pago_hasta = LEAST(CASE WHEN pago_desde IS NOT NULL THEN reserva_pago_hasta ELSE statement_timestamp() + %s * interval '1 hour' END, %s::timestamptz) WHERE id_inscripcion = %s "
                 "RETURNING reserva_pago_hasta > statement_timestamp() AS vigente",
-                (motivo, HORAS_RESERVA_PAGO, pago["id_inscripcion"]),
+                (motivo, HORAS_RESERVA_PAGO, cierre_curso(taller), pago["id_inscripcion"]),
             ).fetchone()
             respuesta = {"solicitud": "Requiere otro comprobante" if resultado["vigente"] else "Reserva vencida"}
     _regenerar_dossier(id_taller)

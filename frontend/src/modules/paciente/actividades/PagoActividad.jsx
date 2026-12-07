@@ -31,6 +31,21 @@ export default function PagoActividad({ token, actividad, onActualizado, onMyAct
     return () => { vigente = false }
   }, [token, actividad.id, revision])
 
+  useEffect(() => {
+    if (!['Pendiente de pago', 'Requiere otro comprobante'].includes(pago.solicitud)) return
+    const cierre = Date.parse(pago.reserva_pago_hasta)
+    const refrescar = () => setRevision(valor => valor + 1)
+    const intervalo = window.setInterval(refrescar, 30000)
+    const limite = Number.isFinite(cierre) ? window.setTimeout(refrescar,
+      Math.min(Math.max(cierre - Date.now() + 50, 0), 2147483647)) : null
+    window.addEventListener('focus', refrescar)
+    return () => {
+      window.clearInterval(intervalo)
+      if (limite !== null) window.clearTimeout(limite)
+      window.removeEventListener('focus', refrescar)
+    }
+  }, [pago.solicitud, pago.reserva_pago_hasta])
+
   async function enviar(evento) {
     evento.preventDefault()
     if (!archivo || enviando) return
