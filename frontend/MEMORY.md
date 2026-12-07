@@ -1,4 +1,5 @@
 # Memoria: frontend
+- 7 dic: integrados a4c7772 y hora/cierre de cursos. Conservadas validaciones, fechas Mazatlán, selector de archivos y ajustes de agenda/asistente del equipo. Conflictos de pagos resueltos según decisión del usuario: 2 h antes del inicio propio del curso y revisión manual obligatoria. 72 Node, 19 Python (4 PG temporal), flujo HTTP de actividades, auth y formulario Edge 390/1440 OK. Sin migraciones ni cambio de correo; listo para publicar.
 - 5 dic: hora de inicio de curso obligatoria en formulario, conservada al editar y visible en detalle/vista previa. Cierre máximo 2 h antes (Mazatlán); pago refresca al límite, cada 30 s y al enfocar. 5 Node, lint/build y pruebas backend/HTTP aisladas PASS. Sin publicar. Ver docs/cierre-pagos-curso/.
 - 29 nov: asistente en botón de cabecera <768 px, sin burbuja sobre contenido/menú inferior; escritorio conserva arrastre. Conversación compartida, foco restaurado, cabecera ajustada a 320 px. 16 vistas + 6 chatbot, 66 Node y lint/build PASS. Ver docs/asistente-cabecera-movil/.
 - 29 nov: acceso Agendar cita bajo disponibilidad del panel móvil; cierra panel y reutiliza formulario con fecha/especialista. 4 vistas Edge PASS, sin reserva automática; 66 Node y lint/build. Publicación integra c1c64e0/53ae42b con 032 Neon respaldada/ensayada. Ver docs/publicacion-actividades-20261129/.
@@ -47,4 +48,3 @@
 - No presentar una cita pendiente como confirmada ni un retiro de Meet como finalizado si requiere verificación.
 - No editar cambios paralelos del backend al trabajar en la agenda.
 - En `TallerDetalle.jsx` la bandera `cerrado` (taller Cerrado) oculta controles de escritura; el backend también lo rechaza con 409. No volver a mostrar el borrado de fichas en cerrado. `FichaRow` recibe props sueltas (`titulo`, `tipo`, `nombre`): envolver la ficha en un objeto causaba `Cannot read properties of undefined (reading 'titulo')`; mantener `renderFicha(ficha, posicion)`.
-- 30 nov: Cita por aceptar vuelve a morado #8054B5 por petición del usuario; leyendas y barras comparten dayFill, agendada sigue verde.

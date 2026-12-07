@@ -86,7 +86,7 @@ function CitaRow({ item, onOpen }) {
       <span className={chipEstado}>{statusLabel(item.estado)}</span>
     </div>
     <p className={muted + ' mt-1'}>
-      {item.nombre_paciente || 'Paciente'} · {appointmentTime(item)} (hora local)
+      {item.nombre_paciente || 'Paciente'} · {appointmentTime(item)} (UTC Pacífico (Mazatlán))
     </p>
   </li>
 }

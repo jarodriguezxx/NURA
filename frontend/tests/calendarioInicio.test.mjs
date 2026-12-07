@@ -150,7 +150,8 @@ test('el índice agrupa por fecha, omite canceladas y acumula marcadores', () =>
   assert.equal(index.get('2026-11-30'), undefined)
 })
 
-test('solo se marcan las fechas de inscripciones vigentes y sin sesión ese día', () => {
+test('solo se marcan las fechas de inscripciones vigentes y sin sesión ese día', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-25T12:00:00Z') })
   const actividades = [
     { id: 1, nombre: 'Curso', tipo_programa: 'Curso', estado: 'Publicado', fecha_inicio: '2026-11-24', fecha_fin: '2026-12-01', inscrito: true },
     { id: 2, nombre: 'Evento', tipo_programa: 'Evento', estado: 'Publicado', fecha_inicio: '2026-12-01', fecha_fin: '2026-12-01' },

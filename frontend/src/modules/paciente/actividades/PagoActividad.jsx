@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import SelectorArchivo from '../../../components/SelectorArchivo.jsx'
 import { precioActividad } from '../../../components/precioActividad.js'
 import { fechaHoraPago } from '../../../components/plazoPagoActividad.js'
+import { ZONA_ETIQUETA } from '../../../components/zonaHoraria.js'
 import { actionLink, card, primary } from '../../../components/ui.js'
 import { estadoPago, subirComprobante } from '../../../services/actividades.js'
 
@@ -73,12 +74,12 @@ export default function PagoActividad({ token, actividad, onActualizado, onMyAct
     <section className="grid items-start gap-4 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" aria-label="Pago de la actividad">
       <div className={card + ' space-y-4'}>
         <h3 className="font-serif text-xl font-semibold text-ink">
-          {puedeSubir ? 'Subir comprobante de pago' : solicitud === 'Aceptada' ? 'Inscripción confirmada' : solicitud}
+          {puedeSubir ? 'Anexar pago' : solicitud === 'Aceptada' ? 'Inscripción confirmada' : solicitud}
         </h3>
         {pago.motivo && solicitud === 'Requiere otro comprobante' && (
           <p className="whitespace-pre-wrap break-words rounded-xl bg-lila-100 p-3 text-sm text-[#581E4B]">Motivo · {pago.motivo}</p>
         )}
-        {puedeSubir && !pagoAbierto && <p role="status" className="text-sm text-muted">El periodo de pago comienza el {fechaHoraPago(pago.pago_desde)} (hora de Mazatlán).</p>}
+        {puedeSubir && !pagoAbierto && <p role="status" className="text-sm text-muted">El periodo de pago comienza el {fechaHoraPago(pago.pago_desde)} ({ZONA_ETIQUETA}).</p>}
         {puedeSubir && pagoAbierto && (
           <form onSubmit={enviar} className="space-y-3">
             <SelectorArchivo id="comprobante-actividad" archivo={archivo} onCambio={setArchivo}
@@ -86,7 +87,7 @@ export default function PagoActividad({ token, actividad, onActualizado, onMyAct
               cargando={enviando} disabled={cargando} />
             <p className="text-sm text-muted">Si lo envías a tiempo, tu lugar sigue reservado mientras la nutrióloga revisa y aprueba el comprobante.</p>
             <button type="submit" className={primary} disabled={!archivo || enviando || cargando}>
-              {enviando ? 'Enviando…' : 'Enviar comprobante'}
+              {enviando ? 'Enviando…' : 'Anexar pago'}
             </button>
           </form>
         )}
@@ -114,7 +115,7 @@ export default function PagoActividad({ token, actividad, onActualizado, onMyAct
             <p className="text-sm text-muted">Envía tu comprobante antes del{' '}
               <time dateTime={pago.reserva_pago_hasta}>
                 {fechaHoraPago(pago.reserva_pago_hasta)}
-              </time> (hora de Mazatlán)
+              </time> ({ZONA_ETIQUETA})
             </p>
           )}
         </div>

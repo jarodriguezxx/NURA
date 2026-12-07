@@ -14,6 +14,38 @@ const label = 'mb-1.5 block text-[12px] font-semibold text-[#40373C]'
 const errorClass = 'rounded-[12px] border border-[#E4C3C9] bg-[#FCF1F3] px-4 py-3 text-[13px] text-[#8B2C41]'
 const chip = 'inline-flex items-center gap-1.5 rounded-full bg-[#EDE5F7] px-3 py-1.5 text-[12px] font-semibold text-[#5B3E8A]'
 
+const MENSAJES_VALIDACION = {
+  nombre: { valueMissing: 'Escribe el nombre de la actividad.', tooShort: 'El nombre debe tener al menos 3 caracteres.' },
+  cupo_maximo: { valueMissing: 'Indica el cupo total.', rangeUnderflow: 'El cupo debe ser al menos 1.', rangeOverflow: 'El cupo no puede ser mayor a 100.', badInput: 'Ingresa un número de cupo válido.' },
+  costo: { valueMissing: 'Selecciona el tipo de inscripción.' },
+  precio: { valueMissing: 'Indica el precio de inscripción.', rangeUnderflow: 'El precio debe ser mayor a $0.00.', rangeOverflow: 'El precio es demasiado alto.', badInput: 'Ingresa un precio válido.' },
+  fecha_pago_inicio: { valueMissing: 'Selecciona la fecha de inicio de pagos.', rangeOverflow: 'La fecha de inicio de pagos no puede ser posterior a la fecha límite ni al inicio de la actividad.' },
+  fecha_pago_fin: { valueMissing: 'Selecciona la fecha límite de pago.', rangeUnderflow: 'La fecha límite no puede ser anterior al inicio de pagos.', rangeOverflow: 'La fecha límite no puede ser posterior al inicio de la actividad.' },
+  fecha_sesion: { valueMissing: 'Selecciona la fecha de la sesión.', rangeUnderflow: 'La fecha de la sesión no puede ser anterior a la fecha límite de pago.' },
+}
+
+function mensajeValidacion(inputEl, campo) {
+  const reglas = MENSAJES_VALIDACION[campo] || {}
+  const validity = inputEl.validity
+  for (const [key, mensaje] of Object.entries(reglas)) {
+    if (validity[key]) return mensaje
+  }
+  if (validity.valueMissing) return 'Completa este campo.'
+  if (validity.typeMismatch) return 'Ingresa un valor válido.'
+  return ''
+}
+
+function onInvalidCampo(campo) {
+  return (event) => {
+    const msg = mensajeValidacion(event.target, campo)
+    event.target.setCustomValidity(msg || 'Revisa este campo.')
+  }
+}
+
+function limpiarValidacion(event) {
+  event.target.setCustomValidity('')
+}
+
 export const TIPOS_PROGRAMA = ['Curso', 'Taller', 'Evento', 'Conferencia']
 const MIXTA = 'En línea y presencial'
 const VACIO_TALLER = { tipo_programa: 'Curso', ponente: '',
@@ -190,7 +222,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
           <div className="sm:col-span-2">
             <label className={label} htmlFor="taller-nombre">Nombre</label>
             <input id="taller-nombre" required minLength={3} maxLength={120} value={datos.nombre}
-              onChange={cambiar('nombre')} className={input} placeholder="Ej. Alimentación consciente" />
+              onChange={event => { limpiarValidacion(event); cambiar('nombre')(event) }} onInvalid={onInvalidCampo('nombre')} className={input} placeholder="Ej. Alimentación consciente" />
           </div>
           <div className="sm:col-span-2">
             <label className={label} htmlFor="taller-descripcion">Descripción</label>
@@ -256,14 +288,14 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
           <div>
             <label className={label} htmlFor="taller-cupo">Cupo total</label>
             <input id="taller-cupo" type="number" min={1} max={100} required value={datos.cupo_maximo}
-              onChange={cambiar('cupo_maximo')} className={input} />
+              onChange={event => { limpiarValidacion(event); cambiar('cupo_maximo')(event) }} onInvalid={onInvalidCampo('cupo_maximo')} className={input} />
           </div>
           <fieldset className="grid gap-4 rounded-xl border border-[#ECE4E7] p-4 sm:col-span-2 sm:grid-cols-2">
             <legend className="px-1 text-sm font-semibold text-[#581E4B]">Inscripción y fechas de pago</legend>
           <div>
             <label className={label} htmlFor="taller-costo">Inscripción</label>
-            <select id="taller-costo" value={datos.costo} onChange={cambiar('costo')} required={!taller} className={input}>
-              <option value="">{taller ? 'Por confirmar' : 'Selecciona el tipo de inscripción'}</option>
+            <select id="taller-costo" value={datos.costo} onChange={event => { limpiarValidacion(event); cambiar('costo')(event) }} onInvalid={onInvalidCampo('costo')} required={!taller} className={input}>
+              <option value="">{taller ? 'Por confirmar' : 'Selecciona el costo'}</option>
               <option value="gratis">Gratuita</option>
               <option value="pago">De pago</option>
             </select>
@@ -272,20 +304,22 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
             <div>
               <label className={label} htmlFor="taller-precio">Precio en pesos mexicanos</label>
               <input id="taller-precio" type="number" min="0.01" max="999999.99" step="0.01" required
-                value={datos.precio} onChange={cambiar('precio')} className={input} />
+                value={datos.precio} onChange={event => { limpiarValidacion(event); cambiar('precio')(event) }} onInvalid={onInvalidCampo('precio')} className={input} placeholder="0.00" />
             </div>
           )}
             {datos.costo === 'pago' && <>
               <div>
                 <label className={label} htmlFor="taller-pago-inicio">Inicio de pagos</label>
                 <input id="taller-pago-inicio" type="date" className={input} value={datos.fecha_pago_inicio}
-                  max={datos.fecha_pago_fin || inicioPrograma || undefined} required={datos.estado === 'Publicado'} onChange={cambiar('fecha_pago_inicio')} />
+                  max={datos.fecha_pago_fin || inicioPrograma || undefined} required={datos.estado === 'Publicado'}
+                  onChange={event => { limpiarValidacion(event); cambiar('fecha_pago_inicio')(event) }} onInvalid={onInvalidCampo('fecha_pago_inicio')} />
               </div>
               <div>
                 <label className={label} htmlFor="taller-pago-fin">Fecha límite de pago</label>
                 <input id="taller-pago-fin" type="date" className={input} value={datos.fecha_pago_fin}
                   min={datos.fecha_pago_inicio || undefined} max={inicioPrograma || undefined}
-                  required={datos.estado === 'Publicado'} onChange={cambiar('fecha_pago_fin')} />
+                  required={datos.estado === 'Publicado'}
+                  onChange={event => { limpiarValidacion(event); cambiar('fecha_pago_fin')(event) }} onInvalid={onInvalidCampo('fecha_pago_fin')} />
               </div>
               <p className="text-xs leading-relaxed text-[#766C72] sm:col-span-2">{datos.tipo_programa === 'Curso' ? 'Los pagos cierran en la fecha límite o dos horas antes del inicio del curso, lo que ocurra primero. También aplica a la carga y sustitución del comprobante. Horario de Mazatlán.' : 'La fecha límite incluye todo ese día, en horario de Mazatlán, y no debe ser posterior al inicio de la actividad. Las nuevas reservas usarán este periodo; las ya aprobadas conservan su plazo.'}</p>
             </>}
@@ -318,7 +352,8 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
                   <label className={label} htmlFor={'sesion-fecha-' + sesion.id}>Fecha de la sesión {indice + 1}</label>
                   <input id={'sesion-fecha-' + sesion.id} type="date" className={input}
                     min={datos.tipo_programa === 'Curso' ? datos.fecha_inicio || undefined : datos.costo === 'pago' ? datos.fecha_pago_fin || undefined : undefined} required value={sesion.fecha}
-                    onChange={evento => cambiarSesion(sesion.id, 'fecha', evento.target.value)} />
+                    onChange={evento => { limpiarValidacion(evento); cambiarSesion(sesion.id, 'fecha', evento.target.value) }}
+                    onInvalid={onInvalidCampo('fecha_sesion')} />
                 </div>
                 <div className="min-w-0">
                   <label className={label} htmlFor={'sesion-modalidad-' + sesion.id}>Modalidad</label>
@@ -355,7 +390,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
               <option>Borrador</option><option>Publicado</option><option>Cerrado</option>
             </select>
           </div>
-          {error && <p role="alert" className={errorClass + ' sm:col-span-2'}>{error}</p>}
+          {error && <p role="alert" aria-live="polite" className={errorClass + ' sm:col-span-2'}><span className="font-semibold">Revisa la información:</span> {error}</p>}
           <details className="group rounded-xl border border-[#ECE4E7] p-4 sm:col-span-2 lg:hidden">
             <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-[#581E4B]">
               Vista previa <IconChevronDown size={17} className="group-open:rotate-180" aria-hidden />
@@ -408,7 +443,7 @@ function VistaPreviaFormulario({ datos, sesiones, precioCentavos }) {
         {datos.cupo_maximo && <li>{datos.cupo_maximo} lugares en total</li>}
         <li>{precioActividad(precioCentavos)}</li>
         {datos.costo === 'pago' && datos.fecha_pago_inicio && datos.fecha_pago_fin && <li>
-          Pagos: {new Date(datos.fecha_pago_inicio + 'T12:00:00').toLocaleDateString('es-MX')} al {new Date(datos.fecha_pago_fin + 'T12:00:00').toLocaleDateString('es-MX')}
+          Pagos: {new Date(datos.fecha_pago_inicio + 'T12:00:00Z').toLocaleDateString('es-MX', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' })} a las 00:00 al {new Date(datos.fecha_pago_fin + 'T12:00:00Z').toLocaleDateString('es-MX', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' })} a las 23:59 (UTC Pacífico (Mazatlán))
         </li>}
       </ul>
       <CalendarioActividad sesiones={fechas} hora={null} sede={null} />

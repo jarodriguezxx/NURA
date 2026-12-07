@@ -34,7 +34,8 @@ import SelectorArchivo from '../../../components/SelectorArchivo.jsx'
 import PagosActividad from './PagosActividad.jsx'
 import CalendarioActividad from '../../../components/CalendarioActividad.jsx'
 import { precioActividad } from '../../../components/precioActividad.js'
-import { avisoReservaPago, fechaHoraPago } from '../../../components/plazoPagoActividad.js'
+import { avisoReservaPago, fechaHoraPago, fechaPagoDia } from '../../../components/plazoPagoActividad.js'
+import { ZONA_ETIQUETA } from '../../../components/zonaHoraria.js'
 import VistaPreviaCurso from '../../../components/VistaPreviaCurso.jsx'
 import VistaParticipanteCurso from '../../../components/VistaParticipanteCurso.jsx'
 import { chipConteo, chipDuracion, chipModalidad, chipPalabra } from '../../../components/chips.js'
@@ -421,7 +422,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
           <p className="mt-2 text-[13px] leading-relaxed text-[#766C72]">
             {requierePago
               ? (taller.fecha_pago_inicio && taller.fecha_pago_fin
-                ? `Al aprobar una solicitud, reservas un lugar y el pago queda pendiente. El periodo de pago es del ${Fecha(taller.fecha_pago_inicio)} al ${Fecha(taller.fecha_pago_fin)}, ${taller.tipo_programa === 'Curso' && taller.hora_inicio ? 'con cierre máximo dos horas antes del inicio del curso (hora de Mazatlán).' : 'incluido el último día (hora de Mazatlán). Cada reserva conserva el plazo asignado al aprobarla.'}`
+                ? `Al aprobar una solicitud, reservas un lugar y el pago queda pendiente. El periodo de pago es del ${fechaPagoDia(taller.fecha_pago_inicio)} al ${fechaPagoDia(taller.fecha_pago_fin, { hora: '23:59' })}, ${taller.tipo_programa === 'Curso' && taller.hora_inicio ? 'con cierre máximo dos horas antes del inicio del curso (hora de Mazatlán).' : 'incluido el último día (hora de Mazatlán). Cada reserva conserva el plazo asignado al aprobarla.'}`
                 : (taller.tipo_programa === 'Curso' && taller.hora_inicio ? 'Al aprobar una solicitud, reservas un lugar hasta dos horas antes del inicio del curso, con un máximo de 48 horas para pagar.' : 'Al aprobar una solicitud, reservas un lugar durante 48 horas y el pago queda pendiente.'))
               : 'Al aceptar una solicitud, se confirma la inscripción.'}
             {requierePago && ' La inscripción se confirma cuando revisas y apruebas el comprobante.'}
@@ -474,7 +475,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
                 <div className="text-[#766C72]">
                   <p>{precioActividad(reserva.precio_reservado_centavos)}</p>
                   {reserva.estado_pago === 'Requiere otro comprobante' && <p>Se pidió otro comprobante</p>}
-                  <p>Enviar comprobante antes del <time dateTime={reserva.reserva_pago_hasta}>{fechaHoraPago(reserva.reserva_pago_hasta) || 'plazo indicado en la reserva'}</time> (hora de Mazatlán)</p>
+                  <p>Enviar comprobante antes del <time dateTime={reserva.reserva_pago_hasta}>{fechaHoraPago(reserva.reserva_pago_hasta) || 'plazo indicado en la reserva'}</time> ({ZONA_ETIQUETA})</p>
                 </div>
               </li>
             ))}

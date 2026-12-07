@@ -82,7 +82,7 @@ function CitaRow({ item, specialists, onOpen }) {
       <span className={chipEstado}>{statusLabel(item.estado)}</span>
     </div>
     <p className={muted + ' mt-1'}>
-      {specialist?.nombre || 'Especialista no disponible'} · {appointmentTime(item)} (hora local)
+      {specialist?.nombre || 'Especialista no disponible'} · {appointmentTime(item)} (UTC Pacífico (Mazatlán))
     </p>
   </li>
 }

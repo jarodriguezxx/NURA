@@ -18,7 +18,7 @@ test('la aprobación usa el plazo de la reserva y explica el límite exclusivo',
   })
   assert.match(aviso, /Inicio de pagos: 30 nov 2026/)
   assert.match(aviso, /antes del 2 dic 2026/)
-  assert.match(aviso, /hora de Mazatlán/)
+  assert.match(aviso, /UTC Pacífico \(Mazatlán\)/)
   assert.doesNotMatch(aviso, /48 horas/)
 })
 
@@ -28,11 +28,12 @@ test('una reserva antigua sin apertura muestra su vencimiento exacto', () => {
   assert.doesNotMatch(aviso, /Inicio de pagos/)
 })
 
-test('las fechas configuradas conservan el día aunque el dispositivo esté en otra zona', () => {
+test('las fechas configuradas muestran día y hora explícitos aunque el dispositivo esté en otra zona', () => {
   const anterior = process.env.TZ
   try {
     process.env.TZ = 'Pacific/Kiritimati'
-    assert.match(fechaPagoDia('2026-11-29'), /29 de noviembre de 2026/)
+    assert.equal(fechaPagoDia('2026-11-29'), '29/11/2026 a las 00:00')
+    assert.equal(fechaPagoDia('2026-11-29', { hora: '23:59' }), '29/11/2026 a las 23:59')
   } finally { if (anterior === undefined) delete process.env.TZ; else process.env.TZ = anterior }
   assert.equal(fechaPagoDia(''), '')
   assert.equal(fechaPagoDia('no-fecha'), '')

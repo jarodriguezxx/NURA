@@ -5,6 +5,7 @@ import {
   IconArrowRight, IconBell, IconBrain, IconCalendarEvent, IconChevronLeft,
   IconChevronRight, IconClock, IconLeaf, IconVideo, IconMapPin, IconX, IconRefresh,
 } from '@tabler/icons-react'
+import { ZONA_ETIQUETA, ZONA_HORARIA } from '../../../components/zonaHoraria.js'
 import {
   appointmentDate, appointmentEnd, appointmentTime, bookingDateError, calendarDays,
   canCancelAppointment, canRequestReschedule, citasParaCalendario, dateKey, displayDeadline,
@@ -136,12 +137,12 @@ function PaymentPanel({ appointment, token, onRefresh }) {
       </>}
       {canUpload && <form className="agenda-inline-form" onSubmit={submit}>
         {!payment.transferencia && <p className="agenda-form-error" role="alert">No están configurados los datos de transferencia. Contacta a la especialista.</p>}
-        <label htmlFor={`payment-file-${appointment.id_cita}`}>Comprobante (PNG, JPG o PDF; máximo {uploadLimitMB()} MB)</label>
+        <label htmlFor={`payment-file-${appointment.id_cita}`}>Anexar pago (PNG, JPG o PDF; máximo {uploadLimitMB()} MB)</label>
         <input id={`payment-file-${appointment.id_cita}`} type="file" accept="image/png,image/jpeg,application/pdf,.png,.jpg,.jpeg,.pdf"
           required onChange={event => setFile(event.target.files?.[0] || null)} />
         {payment.comprobante_nombre && <p className="agenda-muted">Último archivo: {payment.comprobante_nombre}</p>}
         <button type="submit" className="agenda-primary" disabled={busy || !file || !payment.transferencia}>
-          {busy ? 'Enviando…' : payment.estado_pago === 'reemplazo' ? 'Enviar nuevo comprobante' : 'Enviar comprobante'}
+          {busy ? 'Enviando…' : payment.estado_pago === 'reemplazo' ? 'Anexar nuevo comprobante' : 'Anexar pago'}
         </button>
       </form>}
     </>}
@@ -284,13 +285,17 @@ function BookingForm({ specialists, initialDate, initialSpecialist, token, zone,
   }
 
   return <form className="agenda-form" onSubmit={submit} noValidate>
-    <p className="agenda-muted">Selecciona una especialista, fecha y bloque disponible. Horario en {zone}.</p>
+    <p className="agenda-muted">Selecciona una especialista, fecha y bloque disponible. Horario en {ZONA_ETIQUETA}.</p>
     <label htmlFor="agenda-specialist">Especialista</label>
-    <select id="agenda-specialist" value={form.specialist} onChange={event => update('specialist', Number(event.target.value))} required>
+    <select id="agenda-specialist" value={form.specialist} onChange={event => update('specialist', Number(event.target.value))} required
+      onInvalid={e => e.target.setCustomValidity('Selecciona una especialista.')} onInput={e => e.target.setCustomValidity('')}>
       {specialists.map(person => <option key={person.id_especialista} value={person.id_especialista}>{person.nombre} · {person.especialidad}</option>)}
     </select>
     <label htmlFor="agenda-date">Fecha</label>
-    <input id="agenda-date" type="date" required min={today} value={form.date} onChange={event => update('date', event.target.value)} aria-invalid={Boolean(dateError)} />
+    <input id="agenda-date" type="date" required min={today} value={form.date}
+      onChange={event => { event.target.setCustomValidity(''); update('date', event.target.value) }}
+      onInvalid={e => e.target.setCustomValidity('Selecciona una fecha para la cita.')}
+      aria-invalid={Boolean(dateError)} />
     {dateError && <p className="agenda-field-error" role="alert">{dateError}</p>}
     <fieldset id="agenda-times" tabIndex={-1}>
       <legend>Horarios disponibles</legend>
@@ -339,7 +344,7 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
     setPreferenceBusy(true)
     setPreferenceError('')
     try {
-      await saveAppointmentNotices(token, reminder, zone || 'America/Mazatlan')
+      await saveAppointmentNotices(token, reminder, zone || ZONA_HORARIA)
       setNotice('Tus preferencias de avisos se guardaron.')
       onDialog(null)
     } catch (failure) { setPreferenceError(failure.message) }
@@ -728,7 +733,7 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
     {dialog?.kind === 'book' && <Modal title="Agendar una cita" onClose={close}>
       {!zone || error ? <p className="agenda-form-error" role="alert">{error || 'Configura una zona horaria IANA para agendar.'}</p>
         : specialists.length ? <BookingForm specialists={specialists} initialDate={selectedDate} initialSpecialist={availabilitySpecialist} token={token} zone={zone} onBook={onBook}
-          onClose={booked => { moved(appointmentDate(booked)); setNotice(`Tu solicitud quedó pendiente${booked.solicitud_vence ? ` hasta ${displayDeadline(booked.solicitud_vence)}` : ''}. Consulta su estado en esta agenda.`); close() }} />
+          onClose={booked => { moved(appointmentDate(booked)); setNotice(`Tu solicitud quedó pendiente${booked.solicitud_vence ? ` hasta ${displayDeadline(booked.solicitud_vence)}` : ''}. Aún no está confirmada: debe ser aceptada por la especialista según la modalidad de la consulta. Consulta su estado en esta agenda.`); close() }} />
           : <p className="agenda-muted">No hay especialistas activas para reservar o aún no se pudo cargar el catálogo.</p>}
     </Modal>}
     {dialog?.kind === 'details' && selected && <Modal title="Detalles de la cita" onClose={close}>
@@ -741,7 +746,7 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
         <button className="agenda-primary agenda-full" disabled={joining} onClick={join}>{joining ? 'Verificando acceso…' : 'Obtener acceso a Meet'}</button>
         {joinUrl && <a className="agenda-primary agenda-full" href={joinUrl} target="_blank" rel="noopener noreferrer">Unirse a la conferencia</a>}
       </div>}
-      {selected.estado === 'pendiente' && selected.solicitud_vence && <p className="agenda-muted">Tu solicitud espera respuesta hasta {displayDeadline(selected.solicitud_vence)}.</p>}
+      {selected.estado === 'pendiente' && selected.solicitud_vence && <p className="agenda-muted">Tu solicitud aún no está confirmada. Debe ser aceptada por la especialista según la modalidad de la consulta. Respuesta esperada hasta {displayDeadline(selected.solicitud_vence)}.</p>}
       {selected.estado === 'pendiente_pago' && selected.pago_vence && <p className="agenda-muted">La cita fue aceptada y espera comprobante hasta {displayDeadline(selected.pago_vence)}.</p>}
       {canCancelAppointment(selected) && confirmCancelId !== selected.id_cita && <button type="button" className="agenda-cancel-action" disabled={Boolean(actionBusy)} onClick={() => setConfirmCancelId(selected.id_cita)}>Cancelar cita</button>}
       {confirmCancelId === selected.id_cita && <div className="agenda-inline-form" role="group" aria-label="Confirmar cancelación">

@@ -22,3 +22,9 @@
 4. Antes del límite, adjuntar un comprobante ficticio: queda en revisión sin dar acceso. La nutrióloga puede revisarlo aun después del límite.
 5. Para comprobar el cierre sin esperar horas, usar otro curso de prueba que empiece en unas dos horas y dos minutos. Esperar esos dos minutos con la pantalla abierta: debe cerrarse la carga. Un intento directo posterior también devuelve 409.
 6. Editar un curso antiguo sin hora e indicar su hora real para activar la nueva regla. No usar pacientes o comprobantes reales en estas pruebas.
+
+## Integración del 7 de diciembre
+- Integrado develop remoto a4c7772 conservando sus mejoras de calendario, zona horaria, avisos, archivos y validaciones.
+- Resueltos conflictos de pagos: se conserva el cierre solicitado de dos horas, el inicio del curso independiente de sesiones y la revisión manual; no se recupera el interruptor automático ni la regla remota de tres horas.
+- 72 pruebas Node, 19 Python, flujo HTTP de actividades en PostgreSQL desechable, smoke de acceso y formulario Edge a 390/1440 px correctos. Corregido reloj fijo de una prueba histórica y título duplicado del formulario.
+- Sin migraciones ni cambio de cuenta de Google.

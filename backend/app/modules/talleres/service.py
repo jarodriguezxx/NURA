@@ -734,7 +734,7 @@ def _fecha(valor):
 def _moneda(centavos):
     """The form's costo field: Por confirmar (unset), Gratuita (0) or the price."""
     if centavos is None:
-        return "Por confirmar"
+        return "Inscripción por confirmar"
     return "Gratuita" if centavos == 0 else f"${centavos / 100:,.2f} MXN"
 
 
@@ -800,10 +800,12 @@ def _generar_dossier_pdf(taller, fichas, recursos, inscritas, solicitudes, evide
         linea_si("Ponente", taller["ponente"])
     linea_si("Modalidad", taller["modalidad"])
     linea_si("Cupo total", taller["cupo_maximo"])
-    linea("Costo por persona", _moneda(taller["precio_centavos"]))
+    linea("Inscripción", _moneda(taller["precio_centavos"]))
     if (taller['precio_centavos'] or 0) > 0:
-        linea_si('Inicio de pagos', taller.get('fecha_pago_inicio'), _fecha)
-        linea_si('Fecha límite de pago', taller.get('fecha_pago_fin'), _fecha)
+        linea_si('Inicio de pagos', taller.get('fecha_pago_inicio'), lambda valor: f"{_fecha(valor)} 00:00 (Mazatlán)")
+        linea_si('Fecha límite de pago', taller.get('fecha_pago_fin'), lambda valor: f"{_fecha(valor)} 23:59 (Mazatlán)")
+        if cierre_curso(taller):
+            linea('Cierre máximo del curso', cierre_curso(taller).astimezone(ZONA_CURSO).strftime('%d/%m/%Y %H:%M (Mazatlán)'))
 
     linea_si("Estado", taller["estado"])
 
