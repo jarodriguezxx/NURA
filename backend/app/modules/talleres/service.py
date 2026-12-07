@@ -6,9 +6,10 @@ webViewLink is stored in PostgreSQL.
 """
 from app.upload_limits import upload_limit
 import logging
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, UploadFile
 from psycopg.types.json import Jsonb
@@ -37,9 +38,108 @@ _TALLER_COLUMNS = ("id_taller", "nombre", "descripcion", "palabras_clave", "fech
                    "modalidad", "cupo_maximo", "estado", "carpeta_drive_id", "creada_por", "creada_en",
                    "export_drive_file_id", "export_generada_en") + CAMPOS_PROGRAMA + CAMPOS_PROGRAMA_PRIVADOS
 _MIXTA = "En línea y presencial"
+ZONA_HORARIA = "America/Mazatlan"
 HORAS_RESERVA_PAGO = 48
+
+HORAS_MINIMAS_PAGO_ANTES_INICIO = 3
+
+
+def _parse_hora(hora):
+    valor = str(hora or "00:00").strip() or "00:00"
+    if len(valor) == 5:
+        valor = f"{valor}:00"
+    partes = [int(x) for x in valor.split(":")[:3]]
+    while len(partes) < 3:
+        partes.append(0)
+    return partes[0], partes[1], partes[2]
+
+
+def _inicio_actividad_utc(curso):
+    """Primer inicio real de la actividad (UTC). Usa calendario; fallback a fecha/hora."""
+    calendario = curso.get("calendario") or []
+    if isinstance(calendario, str):
+        try:
+            import json
+            calendario = json.loads(calendario)
+        except Exception:
+            calendario = []
+    tz = ZoneInfo(ZONA_HORARIA)
+    momentos = []
+    for sesion in calendario:
+        if not isinstance(sesion, dict):
+            continue
+        fecha = str(sesion.get("fecha") or "").strip()[:10]
+        if not fecha:
+            continue
+        try:
+            dia = date.fromisoformat(fecha)
+            hh, mm, ss = _parse_hora(sesion.get("hora"))
+            momentos.append(datetime(dia.year, dia.month, dia.day, hh, mm, ss, tzinfo=tz).astimezone(timezone.utc))
+        except Exception:
+            continue
+    if momentos:
+        return min(momentos)
+    inicio = curso.get("fecha_inicio")
+    if not inicio:
+        return None
+    try:
+        dia = inicio if hasattr(inicio, "year") and not isinstance(inicio, str) else date.fromisoformat(str(inicio)[:10])
+        hh, mm, ss = _parse_hora(curso.get("hora_inicio"))
+        return datetime(dia.year, dia.month, dia.day, hh, mm, ss, tzinfo=tz).astimezone(timezone.utc)
+    except Exception:
+        return None
+
+
+def _limite_pago_efectivo(curso, momento=None, *, origen=None):
+    """Límite real para enviar pago.
+
+    Regla de actividades:
+    - Nunca después de 3 horas antes de la primera sesión.
+    - Si la reserva se originó antes del día de inicio, se libera al inicio del
+      día de la actividad (cierre del día previo).
+    - Si la reserva se tomó/liberó el mismo día de inicio, se permite hasta 3
+      horas antes del inicio (si aún hay margen).
+    - También respeta el periodo configurado/legado.
+    `origen` es el momento en que se aprobó/tomó la reserva; si es None se asume
+    reserva previa (conservador) para liberar cupos existentes.
+    """
+    base = momento.astimezone(timezone.utc) if momento else datetime.now(timezone.utc)
+    inicio, fin = curso.get("fecha_pago_inicio"), curso.get("fecha_pago_fin")
+    tz = ZoneInfo(ZONA_HORARIA)
+    if inicio and fin:
+        limite_periodo = datetime(fin.year, fin.month, fin.day, tzinfo=tz) + timedelta(days=1)
+        candidatos = [limite_periodo.astimezone(timezone.utc)]
+    else:
+        candidatos = [base + timedelta(hours=HORAS_RESERVA_PAGO)]
+    inicio_utc = _inicio_actividad_utc(curso)
+    if inicio_utc:
+        candidatos.append(inicio_utc - timedelta(hours=HORAS_MINIMAS_PAGO_ANTES_INICIO))
+        dia_inicio_local = inicio_utc.astimezone(tz).date()
+        cierre_dia_previo = datetime(dia_inicio_local.year, dia_inicio_local.month, dia_inicio_local.day, tzinfo=tz).astimezone(timezone.utc)
+        origen_dt = origen
+        if origen_dt is not None and getattr(origen_dt, "tzinfo", None) is None:
+            origen_dt = origen_dt.replace(tzinfo=timezone.utc)
+        origen_mismo_dia = bool(origen_dt and origen_dt.astimezone(tz).date() >= dia_inicio_local)
+        if not origen_mismo_dia:
+            candidatos.append(cierre_dia_previo)
+    return min(candidatos)
+
+
+def _actividad_sin_margen_pago(curso, momento=None):
+    inicio_utc = _inicio_actividad_utc(curso)
+    if not inicio_utc:
+        return False
+    base = momento.astimezone(timezone.utc) if momento else datetime.now(timezone.utc)
+    return base > (inicio_utc - timedelta(hours=HORAS_MINIMAS_PAGO_ANTES_INICIO))
 RESERVA_PAGO_VIGENTE = """(i.estado = 'Pendiente' AND
-    (i.reserva_pago_hasta > statement_timestamp() OR i.comprobante_estado = 'revision'))"""
+    (i.reserva_pago_hasta > statement_timestamp() OR i.comprobante_estado = 'revision')
+    AND (i.comprobante_estado = 'revision' OR t.fecha_inicio IS NULL OR (
+        statement_timestamp() < ((t.fecha_inicio::timestamp + coalesce(t.hora_inicio, '00:00'::time)) AT TIME ZONE 'America/Mazatlan') - interval '3 hours'
+        AND (
+            (i.inscrita_en AT TIME ZONE 'America/Mazatlan')::date >= t.fecha_inicio
+            OR statement_timestamp() < (t.fecha_inicio::timestamp AT TIME ZONE 'America/Mazatlan')
+        )
+    )))"""
 OCUPA_CUPO = "(i.estado = 'Aceptada' OR " + RESERVA_PAGO_VIGENTE + ")"
 ESTADO_SOLICITUD = """CASE
     WHEN i.estado = 'Pendiente' AND i.comprobante_estado = 'revision' THEN 'Pago en revisión'
@@ -712,9 +812,9 @@ def _fecha(valor):
 
 
 def _moneda(centavos):
-    """The form's costo field: Por confirmar (unset), Gratuita (0) or the price."""
+    """Etiqueta de inscripción: por confirmar (unset), Gratuita (0) o precio."""
     if centavos is None:
-        return "Por confirmar"
+        return "Inscripción por confirmar"
     return "Gratuita" if centavos == 0 else f"${centavos / 100:,.2f} MXN"
 
 
@@ -780,10 +880,10 @@ def _generar_dossier_pdf(taller, fichas, recursos, inscritas, solicitudes, evide
         linea_si("Ponente", taller["ponente"])
     linea_si("Modalidad", taller["modalidad"])
     linea_si("Cupo total", taller["cupo_maximo"])
-    linea("Costo por persona", _moneda(taller["precio_centavos"]))
+    linea("Inscripción", _moneda(taller["precio_centavos"]))
     if (taller['precio_centavos'] or 0) > 0:
-        linea_si('Inicio de pagos', taller.get('fecha_pago_inicio'), _fecha)
-        linea_si('Fecha límite de pago', taller.get('fecha_pago_fin'), _fecha)
+        linea_si('Inicio de pagos', taller.get('fecha_pago_inicio'), lambda valor: f"{_fecha(valor)} 00:00")
+        linea_si('Fecha límite de pago', taller.get('fecha_pago_fin'), lambda valor: f"{_fecha(valor)} 23:59")
 
     linea_si("Estado", taller["estado"])
 
@@ -1211,22 +1311,37 @@ def resource_file(credentials, id_actividad, id_recurso):
 
 def _cupos_ocupados(conn, id_taller):
     return conn.execute(
-        f"SELECT count(*) AS n FROM public.taller_inscripcion i WHERE i.id_taller = %s AND {OCUPA_CUPO}",
+        f"""SELECT count(*) AS n
+            FROM public.taller_inscripcion i
+            JOIN public.taller t ON t.id_taller = i.id_taller
+            WHERE i.id_taller = %s AND {OCUPA_CUPO}""",
         (id_taller,),
     ).fetchone()["n"]
 
 
-def _plazo_pago(conn, taller):
-    if taller.get('fecha_pago_fin'):
-        row = conn.execute("SELECT (%s::date::timestamp AT TIME ZONE 'America/Mazatlan') AS desde, "
-            "((%s::date+1)::timestamp AT TIME ZONE 'America/Mazatlan') AS hasta, "
-            "((%s::date+1)::timestamp AT TIME ZONE 'America/Mazatlan') > statement_timestamp() AS vigente",
-            (taller['fecha_pago_inicio'], taller['fecha_pago_fin'], taller['fecha_pago_fin'])).fetchone()
-        if not row['vigente']:
-            raise HTTPException(409, 'El periodo de pago de esta actividad ya terminó.')
-        return row['desde'], row['hasta']
-    row = conn.execute("SELECT statement_timestamp() + %s * interval '1 hour' AS hasta", (HORAS_RESERVA_PAGO,)).fetchone()
-    return None, row['hasta']
+def _plazo_pago(conn, taller, momento=None, *, origen=None):
+    """Devuelve (desde, hasta_efectivo) para una reserva de actividad pagada.
+
+    Regla (actividades): el límite efectivo es el mínimo entre el periodo
+    configurado/legado, el cierre del día previo al inicio (00:00 local del día
+    de inicio) y 3 horas antes de la primera sesión. Se aplica en tiempo real,
+    por lo que también protege reservas existentes sin migración.
+    """
+    ahora = momento.astimezone(timezone.utc) if momento else datetime.now(timezone.utc)
+    if _actividad_sin_margen_pago(taller, ahora):
+        raise HTTPException(409, 'Esta actividad ya no admite pagos porque faltan menos de 3 horas para iniciar o ya inició.')
+    hasta = _limite_pago_efectivo(taller, ahora, origen=origen)
+    if hasta <= ahora:
+        raise HTTPException(409, 'El plazo de pago venció. Los lugares se liberan al cierre del día previo al inicio y, el mismo día, solo hasta 3 horas antes de la primera sesión.')
+    if taller.get('fecha_pago_inicio') or taller.get('fecha_pago_fin'):
+        row = conn.execute(
+            "SELECT (%s::date::timestamp AT TIME ZONE 'America/Mazatlan') AS desde",
+            (taller.get('fecha_pago_inicio') or taller.get('fecha_pago_fin'),),
+        ).fetchone()
+        desde = row['desde']
+    else:
+        desde = None
+    return desde, hasta
 
 
 def request_join(credentials, id_taller, *, upcoming_only=False):
@@ -1256,7 +1371,7 @@ def request_join(credentials, id_taller, *, upcoming_only=False):
             if actual["estado"] == "Pendiente":
                 # Idempotent: the request is already waiting for a decision.
                 return {"solicitud": "Pendiente", "id": id_taller, "solicitada_en": actual["inscrita_en"]}
-        if (taller['precio_centavos'] or 0) > 0 and taller.get('fecha_pago_fin'):
+        if (taller['precio_centavos'] or 0) > 0:
             _plazo_pago(conn, taller)
         if upcoming_only:
             today = conn.execute("SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mazatlan')::date AS hoy").fetchone()["hoy"]
@@ -1304,7 +1419,7 @@ def decide_request(credentials, id_taller, id_paciente, datos: SolicitudDecision
             if _cupos_ocupados(conn, id_taller) >= taller["cupo_maximo"]:
                 raise HTTPException(409, "Todos los lugares de esta actividad están confirmados o reservados.")
             if (taller["precio_centavos"] or 0) > 0:
-                desde, hasta = _plazo_pago(conn, taller)
+                desde, hasta = _plazo_pago(conn, taller, origen=datetime.now(timezone.utc))
                 cuenta = conn.execute(
                     "SELECT c.banco, c.titular, c.clabe, c.actualizada_en "
                     "FROM public.especialistas e LEFT JOIN public.cuenta_transferencia_especialista c "

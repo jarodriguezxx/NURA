@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { IconArrowRight, IconSchool } from '@tabler/icons-react'
 import { actionLink, chip, muted, shortDate } from '../../../components/CalendarioSeccion.jsx'
 import { fechaHoraPago, fechaPagoDia } from '../../../components/plazoPagoActividad.js'
+import { ZONA_ETIQUETA } from '../../../components/zonaHoraria.js'
 import { estadoPago } from '../../../services/actividades.js'
 import { resumenInicioPaciente } from './inicioModel.js'
 
@@ -52,7 +53,7 @@ function useEstadosPago(token, avisos) {
 
 function AvisoPago({ aviso, pago, onPagar }) {
   const inicio = fechaPagoDia(aviso.fecha_pago_inicio)
-  const fin = fechaPagoDia(aviso.fecha_pago_fin)
+  const fin = fechaPagoDia(aviso.fecha_pago_fin, { hora: '23:59' })
   const desde = fechaHoraPago(pago?.pago_desde)
   const limite = fechaHoraPago(pago?.reserva_pago_hasta)
   const consultando = !pago
@@ -64,17 +65,17 @@ function AvisoPago({ aviso, pago, onPagar }) {
     </p>
     <p className={muted + ' mt-1'}>Tienes un lugar reservado en {aviso.nombre}.</p>
     {inicio && fin && (
-      <p className={muted + ' mt-1'}>Puedes pagar del {inicio} al {fin} (fechas de Mazatlán).</p>
+      <p className={muted + ' mt-1'}>Puedes pagar del {inicio} al {fin} ({ZONA_ETIQUETA}).</p>
     )}
     {limite && (
-      <p className={muted + ' mt-1'}>Sube tu comprobante antes del {limite} (hora de Mazatlán).</p>
+      <p className={muted + ' mt-1'}>Sube tu comprobante antes del {limite} ({ZONA_ETIQUETA}).</p>
     )}
     {!habilitado && desde && (
-      <p className={muted + ' mt-1'}>La subida se habilita el {desde} (hora de Mazatlán).</p>
+      <p className={muted + ' mt-1'}>La subida se habilita el {desde} ({ZONA_ETIQUETA}).</p>
     )}
     {pago?.error && <p role="alert" className={muted + ' mt-1'}>No pudimos consultar el plazo actual. Vuelve a intentarlo más tarde.</p>}
     <button type="button" className={actionLink} disabled={!habilitado} onClick={() => onPagar(aviso.id)}>
-      {consultando ? 'Consultando plazo…' : 'Subir comprobante'} <IconArrowRight size={15} aria-hidden="true" />
+      {consultando ? 'Consultando plazo…' : 'Anexar pago'} <IconArrowRight size={15} aria-hidden="true" />
     </button>
   </li>
 }

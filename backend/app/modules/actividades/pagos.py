@@ -8,7 +8,8 @@ from pydantic import BaseModel, Field
 from app.modules.talleres.database import connection
 from app.modules.talleres.service import (
     ESTADO_SOLICITUD, HORAS_RESERVA_PAGO, _archivo_permitido, _buscar_taller,
-    _especialista, _leer, _paciente, _regenerar_dossier,
+    _especialista, _leer, _paciente, _regenerar_dossier, _limite_pago_efectivo,
+    _actividad_sin_margen_pago,
 )
 
 _PUEDE_ADJUNTAR = ("Pendiente de pago", "Requiere otro comprobante")
@@ -49,7 +50,7 @@ def _buscar_pago(conn, id_taller, id_paciente):
         "i.reserva_pago_hasta, i.pago_desde, (i.pago_desde IS NULL OR i.pago_desde <= statement_timestamp()) AS pago_abierto, i.precio_reservado_centavos, i.comprobante_nombre, "
         "i.comprobante_motivo, i.comprobante_en, i.comprobante_version, i.comprobante_estado, i.inscrita_en, "
         "i.transferencia_banco, i.transferencia_titular, i.transferencia_clabe, i.transferencia_actualizada_en, "
-        "t.confirmacion_automatica, "
+        "t.confirmacion_automatica, t.fecha_inicio, t.fecha_fin, t.hora_inicio, t.calendario, t.fecha_pago_inicio, t.fecha_pago_fin, t.precio_centavos, "
         "COALESCE(c.banco, '') AS banco_actual, COALESCE(c.titular, '') AS titular_actual, "
         "COALESCE(c.clabe, '') AS clabe_actual, c.actualizada_en AS actualizada_en_actual "
         "FROM public.taller_inscripcion i JOIN public.taller t ON t.id_taller=i.id_taller "
@@ -60,21 +61,40 @@ def _buscar_pago(conn, id_taller, id_paciente):
     ).fetchone()
 
 
+def _limite_efectivo_reserva(pago):
+    origen = pago.get("inscrita_en")
+    limite = _limite_pago_efectivo(pago, origen=origen)
+    reserva = pago.get("reserva_pago_hasta")
+    if reserva is not None and getattr(reserva, 'tzinfo', None) is None:
+        from datetime import timezone as _tz
+        reserva = reserva.replace(tzinfo=_tz.utc)
+    if reserva is not None and reserva < limite:
+        limite = reserva
+    return limite
+
+
 def estado_pago(credentials, id_taller):
     paciente = _paciente(credentials)
     with connection() as conn:
         pago = _buscar_pago(conn, id_taller, paciente["id_usuario"])
     if not pago or pago["reserva_pago_hasta"] is None:
         raise HTTPException(404, "No encontramos una reserva de pago para esta actividad.")
-    return {"solicitud": pago["solicitud"], "reserva_pago_hasta": pago["reserva_pago_hasta"],
-            "pago_desde": pago["pago_desde"], "pago_abierto": pago["pago_abierto"],
+    limite = _limite_efectivo_reserva(pago)
+    ahora = __import__('datetime').datetime.now(__import__('datetime').timezone.utc)
+    pago_abierto = bool(pago["pago_abierto"]) and ahora < limite
+    solicitud = pago["solicitud"]
+    if solicitud in ("Pendiente de pago", "Requiere otro comprobante") and ahora >= limite and pago.get("comprobante_estado") != "revision":
+        solicitud = "Reserva vencida"
+        pago_abierto = False
+    return {"solicitud": solicitud, "reserva_pago_hasta": limite,
+            "pago_desde": pago["pago_desde"], "pago_abierto": pago_abierto,
             "precio_reservado_centavos": pago["precio_reservado_centavos"],
             "confirmacion_automatica": pago["confirmacion_automatica"],
             "comprobante_nombre": pago["comprobante_nombre"], "comprobante_en": pago["comprobante_en"],
             "comprobante_estado": pago["comprobante_estado"],
             "motivo": pago["comprobante_motivo"],
              "transferencia": _transferencia(id_taller, pago["id_inscripcion"], pago)
-            if pago["solicitud"] in _PUEDE_ADJUNTAR else None}
+            if solicitud in _PUEDE_ADJUNTAR else None}
 
 
 def adjuntar_comprobante(credentials, id_taller, archivo):
@@ -92,6 +112,17 @@ def adjuntar_comprobante(credentials, id_taller, archivo):
             raise HTTPException(409, "Necesitas una reserva vigente que esté esperando un comprobante.")
         if not pago['pago_abierto']:
             raise HTTPException(409, 'El periodo de pago todavía no comienza. Consulta la fecha de apertura.')
+        if _actividad_sin_margen_pago(taller):
+            raise HTTPException(409, 'Esta actividad ya no admite comprobantes porque faltan menos de 3 horas para iniciar o ya inició.')
+        limite = _limite_pago_efectivo(taller)
+        reserva = pago.get('reserva_pago_hasta')
+        if reserva is not None and getattr(reserva, 'tzinfo', None) is None:
+            from datetime import timezone as _tz
+            reserva = reserva.replace(tzinfo=_tz.utc)
+        if reserva is not None and reserva < limite:
+            limite = reserva
+        if limite <= __import__('datetime').datetime.now(__import__('datetime').timezone.utc):
+            raise HTTPException(409, 'El plazo de tu reserva venció. Los lugares se liberan al cierre del día previo al inicio y, el mismo día, solo hasta 3 horas antes de la primera sesión.')
         automatico = bool(taller["confirmacion_automatica"])
         # Con el interruptor activo la inscripción se confirma aquí mismo; el
         # comprobante se queda en revisión para que la profesional pueda corregirla.

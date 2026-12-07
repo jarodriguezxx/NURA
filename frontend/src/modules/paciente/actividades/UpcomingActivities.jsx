@@ -31,7 +31,7 @@ function ActivityInfo({ activity }) {
       <div className="flex items-center gap-2"><IconCalendarEvent size={18} aria-hidden /><dt className="sr-only">Fecha</dt><dd>{dateLabel(activity.fecha_inicio)}{activity.hora_inicio && <> · {activity.hora_inicio.slice(0, 5)}</>}</dd></div>
       <div><dt className="sr-only">Modalidad</dt><dd>{activity.modalidad}</dd></div>
       <div className="flex items-center gap-2"><IconUsers size={18} aria-hidden /><dt className="sr-only">Disponibilidad</dt><dd>{activity.lugares_disponibles} lugares disponibles</dd></div>
-      <div><dt className="sr-only">Costo</dt><dd>{precioActividad(estadosPago.includes(activity.solicitud) ? activity.precio_reservado_centavos : activity.precio_centavos)}</dd></div>
+      <div><dt className="sr-only">Inscripción</dt><dd>{precioActividad(estadosPago.includes(activity.solicitud) ? activity.precio_reservado_centavos : activity.precio_centavos)}</dd></div>
     </dl>
   )
 }

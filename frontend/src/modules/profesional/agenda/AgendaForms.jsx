@@ -3,6 +3,10 @@ import { getCounterproposalSlots, getReagendaSlots } from '../../../services/age
 import { dateKey, localDateTimeToUtc, todayKey } from '../../paciente/agenda/agendaModel.js'
 import TimePicker from '../../paciente/agenda/TimePicker.jsx'
 import '../../paciente/agenda/agenda.css'
+import { ZONA_ETIQUETA } from '../../../components/zonaHoraria.js'
+
+const msg = (event, text) => event.target.setCustomValidity(text)
+const clearMsg = event => event.target.setCustomValidity('')
 
 export function SlotForm({ appointment, token, zone, source = 'reagenda', allowManual = false, onSubmit, onClose, title = 'Proponer otro horario', submitLabel = 'Enviar propuesta' }) {
   const today = zone ? todayKey(zone) : dateKey(new Date())
@@ -47,16 +51,20 @@ export function SlotForm({ appointment, token, zone, source = 'reagenda', allowM
     {allowManual && <label className="agenda-flow-label">Tipo de horario<select value={type} onChange={event => { setType(event.target.value); setStart(''); setManualTime(''); setError('') }}>
       <option value="bloque">Bloque disponible</option><option value="manual">Horario manual</option>
     </select></label>}
-    <label className="agenda-flow-label">Fecha propuesta<input type="date" min={today} value={date} onChange={event => setDate(event.target.value)} /></label>
+    <label className="agenda-flow-label">Fecha propuesta<input type="date" min={today} value={date} required
+      onInvalid={e => msg(e, 'Selecciona una fecha propuesta.')} onInput={clearMsg}
+      onChange={event => { clearMsg(event); setDate(event.target.value) }} /></label>
     {type === 'manual'
-      ? <label className="agenda-flow-label">Hora local<input type="time" required value={manualTime} onChange={event => setManualTime(event.target.value)} /></label>
+      ? <label className="agenda-flow-label">{ZONA_ETIQUETA}<input type="time" required value={manualTime}
+          onInvalid={e => msg(e, 'Selecciona una hora propuesta.')} onInput={clearMsg}
+          onChange={event => { clearMsg(event); setManualTime(event.target.value) }} /></label>
       : <>
         {loading && <p role="status">Consultando bloques…</p>}
         {!loading && !error && !slots.length && <p role="status">No hay bloques disponibles en esa fecha.</p>}
         {!loading && slots.length > 0 && <TimePicker value={start} onChange={setStart} slots={slots} />}
       </>}
     {allowManual && type === 'manual' && <p className="agenda-field-hint">La propuesta conserva la modalidad y duración de la cita; debe quedar fuera de los horarios y disponibilidad ya registrados.</p>}
-    {error && <p role="alert" className="text-[#A02C41]">{error}</p>}
+    {error && <p role="alert" className="agenda-form-error">{error}</p>}
     <div className="agenda-inline-actions">
       <button type="submit" className="agenda-primary" disabled={!(type === 'manual' ? manualTime : start) || (type !== 'manual' && loading) || saving}>{saving ? 'Enviando…' : submitLabel}</button>
       <button type="button" className="agenda-outline" onClick={onClose}>Cerrar</button>
@@ -102,18 +110,24 @@ export function CounterproposalForm({ appointment, token, zone, onSubmit, onClos
 
   return <form className="agenda-inline-form" onSubmit={submit}>
     <h4>Rechazar y proponer otro horario</h4>
-    <label className="agenda-flow-label">Motivo<textarea required maxLength={500} value={reason} onChange={event => setReason(event.target.value)} /></label>
+    <label className="agenda-flow-label">Motivo<textarea required maxLength={500} value={reason}
+      onInvalid={e => msg(e, 'Escribe el motivo del cambio.')} onInput={clearMsg}
+      onChange={event => { clearMsg(event); setReason(event.target.value) }} placeholder="Explica brevemente por qué propones otro horario" /></label>
     <label className="agenda-flow-label">Tipo de propuesta<select value={type} onChange={event => { setType(event.target.value); setStart('') }}>
       <option value="bloque">Bloque disponible</option><option value="manual">Otro horario</option>
     </select></label>
-    <label className="agenda-flow-label">Fecha propuesta<input type="date" min={today} value={date} onChange={event => setDate(event.target.value)} /></label>
+    <label className="agenda-flow-label">Fecha propuesta<input type="date" min={today} required value={date}
+      onInvalid={e => msg(e, 'Selecciona una fecha propuesta.')} onInput={clearMsg}
+      onChange={event => { clearMsg(event); setDate(event.target.value) }} /></label>
     {type === 'bloque' ? <>
       {loading && <p role="status">Consultando bloques…</p>}
       {!loading && !error && !slots.length && <p role="status">No hay bloques libres para esa fecha.</p>}
       {!loading && slots.length > 0 && <TimePicker value={start} onChange={setStart} slots={slots} />}
-    </> : <label className="agenda-flow-label">Hora local<input type="time" required value={start} onChange={event => setStart(event.target.value)} /></label>}
+    </> : <label className="agenda-flow-label">{ZONA_ETIQUETA}<input type="time" required value={start}
+      onInvalid={e => msg(e, 'Selecciona una hora propuesta.')} onInput={clearMsg}
+      onChange={event => { clearMsg(event); setStart(event.target.value) }} /></label>}
     <p className="text-xs leading-5 text-[#766C72]">La alternativa conserva la modalidad y duración de la solicitud. La hora usa {zone}.</p>
-    {error && <p role="alert" className="text-[#A02C41]">{error}</p>}
+    {error && <p role="alert" className="agenda-form-error">{error}</p>}
     <div className="agenda-inline-actions">
       <button type="submit" className="agenda-primary" disabled={saving || loading || !reason.trim() || !start}>{saving ? 'Enviando…' : 'Enviar propuesta'}</button>
       <button type="button" className="agenda-outline" onClick={onClose}>Cerrar</button>

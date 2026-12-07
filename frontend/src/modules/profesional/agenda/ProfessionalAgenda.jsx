@@ -15,6 +15,7 @@ import {
   statusLabel, todayKey, latestRejectedReschedules, rescheduleRejectionMessage,
 } from '../../paciente/agenda/agendaModel.js'
 import AgendaActivitySessions, { useActivitySessions, useAgendaRefresh } from '../../../components/AgendaActivitySessions.jsx'
+import { ZONA_ETIQUETA } from '../../../components/zonaHoraria.js'
 import { zoneDayKey } from '../../paciente/inicio/inicioModel.js'
 import DetalleDiaMovil, { usePanelDia } from '../../../components/DetalleDiaMovil.jsx'
 import CalendarioRejilla, { CalendarioLeyenda, dotDisponibilidad, dotSesion } from '../../../components/CalendarioRejilla.jsx'
@@ -161,7 +162,7 @@ function AppointmentDetails({ cita, token, zone, onClose, onRefresh, onReschedul
       <p>{appointmentDateLabel(cita, zone)} · {appointmentHour(cita.inicio_utc, zone)} – {appointmentHour(cita.fin_utc, zone)}</p>
       <p>{cita.modalidad === 'virtual' ? 'En línea' : 'Presencial'}</p>
       <span className={estadoPill(cita.estado)}>{cita.meet_preparacion_fallida ? 'No se pudo preparar Meet' : statusLabel(cita.estado)}</span>
-      <RescheduleRejectionNotice proposal={rejectedChange} original={cita} zone={zone} />
+      <RescheduleRejectionNotice proposal={rejectedChange} original={cita} zone={ZONA_ETIQUETA} />
       <p className="border-t border-[#ECE4E7] pt-3">{paymentLabels[cita.estado_pago] || 'Pago sin información'}{cita.precio_centavos > 0 && ` · ${money(cita.precio_centavos)}`}</p>
       {cita.modalidad === 'presencial' && <p>{[cita.ubicacion, cita.direccion].filter(Boolean).join(' · ')}</p>}
       {cita.conferencia_lista && Date.parse(cita.fin_utc) > Date.now() && <OpenMeet cita={cita} token={token} className={primary} />}
@@ -179,7 +180,7 @@ function AppointmentDetails({ cita, token, zone, onClose, onRefresh, onReschedul
       {notice && <p role="status">{notice}</p>}
       {actionError && <p role="alert" className="text-[#A02C41]">{actionError}</p>}
       {canReschedule && (rescheduling
-        ? <SlotForm appointment={cita} token={token} zone={zone} allowManual onSubmit={async proposal => {
+        ? <SlotForm appointment={cita} token={token} zone={ZONA_ETIQUETA} allowManual onSubmit={async proposal => {
           const result = await onReschedule(cita, proposal)
           if (result) { setRescheduling(false); setNotice('Propuesta enviada. La cita original sigue vigente mientras se confirma el cambio.') }
           return result
@@ -231,9 +232,9 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
   const activitySessions = useActivitySessions(token, range.start, range.end)
   useAgendaRefresh(onRefresh)
   const [slotCalendar, setSlotCalendar] = useState(null)
-  const slotRange = `${range.start}:${range.end}:${zone}`
+  const slotRange = `${range.start}:${range.end}:${ZONA_ETIQUETA}`
   const slotLoading = Boolean(zone) && slotCalendar?.range !== slotRange
-  const slotError = !zone ? 'No se pudo identificar tu zona horaria.' : slotLoading ? '' : slotCalendar?.error
+  const slotError = !zone ? 'No se pudo identificar la zona horaria.' : slotLoading ? '' : slotCalendar?.error
   const [franjas, setFranjas] = useState([])
   const [franjasLoading, setFranjasLoading] = useState(true)
   const [franjasError, setFranjasError] = useState('')
@@ -816,7 +817,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
                 <div className="min-w-0">
                   <span className={pillLavanda}>Solicitud</span>
                   <h4 className="mt-2 font-semibold text-[#40373C]">{cita.nombre_paciente || `Paciente de cita ${cita.id_cita}`}</h4>
-                  <p className="mt-1 text-xs text-[#766C72]">{cita.inicio_local.slice(0, 10)} · {cita.inicio_local.slice(11, 16)} ({zone}) · {cita.modalidad === 'virtual' ? 'En línea' : 'Presencial'}</p>
+                  <p className="mt-1 text-xs text-[#766C72]">{cita.inicio_local.slice(0, 10)} · {cita.inicio_local.slice(11, 16)} ({ZONA_ETIQUETA}) · {cita.modalidad === 'virtual' ? 'En línea' : 'Presencial'}</p>
                 </div>
                 <button type="button" className="min-h-10 shrink-0 rounded-xl px-3 text-sm font-semibold text-[#581E4B] underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7A426E]"
                   aria-expanded={expanded} aria-controls={`details-${key}`} onClick={() => { setManagedTask(expanded ? '' : key); setActionError('') }}>{expanded ? 'Cerrar' : 'Administrar'}</button>
@@ -829,7 +830,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
                   </button>
                   {counterproposalId !== cita.id_cita && <button type="button" className={secondary} disabled={Boolean(actionBusy)} onClick={() => setCounterproposalId(cita.id_cita)}>Rechazar con propuesta</button>}
                 </div>
-                {counterproposalId === cita.id_cita && <div className="mt-4"><CounterproposalForm appointment={cita} token={token} zone={zone}
+                {counterproposalId === cita.id_cita && <div className="mt-4"><CounterproposalForm appointment={cita} token={token} zone={ZONA_ETIQUETA}
                   onSubmit={values => sendCounterproposal(cita, values)} onClose={() => setCounterproposalId(null)} /></div>}
               </div>}
             </article>
@@ -896,7 +897,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
           const original = citas.find(cita => cita.id_cita === item.id_cita_original)
           return <article key={item.id_reagenda} className="mt-3 border-t border-[#ECE4E7] pt-2">
             <p className="font-semibold">{original?.nombre_paciente || `Cita ${item.id_cita_original}`}</p>
-            <RescheduleRejectionNotice proposal={item} original={original} zone={zone} />
+            <RescheduleRejectionNotice proposal={item} original={original} zone={ZONA_ETIQUETA} />
             {original && <button type="button" className={secondary} onClick={() => setDetailsId(original.id_cita)}>Ver cita original</button>}
           </article>
         })}
@@ -1002,7 +1003,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
                   <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold text-[#40373C]">{cita?.nombre_paciente || `Cita ${item.id_cita}`}</span>
                     <span className={estadoPill(item.estado_reagenda || (item.id_reagenda ? 'pendiente' : 'pendiente'))}>{item.estado_reagenda ? statusLabel(item.estado_reagenda) : item.id_reagenda ? 'Esperando respuesta' : 'Reagenda pendiente'}</span></div>
                   {pending && (changeProposalId === item.id_cita
-                    ? <SlotForm appointment={{ id_cita: item.id_cita }} token={token} zone={zone} title="Proponer horario para esta cita"
+                    ? <SlotForm appointment={{ id_cita: item.id_cita }} token={token} zone={ZONA_ETIQUETA} title="Proponer horario para esta cita"
                       onSubmit={start => submitChangeProposal(item.id_cita, start)} onClose={() => setChangeProposalId(null)} />
                     : <button type="button" className="mt-3 text-sm font-semibold text-[#581E4B] underline" onClick={() => setChangeProposalId(item.id_cita)}>Proponer reagenda</button>)}
                 </li>
@@ -1163,7 +1164,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
       <AvailabilitySaveNotice result={saveResult} />
     </section>}
 
-    {details && <AppointmentDetails key={details.id_cita} cita={details} token={token} zone={zone}
+    {details && <AppointmentDetails key={details.id_cita} cita={details} token={token} zone={ZONA_ETIQUETA}
       onClose={() => setDetailsId(null)} onRefresh={() => onRefresh(true)} onReschedule={askReschedule} actionError={actionError} onOpenRecord={onOpenRecord} rejectedChange={rejectedChanges.find(item => item.id_cita_original === details.id_cita)}
       canReschedule={canRequestReschedule(details, 'especialista') && !reagendas.some(item =>
         item.id_cita_original === details.id_cita && ['pendiente', 'preparando'].includes(item.estado))} />}

@@ -63,7 +63,7 @@ def candidatos(conn, taller=None, paciente=None, inicio=None, incluir_registro=F
 
 def mensaje(sesion, remitente, sitio):
     inicio = sesion["inicio"].astimezone(ZONA)
-    horario = inicio.strftime("%d/%m/%Y a las %H:%M") + " (hora de Mazatlán)"
+    horario = inicio.strftime("%d/%m/%Y a las %H:%M") + " (UTC Pacífico (Mazatlán))"
     enlace = f"{sitio}/mi-espacio?actividad={sesion['id_taller']}"
     return {
         "from": remitente, "to": [sesion["correo"]], "subject": "Recordatorio de tu próxima sesión en NURA",

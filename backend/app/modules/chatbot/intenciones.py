@@ -66,9 +66,9 @@ def _fecha(valor):
 
 def _precio(centavos):
     if centavos is None:
-        return "costo por confirmar"
+        return "inscripción por confirmar"
     if centavos == 0:
-        return "gratuita"
+        return "inscripción gratuita"
     pesos = centavos / 100
     return f"${pesos:,.0f} MXN" if centavos % 100 == 0 else f"${pesos:,.2f} MXN"
 
@@ -95,7 +95,8 @@ def listar_actividades(cuenta, texto, contexto=None):
             f"""SELECT t.nombre, t.tipo_programa, t.fecha_inicio, t.hora_inicio, t.modalidad, t.sede,
                        t.precio_centavos, t.calendario,
                        greatest(t.cupo_maximo - (SELECT count(*) FROM public.taller_inscripcion i
-                         WHERE i.id_taller = t.id_taller AND {OCUPA_CUPO}), 0) AS lugares_disponibles
+                         JOIN public.taller t2 ON t2.id_taller = i.id_taller
+                         WHERE i.id_taller = t.id_taller AND {OCUPA_CUPO.replace('t.', 't2.')}), 0) AS lugares_disponibles
                 FROM public.taller t
                 WHERE {UPCOMING}
                   AND (%s::text IS NULL OR t.tipo_programa = %s::text)

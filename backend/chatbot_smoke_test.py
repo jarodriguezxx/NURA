@@ -30,8 +30,8 @@ class ChatbotTest(unittest.TestCase):
                 INSERT INTO especialistas VALUES(9,true),(10,true),(11,false);
                 CREATE TABLE taller(id_taller integer PRIMARY KEY,nombre text,tipo_programa text,fecha_inicio date,hora_inicio time,modalidad text,sede text,precio_centavos integer,calendario jsonb,cupo_maximo integer,estado text);
                 INSERT INTO taller VALUES(1,'Curso visible','Curso',current_date+3,'10:00','En línea',null,15000,'[]',5,'Publicado'),(2,'Curso secreto','Curso',current_date+3,null,'Presencial','Sede',0,'[]',5,'Borrador'),(3,'Curso pasado','Curso',current_date-2,null,'Presencial',null,0,'[]',5,'Publicado');
-                CREATE TABLE taller_inscripcion(id_taller integer,id_paciente integer,estado text,reserva_pago_hasta timestamptz,comprobante_estado text);
-                INSERT INTO taller_inscripcion VALUES(1,2,'Aceptada',null,null);""")
+                CREATE TABLE taller_inscripcion(id_taller integer,id_paciente integer,estado text,reserva_pago_hasta timestamptz,comprobante_estado text,inscrita_en timestamptz DEFAULT now());
+                INSERT INTO taller_inscripcion(id_taller,id_paciente,estado,reserva_pago_hasta,comprobante_estado) VALUES(1,2,'Aceptada',null,null);""")
         cls.secret=secrets.token_urlsafe(48)
         env=patch.dict(os.environ,DB_NAME=cls.name,AUTH_MODE='postgres',JWT_SECRET=cls.secret,CHATBOT_IA='off',GEMINI_API_KEY='',AGENDA_URL='https://nura.example/agenda-api')
         env.start();cls.addClassCleanup(env.stop)

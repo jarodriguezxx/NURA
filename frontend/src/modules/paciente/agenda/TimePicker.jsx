@@ -1,6 +1,6 @@
 import { IconClock } from '@tabler/icons-react'
 
-// Selección por instante, no por texto HH:mm: dos instantes pueden tener la misma hora local.
+// Selección por instante, no por texto HH:mm: dos instantes pueden tener la misma hora local de la persona usuaria.
 export default function TimePicker({ value, onChange, slots, error }) {
   return <div className="agenda-wheel-picker">
     <div className="agenda-time-options" role="radiogroup" aria-label="Horarios disponibles" aria-invalid={Boolean(error)}>

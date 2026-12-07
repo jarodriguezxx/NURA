@@ -68,7 +68,7 @@ export function SesionRow({ sesion, onOpen }) {
         : sesion.nombre}
     </p>
     <p className="mt-1 text-[#4D5B73] dark:text-[#a89ca2]">
-      {sesion.tipo_programa} · {sesion.modalidad}{sesion.hora && ` · ${sesion.hora.slice(0, 5)} (Mazatlán)`}
+      {sesion.tipo_programa} · {sesion.modalidad}{sesion.hora && ` · ${sesion.hora.slice(0, 5)} (UTC Pacífico (Mazatlán))`}
     </p>
     {sesion.sede && <p className="mt-1 break-words text-[#4D5B73] dark:text-[#a89ca2]">{sesion.sede}</p>}
     {link && <a className="mt-2 inline-block font-semibold text-[#581E4B] underline dark:text-[#e6d9f7]"

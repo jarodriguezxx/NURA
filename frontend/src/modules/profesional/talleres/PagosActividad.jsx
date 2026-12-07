@@ -87,7 +87,7 @@ function RevisionComprobante({ token, tallerId, pago, onCambio }) {
       <div>
         <h4 className="font-serif text-xl font-semibold text-[#581E4B]">Revisar comprobante</h4>
         <p className="mt-2 break-words font-semibold text-ink">{pago.nombre}</p>
-        <p className="text-sm text-muted">Importe esperado · {precioActividad(pago.precio_reservado_centavos)}</p>
+        <p className="text-sm text-muted">Inscripción · {precioActividad(pago.precio_reservado_centavos)}</p>
         <p className="text-sm text-muted">Recibido · <time dateTime={pago.comprobante_en}>
           {new Date(pago.comprobante_en).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}
         </time></p>

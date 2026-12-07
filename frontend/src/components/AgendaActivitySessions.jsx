@@ -85,7 +85,7 @@ export default function AgendaActivitySessions({ sessions, error, nextSession, o
         const link = safeLink(session.enlace)
         return <li key={`${session.id_actividad}-${session.fecha}-${session.hora}`} className="rounded-xl border border-[#DBE3F2] bg-[#F4F7FC] p-3 text-sm">
           <p className="font-semibold text-[#40373C]">{session.nombre}</p>
-          <p className="mt-1 text-[#4D5B73]">{session.tipo_programa} · {session.modalidad}{session.hora && ` · ${session.hora.slice(0, 5)} (Mazatlán)`}</p>
+          <p className="mt-1 text-[#4D5B73]">{session.tipo_programa} · {session.modalidad}{session.hora && ` · ${session.hora.slice(0, 5)} (UTC Pacífico (Mazatlán))`}</p>
           {session.sede && <p className="mt-1 break-words">{session.sede}</p>}
           {link && <a className="ui-link mt-2 inline-block font-semibold underline" href={link} target="_blank" rel="noreferrer">Abrir sesión</a>}
         </li>

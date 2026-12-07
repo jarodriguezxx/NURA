@@ -35,6 +35,10 @@ export default function SelectorArchivo({
   ayuda,
   cargando = false,
   disabled = false,
+  required = false,
+  nombre,
+  onInvalid,
+  onInput,
 }) {
   const inputRef = useRef(null)
   const [arrastrando, setArrastrando] = useState(false)
@@ -89,16 +93,21 @@ export default function SelectorArchivo({
         <input
           ref={inputRef}
           id={id}
+          name={nombre}
           type="file"
           accept={ACEPTA}
           tabIndex={-1}
           aria-hidden="true"
           className="sr-only"
           disabled={bloqueado}
+          required={required && !archivo}
+          onInvalid={onInvalid}
+          onInput={onInput}
           onChange={event => {
             const file = event.target.files && event.target.files[0]
             event.target.value = '' // allow picking the same file again later
             elegir(file)
+            if (file && event.target) event.target.setCustomValidity('')
           }}
         />
 
