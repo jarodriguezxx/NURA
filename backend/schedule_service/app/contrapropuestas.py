@@ -23,6 +23,7 @@ class RechazoConPropuesta(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     motivo: str = Field(min_length=1, max_length=500)
     tipo: Literal["bloque", "manual"]
+    modalidad: Literal["presencial", "virtual"] | None = None
     inicio_utc: datetime
 
     @field_validator("inicio_utc")
@@ -205,6 +206,10 @@ async def rechazar_con_propuesta(
             id_franja = None
 
         ubicacion = direccion = None
+        modalidad = datos.modalidad or original["modalidad"]
+        if modalidad not in ("presencial", "virtual"):
+            raise HTTPException(422, "Selecciona la modalidad para la propuesta.")
+        original = dict(original, modalidad=modalidad)
         if original["modalidad"] == "presencial":
             consultorio = (await db.execute(text("""
                 SELECT ubicacion, direccion FROM public.consultorio_especialista WHERE id_especialista = :id

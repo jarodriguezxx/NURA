@@ -50,7 +50,7 @@
 .agenda-later-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; margin-top: 18px; }
 .agenda-later-footer > span:first-child { display: inline-flex; align-items: center; gap: 7px; color: #766c72; font-size: 11px; }
 .agenda-later > .agenda-text-button { margin-top: 7px; }
-.agenda-reminders { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-radius: 14px; margin-top: 20px; padding: 12px 20px; background: #f0eaed; color: #76616f; font-size: 12px; }
+.agenda-reminders { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-radius: 14px; margin: 0 0 20px; padding: 12px 20px; background: #f0eaed; color: #76616f; font-size: 12px; }
 .agenda-reminders > span, .agenda-reminders button { display: inline-flex; min-height: 32px; align-items: center; gap: 10px; }
 .agenda-reminders button { min-height: 40px; color: #73315f; text-decoration: underline; text-underline-offset: 3px; }
 .agenda-demo-note { margin: 16px 0 0; color: #766c72; font-size: 11px; line-height: 1.7; }
@@ -171,7 +171,7 @@
 .agenda-wheel-picker > .agenda-field-hint { margin-top: 10px; }
 @media (max-width: 400px) { .agenda-wheel-panel { padding: 16px; } .agenda-wheel-actions { gap: 8px; } .agenda-wheel-actions button { padding-inline: 10px; } }
 
-.agenda-workflows { margin-top: 20px; padding: 22px; }
+.agenda-workflows { margin: 0 0 20px; padding: 22px; }
 .agenda-workflows-heading, .agenda-workflow-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .agenda-workflows-disclosure { flex: 1 1 320px; min-width: 0; }
 .agenda-workflows-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; border: 1px solid #e3d4e0; border-radius: 16px; background: #fbf7fa; padding: 15px 16px; cursor: pointer; list-style: none; transition: border-color .15s, background-color .15s; min-width: 0; }

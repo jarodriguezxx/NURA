@@ -120,7 +120,7 @@ export const decideAppointmentPayment = (token, id, values) => agendaRequest(`/a
   method: 'PATCH', body: JSON.stringify(values),
 })
 
-export const acceptAppointment = (token, id) => agendaRequest(`/api/agenda/citas/${id}/aceptar`, token, { method: 'POST' })
+export const acceptAppointment = (token, id, modalidad) => agendaRequest(`/api/agenda/citas/${id}/aceptar`, token, { method: 'POST', ...(modalidad ? { body: JSON.stringify({ modalidad }) } : {}) })
 export const cancelAppointment = (token, id) => agendaRequest(`/api/agenda/citas/${id}/cancelar`, token, { method: 'POST' })
 export const getMeetRetirement = (token, id) => agendaRequest(`/api/agenda/citas/${id}/retiro-meet`, token)
 export const listCounterproposals = token => agendaRequest('/api/agenda/contrapropuestas', token)

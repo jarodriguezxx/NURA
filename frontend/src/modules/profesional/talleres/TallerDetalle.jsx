@@ -425,9 +425,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
                 ? `Al aprobar una solicitud, reservas un lugar y el pago queda pendiente. El periodo de pago configurado es del ${fechaPagoDia(taller.fecha_pago_inicio)} al ${fechaPagoDia(taller.fecha_pago_fin, { hora: '23:59' })} (${ZONA_ETIQUETA}). Para proteger el cupo, el plazo efectivo cierra al terminar el día previo a la primera sesión; si el cupo se libera el mismo día, el comprobante debe enviarse a más tardar 3 horas antes del inicio. Cada reserva conserva el plazo asignado al aprobarla.`
                 : 'Al aprobar una solicitud, reservas un lugar y el pago queda pendiente. El plazo efectivo cierra al día previo al inicio o, si el cupo se libera el mismo día, hasta 3 horas antes de la primera sesión.')
               : 'Al aceptar una solicitud, se confirma la inscripción.'}
-            {requierePago && taller.confirmacion_automatica && (
-              ' Confirmación automática activada: al subir el comprobante la inscripción se acepta sola y el archivo queda en Pagos para tu revisión.'
-            )}
+            {requierePago && ' La inscripción se confirma cuando revisas y apruebas el comprobante.'}
           </p>
           <ul className="mt-4 divide-y divide-[#ECE4E7]">
             {solicitudes.map(solicitud => (

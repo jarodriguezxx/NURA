@@ -1,12 +1,15 @@
+import { beginTabSession, tabSessionContext } from './tabSession.js'
 export const API_URL = (import.meta.env?.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '')
 
 export async function request(path, { token, timeoutMs = 15000, ...options } = {}) {
+  const context = options.method === 'POST' && ['/login', '/admin/login', '/auth/google'].includes(path)
+    ? beginTabSession() : tabSessionContext()
   let response
   try {
     response = await fetch(API_URL + path, {
       ...options,
       credentials: options.credentials || 'include',
-      headers: { ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...options.headers,
+      headers: { ...(context ? { 'X-Nura-Tab': context } : {}), ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...options.headers,
         ...(token ? { Authorization: 'Bearer ' + token } : {}) },
       signal: AbortSignal.timeout(timeoutMs),
     })

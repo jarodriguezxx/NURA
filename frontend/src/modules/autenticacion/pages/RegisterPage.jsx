@@ -1,3 +1,4 @@
+import LegalLinks from '../../../components/LegalLinks.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { IconArrowLeft, IconArrowRight, IconCheck, IconEye, IconEyeOff, IconLeaf, IconLock, IconMail, IconUser } from '@tabler/icons-react'
 import { request } from '../../../services/api.js'
@@ -111,6 +112,6 @@ export default function RegisterPage({ onNavigate, onGoogleSession }) {
       </section>
     </main>
     <LoginBotanical compact />
-    <footer className="register-footer">Flor de higo · Florece desde tu interior</footer>
+    <footer className="register-footer">Flor de higo · Florece desde tu interior<LegalLinks onNavigate={onNavigate} /></footer>
   </div>
 }

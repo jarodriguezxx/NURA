@@ -78,6 +78,7 @@ export function CounterproposalForm({ appointment, token, zone, onSubmit, onClos
   const [date, setDate] = useState(today)
   const [start, setStart] = useState('')
   const [reason, setReason] = useState('')
+  const [modality, setModality] = useState('')
   const [slots, setSlots] = useState([])
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -103,16 +104,17 @@ export function CounterproposalForm({ appointment, token, zone, onSubmit, onClos
     if (!inicio) { setError('Indica una fecha y hora válidas en tu zona local.'); return }
     setSaving(true)
     setError('')
-    try { await onSubmit({ motivo: reason.trim(), tipo: type, inicio_utc: inicio }) }
+    try { await onSubmit({ motivo: reason.trim(), tipo: type, inicio_utc: inicio, modalidad: modality }) }
     catch (failure) { setError(failure.message) }
     finally { setSaving(false) }
   }
 
   return <form className="agenda-inline-form" onSubmit={submit}>
     <h4>Rechazar y proponer otro horario</h4>
-    <label className="agenda-flow-label">Motivo<textarea required maxLength={500} value={reason}
-      onInvalid={e => msg(e, 'Escribe el motivo del cambio.')} onInput={clearMsg}
-      onChange={event => { clearMsg(event); setReason(event.target.value) }} placeholder="Explica brevemente por qué propones otro horario" /></label>
+    <label className="agenda-flow-label">Modalidad propuesta<select required value={modality} onChange={event => setModality(event.target.value)}>
+      <option value="">Selecciona la modalidad</option><option value="presencial">Presencial</option><option value="virtual">En línea</option>
+    </select></label>
+    <label className="agenda-flow-label">Motivo<textarea required maxLength={500} value={reason} onChange={event => setReason(event.target.value)} /></label>
     <label className="agenda-flow-label">Tipo de propuesta<select value={type} onChange={event => { setType(event.target.value); setStart('') }}>
       <option value="bloque">Bloque disponible</option><option value="manual">Otro horario</option>
     </select></label>
@@ -123,13 +125,11 @@ export function CounterproposalForm({ appointment, token, zone, onSubmit, onClos
       {loading && <p role="status">Consultando bloques…</p>}
       {!loading && !error && !slots.length && <p role="status">No hay bloques libres para esa fecha.</p>}
       {!loading && slots.length > 0 && <TimePicker value={start} onChange={setStart} slots={slots} />}
-    </> : <label className="agenda-flow-label">{ZONA_ETIQUETA}<input type="time" required value={start}
-      onInvalid={e => msg(e, 'Selecciona una hora propuesta.')} onInput={clearMsg}
-      onChange={event => { clearMsg(event); setStart(event.target.value) }} /></label>}
-    <p className="text-xs leading-5 text-[#766C72]">La alternativa conserva la modalidad y duración de la solicitud. La hora usa {zone}.</p>
-    {error && <p role="alert" className="agenda-form-error">{error}</p>}
+    </> : <label className="agenda-flow-label">Hora local<input type="time" required value={start} onChange={event => setStart(event.target.value)} /></label>}
+    <p className="text-xs leading-5 text-[#766C72]">La paciente recibirá el horario y la modalidad que propones; la duración se conserva. La hora usa {zone}.</p>
+    {error && <p role="alert" className="text-[#A02C41]">{error}</p>}
     <div className="agenda-inline-actions">
-      <button type="submit" className="agenda-primary" disabled={saving || loading || !reason.trim() || !start}>{saving ? 'Enviando…' : 'Enviar propuesta'}</button>
+      <button type="submit" className="agenda-primary" disabled={saving || loading || !reason.trim() || !start || !modality}>{saving ? 'Enviando…' : 'Enviar propuesta'}</button>
       <button type="button" className="agenda-outline" onClick={onClose}>Cerrar</button>
     </div>
   </form>

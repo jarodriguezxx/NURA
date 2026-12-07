@@ -1,3 +1,4 @@
+import { tabSessionContext } from './tabSession.js'
 import { request } from './api.js'
 
 const listeners = new Set()
@@ -13,8 +14,10 @@ export function subscribeSessionRenewal(listener) {
 // renewal or persist its JWT; simultaneous requests share this one operation.
 export function renewSession(previousToken) {
   if (!pending.has(previousToken)) {
+    const context = tabSessionContext()
     const renewal = request('/session/activity', { method: 'POST' })
       .then(session => {
+        if (context !== tabSessionContext()) throw Object.assign(new Error('La cuenta de esta pestaña cambió. Inicia sesión nuevamente.'), { status: 401 })
         if (!session?.access_token) throw new Error('No se pudo recuperar la sesión.')
         latestRenewal = { previousToken, session, at: Date.now() }
         for (const listener of listeners) listener({ previousToken, session })

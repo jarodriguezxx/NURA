@@ -1,3 +1,4 @@
+import LegalLinks from '../../../components/LegalLinks.jsx'
 import { useEffect, useRef, useState } from 'react'
 import HomeReviews from './HomeReviews.jsx'
 import BrandLogo from '../../../components/BrandLogo.jsx'
@@ -248,6 +249,7 @@ export default function HomePage({ onNavigate }) {
       <footer className="home-landing-footer">
         <div className="home-shell">
           <span><strong>Flor de higo</strong> · Florece desde tu interior</span>
+          <LegalLinks onNavigate={onNavigate} />
           <nav className="home-actions" aria-label="Enlaces del pie de página">
             <a href="#contacto" className="home-text-link">Contáctanos</a>
             <a href="#home-title" className="home-text-link">Volver al inicio <IconArrowDown size={15} className="home-up" aria-hidden="true" /></a>

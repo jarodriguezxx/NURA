@@ -25,3 +25,12 @@ test('la modalidad mixta exige una fecha en línea y otra presencial', () => {
     'Agrega al menos una fecha en línea y una presencial.')
   assert.equal(validarFechasPrograma({ mixta: true, modalidad: 'En línea y presencial', sesiones: [enLinea, presencial] }), '')
 })
+
+
+test('el curso exige su inicio independiente y permite sesiones posteriores', () => {
+  const programa = { mixta: false, modalidad: 'En línea', sesiones: [{ fecha: '2026-12-15', modalidad: 'En línea' }] }
+  assert.equal(validarFechasPrograma({ ...programa, fechaInicio: '' }), 'Selecciona la fecha de inicio del curso.')
+  assert.equal(validarFechasPrograma({ ...programa, fechaInicio: '2026-12-10' }), '')
+  assert.equal(validarFechasPrograma({ ...programa, fechaInicio: '2026-12-15' }), '')
+  assert.equal(validarFechasPrograma({ ...programa, fechaInicio: '2026-12-16' }), 'Las sesiones no pueden ser anteriores al inicio del curso.')
+})

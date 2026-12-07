@@ -33,7 +33,7 @@ app.add_middleware(CORSMiddleware, allow_origins=[
                        if origin.strip()
                    ], allow_credentials=True,
                    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-                   allow_headers=["Authorization", "Content-Type"])
+                   allow_headers=["Authorization", "Content-Type", "X-Nura-Tab"])
 app.include_router(auth_router)
 app.include_router(calendar_router)
 app.include_router(google_calendar_router)

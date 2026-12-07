@@ -235,6 +235,7 @@ def _publico(row, extra=None, *, incluye_enlace=False):
              "fecha_inicio": row["fecha_inicio"], "fecha_fin": row["fecha_fin"], "modalidad": row["modalidad"],
              "cupo_maximo": row["cupo_maximo"], "estado": row["estado"], "creada_en": row["creada_en"]}
     datos.update({campo: row[campo] for campo in CAMPOS_PROGRAMA})
+    datos["confirmacion_automatica"] = False
     if incluye_enlace:
         datos["enlace"] = row["enlace"]
     else:
@@ -351,6 +352,7 @@ def _enlace_sesion(valor):
 
 def _preparar_programa(campos, actual=None):
     datos = {**(actual or {}), **campos}
+    campos["confirmacion_automatica"] = False
     calendario = datos["calendario"]
     modalidad = datos["modalidad"]
     if "sede" in campos or (actual and modalidad != actual["modalidad"]):
@@ -358,8 +360,8 @@ def _preparar_programa(campos, actual=None):
     if "enlace" in campos or (actual and modalidad != actual["modalidad"]):
         campos["enlace"] = _enlace_sesion(datos["enlace"]) if modalidad == "En línea" else None
     if calendario:
-        # Las sesiones son la fuente de las fechas en cualquier modalidad: el
-        # formulario permite fechas por modalidad también en cursos sencillos.
+        # Conservar el inicio explicito; clientes anteriores pueden derivarlo
+        # de las sesiones cuando no enviaron una fecha de inicio.
         fechas = sorted({str(sesion["fecha"]) for sesion in calendario})
         modalidades = {sesion["modalidad"] for sesion in calendario}
         if len(fechas) != len(calendario):
@@ -369,7 +371,11 @@ def _preparar_programa(campos, actual=None):
                 raise HTTPException(422, "Agrega al menos una fecha en línea y una presencial.")
         elif any(modalidad != datos["modalidad"] for modalidad in modalidades):
             raise HTTPException(422, "Las sesiones deben usar la modalidad de la actividad.")
-        campos["fecha_inicio"] = date.fromisoformat(fechas[0])
+        primera_sesion = date.fromisoformat(fechas[0])
+        inicio_programa = datos.get("fecha_inicio") or primera_sesion
+        if inicio_programa > primera_sesion:
+            raise HTTPException(422, "Las sesiones no pueden ser anteriores al inicio del curso.")
+        campos["fecha_inicio"] = inicio_programa
         campos["fecha_fin"] = date.fromisoformat(fechas[-1])
         campos["numero_sesiones"] = len(fechas)
     elif datos["modalidad"] == _MIXTA:
@@ -698,7 +704,7 @@ def duplicate_workshop(credentials, id_taller):
              especialista["id_usuario"], datetime.now(timezone.utc), origen["tipo_programa"],
              origen["numero_sesiones"], origen["hora_inicio"], origen["ponente"],
              Jsonb(origen["calendario"] or []), origen["precio_centavos"],
-             origen["confirmacion_automatica"], origen["sede"], origen["enlace"]),
+             False, origen["sede"], origen["enlace"]),
         ).fetchone()
         fichas = conn.execute(
             "SELECT id_actividad, titulo, instrucciones, tipo, permite_archivo, vista_previa, estado, orden "

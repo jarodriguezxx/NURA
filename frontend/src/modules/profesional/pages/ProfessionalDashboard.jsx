@@ -455,14 +455,6 @@ export default function ProfessionalDashboard({ profile, onLogout, token }) {
               <h2 id="transfer-profile-title" className="font-serif text-[24px] font-semibold text-[#581E4B]">
                 Datos para recibir transferencias
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-[#766C72]">
-                Esta misma cuenta se muestra en las instrucciones de pago de citas y actividades.
-              </p>
-              <div className="mt-4 rounded-2xl border border-[#E9D9B2] bg-[#FFF8E8] p-4 text-sm leading-relaxed text-[#594516]" role="note">
-                Si cambias la cuenta, las reservas de pago existentes conservan los datos con que se generaron.
-                Las nuevas reservas mostrarán la cuenta actualizada. Avisa a tus pacientes antes de realizar
-                transferencias que ya tengan pendientes.
-              </div>
               {transferenciaError && <p role="alert" className="account-error mt-4">{transferenciaError}</p>}
               {!transferencia && !transferenciaError && <p role="status" className="mt-4 text-sm text-muted">Cargando datos de transferencia…</p>}
               {transferencia && <form className="mt-5" onSubmit={guardarTransferencia}>

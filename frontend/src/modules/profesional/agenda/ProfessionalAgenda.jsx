@@ -160,7 +160,7 @@ function AppointmentDetails({ cita, token, zone, onClose, onRefresh, onReschedul
     <div className="grid gap-3 px-5 pb-5 text-sm">
       <h3 className="font-serif text-lg font-semibold">{cita.nombre_paciente || `Paciente de cita ${cita.id_cita}`}</h3>
       <p>{appointmentDateLabel(cita, zone)} · {appointmentHour(cita.inicio_utc, zone)} – {appointmentHour(cita.fin_utc, zone)}</p>
-      <p>{cita.modalidad === 'virtual' ? 'En línea' : 'Presencial'}</p>
+      <p>{cita.modalidad === 'virtual' ? 'En línea' : cita.modalidad === 'presencial' ? 'Presencial' : 'Modalidad por confirmar'}</p>
       <span className={estadoPill(cita.estado)}>{cita.meet_preparacion_fallida ? 'No se pudo preparar Meet' : statusLabel(cita.estado)}</span>
       <RescheduleRejectionNotice proposal={rejectedChange} original={cita} zone={ZONA_ETIQUETA} />
       <p className="border-t border-[#ECE4E7] pt-3">{paymentLabels[cita.estado_pago] || 'Pago sin información'}{cita.precio_centavos > 0 && ` · ${money(cita.precio_centavos)}`}</p>
@@ -223,6 +223,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
   const [section, setSection] = useState('citas')
   const showingAppointments = section === 'citas'
   const [pendingView, setPendingView] = useState('')
+  const [modalidadesSolicitud, setModalidadesSolicitud] = useState({})
   const availabilityTabRef = useRef(null)
   const defineTabRef = useRef(null)
   const officeInputRef = useRef(null)
@@ -582,7 +583,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
   }
 
   function acceptRequest(cita) {
-    return runAction(`aceptar-${cita.id_cita}`, () => acceptAppointment(token, cita.id_cita), result => result.estado === 'preparando'
+    return runAction(`aceptar-${cita.id_cita}`, () => acceptAppointment(token, cita.id_cita, modalidadesSolicitud[cita.id_cita]), result => result.estado === 'preparando'
       ? 'Solicitud aceptada. Estamos preparando el Meet; la cita aún no está confirmada.'
       : result.estado === 'pendiente_pago' ? `Solicitud aceptada. La paciente tiene 48 horas para pagar ${money(result.precio_centavos)}.`
       : 'Solicitud aceptada y cita confirmada.')
@@ -817,6 +818,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
                 <div className="min-w-0">
                   <span className={pillLavanda}>Solicitud</span>
                   <h4 className="mt-2 font-semibold text-[#40373C]">{cita.nombre_paciente || `Paciente de cita ${cita.id_cita}`}</h4>
+                  <p className="mt-1 text-xs text-[#766C72]">{cita.inicio_local.slice(0, 10)} · {cita.inicio_local.slice(11, 16)} ({zone}) · {cita.modalidad === 'virtual' ? 'En línea' : cita.modalidad === 'presencial' ? 'Presencial' : 'Modalidad por confirmar'}</p>
                   <p className="mt-1 text-xs text-[#766C72]">{cita.inicio_local.slice(0, 10)} · {cita.inicio_local.slice(11, 16)} ({ZONA_ETIQUETA}) · {cita.modalidad === 'virtual' ? 'En línea' : 'Presencial'}</p>
                 </div>
                 <button type="button" className="min-h-10 shrink-0 rounded-xl px-3 text-sm font-semibold text-[#581E4B] underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7A426E]"
@@ -824,9 +826,15 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
               </div>
               {expanded && <div id={`details-${key}`} className="mt-4 border-t border-[#ECE4E7] pt-4">
                 <p className="text-xs text-[#766C72]">Responde antes de {displayDeadline(cita.solicitud_vence)}.</p>
+                <label className="mt-3 block text-sm font-semibold text-[#581E4B]" htmlFor={`modalidad-solicitud-${cita.id_cita}`}>Modalidad de la cita</label>
+                <select id={`modalidad-solicitud-${cita.id_cita}`} className="mt-2 rounded-xl border p-3 text-sm"
+                  value={modalidadesSolicitud[cita.id_cita] || ''}
+                  onChange={evento => setModalidadesSolicitud(previas => ({ ...previas, [cita.id_cita]: evento.target.value }))}>
+                  <option value="">Selecciona la modalidad</option><option value="presencial">Presencial</option><option value="virtual">En línea</option>
+                </select>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" className={primary} disabled={Boolean(actionBusy)} onClick={() => acceptRequest(cita)}>
-                    {actionBusy === `aceptar-${cita.id_cita}` ? 'Aceptando…' : cita.modalidad === 'virtual' ? 'Aceptar y preparar Meet' : 'Aceptar solicitud'}
+                  <button type="button" className={primary} disabled={Boolean(actionBusy) || !modalidadesSolicitud[cita.id_cita]} onClick={() => acceptRequest(cita)}>
+                    {actionBusy === `aceptar-${cita.id_cita}` ? 'Aceptando…' : 'Aceptar y avisar a la paciente'}
                   </button>
                   {counterproposalId !== cita.id_cita && <button type="button" className={secondary} disabled={Boolean(actionBusy)} onClick={() => setCounterproposalId(cita.id_cita)}>Rechazar con propuesta</button>}
                 </div>
@@ -860,7 +868,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0"><span className={pill}>Revisión de pago</span>
                   <h4 className="mt-2 font-semibold text-[#40373C]">{patient || `Paciente de cita ${payment.id_cita}`}</h4>
-                  <p className="mt-1 text-xs text-[#766C72]">Cita {payment.id_cita} · {workflowTime(payment.fecha_inicio, zone)} · {payment.modalidad === 'virtual' ? 'En línea' : 'Presencial'} · {money(payment.precio_centavos)}</p>
+                  <p className="mt-1 text-xs text-[#766C72]">Cita {payment.id_cita} · {workflowTime(payment.fecha_inicio, zone)} · {payment.modalidad === 'virtual' ? 'En línea' : payment.modalidad === 'presencial' ? 'Presencial' : 'Modalidad por confirmar'} · {money(payment.precio_centavos)}</p>
                 </div>
                 <button type="button" className="min-h-10 shrink-0 rounded-xl px-3 text-sm font-semibold text-[#581E4B] underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7A426E]"
                   aria-expanded={expanded} aria-controls={`details-${key}`} onClick={() => { setManagedTask(expanded ? '' : key); setActionError('') }}>{expanded ? 'Cerrar' : 'Administrar'}</button>
@@ -942,7 +950,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <p className="font-semibold text-[#40373C]">{cita.nombre_paciente || `Paciente de cita ${cita.id_cita}`}</p>
-                      <p className="mt-1 text-sm text-[#766C72]">{appointmentHour(cita.inicio_utc, zone)} · {cita.modalidad === 'virtual' ? 'En línea' : 'Presencial'}</p>
+                      <p className="mt-1 text-sm text-[#766C72]">{appointmentHour(cita.inicio_utc, zone)} · {cita.modalidad === 'virtual' ? 'En línea' : cita.modalidad === 'presencial' ? 'Presencial' : 'Modalidad por confirmar'}</p>
                     </div>
                     <span className={estadoPill(cita.estado)}>{cita.meet_preparacion_demora ? 'Meet está tardando' : statusLabel(cita.estado)}</span>
                   </div>
@@ -1144,7 +1152,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
         </fieldset>}
 
         <p className="rounded-xl bg-white px-4 py-3 text-xs leading-5 text-[#766C72]">
-          Las franjas indican cuándo estás disponible. El paciente elegirá modalidad; para ofrecer atención presencial, guarda el consultorio arriba.
+          Las franjas indican cuándo estás disponible. La modalidad se elige al revisar la solicitud; para ofrecer atención presencial, guarda el consultorio arriba.
         </p>
 
         <div className="flex flex-col items-start justify-between gap-4 border-t border-[#E8E0E2] pt-4 sm:flex-row sm:items-center">

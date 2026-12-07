@@ -49,8 +49,8 @@ function limpiarValidacion(event) {
 export const TIPOS_PROGRAMA = ['Curso', 'Taller', 'Evento', 'Conferencia']
 const MIXTA = 'En línea y presencial'
 const VACIO_TALLER = { tipo_programa: 'Curso', ponente: '',
-                              nombre: '', descripcion: '', costo: '', precio: '', fecha_pago_inicio: '', fecha_pago_fin: '', palabras_clave: [],
-                              modalidad: 'En línea', cupo_maximo: 10, estado: 'Borrador', confirmacion_automatica: false }
+                              nombre: '', descripcion: '', costo: '', precio: '', fecha_inicio: '', fecha_pago_inicio: '', fecha_pago_fin: '', palabras_clave: [],
+                              modalidad: 'En línea', cupo_maximo: 10, estado: 'Borrador' }
 
 function iso(valor) {
   return valor ? String(valor).slice(0, 10) : ''
@@ -77,13 +77,12 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
   const [datos, setDatos] = useState(() => taller
     ? { ...VACIO_TALLER, nombre: taller.nombre, descripcion: taller.descripcion || '',
         palabras_clave: (taller.palabras_clave || []).slice(),
-        fecha_pago_inicio: iso(taller.fecha_pago_inicio), fecha_pago_fin: iso(taller.fecha_pago_fin),
+        fecha_inicio: iso(taller.fecha_inicio), fecha_pago_inicio: iso(taller.fecha_pago_inicio), fecha_pago_fin: iso(taller.fecha_pago_fin),
         modalidad: taller.modalidad, cupo_maximo: taller.cupo_maximo,
         estado: taller.estado, tipo_programa: taller.tipo_programa || 'Curso',
         ponente: taller.ponente || '',
         costo: taller.precio_centavos == null ? '' : taller.precio_centavos === 0 ? 'gratis' : 'pago',
-        precio: taller.precio_centavos > 0 ? (taller.precio_centavos / 100).toFixed(2) : '',
-        confirmacion_automatica: taller.confirmacion_automatica === true }
+        precio: taller.precio_centavos > 0 ? (taller.precio_centavos / 100).toFixed(2) : '' }
     : { ...VACIO_TALLER })
   const [sesiones, setSesiones] = useState(() => {
     if (taller?.calendario?.length) return taller.calendario.map((sesion, id) => ({ ...sesion, id }))
@@ -107,7 +106,8 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
     .filter(fecha => /^\d{4}-\d{2}-\d{2}$/.test(fecha)).sort()
   const primerInicio = fechasSesion[0] || ''
   const ultimoFin = fechasSesion.at(-1) || ''
-  const duracionTexto = duracion(primerInicio, ultimoFin)
+  const inicioPrograma = datos.tipo_programa === 'Curso' ? datos.fecha_inicio : primerInicio
+  const duracionTexto = duracion(inicioPrograma, ultimoFin)
   const cambiar = campo => event => setDatos(previo => ({ ...previo, [campo]: event.target.value }))
 
   function cambiarModalidad(evento) {
@@ -157,12 +157,13 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
   async function guardar(event) {
     event.preventDefault()
     setError('')
-    const problemaFechas = validarFechasPrograma({ mixta, modalidad: datos.modalidad, sesiones })
+    const problemaFechas = validarFechasPrograma({ mixta, modalidad: datos.modalidad, sesiones,
+      fechaInicio: datos.tipo_programa === 'Curso' ? datos.fecha_inicio : undefined })
     if (problemaFechas) {
       setError(problemaFechas)
       return
     }
-    if (datos.costo === 'pago' && datos.fecha_pago_fin && primerInicio && datos.fecha_pago_fin > primerInicio) {
+    if (datos.costo === 'pago' && datos.fecha_pago_fin && inicioPrograma && datos.fecha_pago_fin > inicioPrograma) {
       setError('La fecha límite de pago no puede ser posterior al inicio de la actividad.')
       return
     }
@@ -177,7 +178,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
     const payload = {
       ...campos,
       precio_centavos: precioCentavos,
-      confirmacion_automatica: datos.costo === 'pago' && datos.confirmacion_automatica === true,
+      confirmacion_automatica: false,
       fecha_pago_inicio: datos.costo === 'pago' ? datos.fecha_pago_inicio || null : null,
       fecha_pago_fin: datos.costo === 'pago' ? datos.fecha_pago_fin || null : null,
       sede: primeraPresencial?.sede || null,
@@ -185,7 +186,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
       nombre: datos.nombre.trim(),
       descripcion: (datos.descripcion || '').trim() || null,
       palabras_clave: datos.palabras_clave,
-      fecha_inicio: fechasSesion[0] || null,
+      fecha_inicio: inicioPrograma || null,
       fecha_fin: ultimoFin || null,
       numero_sesiones: fechasSesion.length || null,
       hora_inicio: null,
@@ -290,6 +291,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
           </div>
           <fieldset className="grid gap-4 rounded-xl border border-[#ECE4E7] p-4 sm:col-span-2 sm:grid-cols-2">
             <legend className="px-1 text-sm font-semibold text-[#581E4B]">Inscripción y fechas de pago</legend>
+            <legend className="px-1 text-sm font-semibold text-[#581E4B]">Inscripción y fechas de pago</legend>
           <div>
             <label className={label} htmlFor="taller-costo">Inscripción</label>
             <select id="taller-costo" value={datos.costo} onChange={event => { limpiarValidacion(event); cambiar('costo')(event) }} onInvalid={onInvalidCampo('costo')} required={!taller} className={input}>
@@ -333,8 +335,18 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
               </label>
             </>}
           </fieldset>
+          {datos.tipo_programa === 'Curso' && <div className="sm:col-span-2">
+            <label className={label} htmlFor="taller-inicio-curso">Fecha de inicio del curso</label>
+            <input id="taller-inicio-curso" type="date" required className={input}
+              value={datos.fecha_inicio} min={datos.costo === 'pago' ? datos.fecha_pago_fin || undefined : undefined}
+              max={primerInicio || undefined} aria-describedby="taller-inicio-curso-ayuda"
+              onChange={cambiar('fecha_inicio')} />
+            <p id="taller-inicio-curso-ayuda" className="mt-1.5 text-xs leading-relaxed text-[#766C72]">
+              Define cuándo comienza el curso. Las fechas de sus sesiones se agregan por separado y no pueden ser anteriores.
+            </p>
+          </div>}
           <fieldset className="space-y-3 rounded-xl border border-[#ECE4E7] p-4 sm:col-span-2">
-            <legend className="px-1 text-sm font-semibold text-[#581E4B]">Fechas y sesiones</legend>
+            <legend className="px-1 text-sm font-semibold text-[#581E4B]">{datos.tipo_programa === 'Curso' ? 'Sesiones del curso' : 'Fechas y sesiones'}</legend>
             <p className="text-xs leading-relaxed text-[#766C72]">
               Cada sesión define su fecha, modalidad, hora y acceso. Las sesiones en línea reciben un enlace de demostración de Meet que puedes editar.
               {duracionTexto && ` Duración: ${duracionTexto}.`}
@@ -342,7 +354,7 @@ export default function TallerForm({ token, taller, onGuardado, onCancel }) {
             {sesiones.map((sesion, indice) => (
               <div key={sesion.id} className="grid grid-cols-[1fr_auto] items-end gap-2 rounded-xl bg-[#FCFAFB] p-3 sm:grid-cols-[1fr_1fr_auto]">
                 <div className="col-span-2 min-w-0 sm:col-span-1">
-                  <label className={label} htmlFor={'sesion-fecha-' + sesion.id}>Fecha {indice + 1}</label>
+                  <label className={label} htmlFor={'sesion-fecha-' + sesion.id}>Fecha de la sesión {indice + 1}</label>
                   <input id={'sesion-fecha-' + sesion.id} type="date" className={input}
                     min={datos.costo === 'pago' ? datos.fecha_pago_fin || undefined : undefined} required value={sesion.fecha}
                     onChange={evento => { limpiarValidacion(evento); cambiarSesion(sesion.id, 'fecha', evento.target.value) }}
@@ -432,6 +444,7 @@ function VistaPreviaFormulario({ datos, sesiones, precioCentavos }) {
       <p className="font-serif text-xl font-semibold text-[#581E4B]">{datos.nombre.trim() || 'Nombre de la actividad'}</p>
       <ul className="space-y-1">
         <li>{datos.modalidad}</li>
+        {datos.tipo_programa === 'Curso' && datos.fecha_inicio && <li>Inicio del curso: {new Date(datos.fecha_inicio + 'T12:00:00').toLocaleDateString('es-MX')}</li>}
         {datos.cupo_maximo && <li>{datos.cupo_maximo} lugares en total</li>}
         <li>{precioActividad(precioCentavos)}</li>
         {datos.costo === 'pago' && datos.fecha_pago_inicio && datos.fecha_pago_fin && <li>

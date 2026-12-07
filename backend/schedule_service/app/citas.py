@@ -13,7 +13,7 @@ from app.horarios import instante_actual
 from app.plazos_citas import VIGENCIA_PAGO, puede_cancelar, puede_solicitar_cita, vencimiento_solicitud
 from app.meet_queue import PREPARACION_MAXIMA
 from app.retiros_meet import encolar_retiro, operacion_verificada
-from app.schemas.cita import CitaCreate
+from app.schemas.cita import CitaCreate, CitaAceptacion
 from app.security import (
     AgendaIdentity, Patient, Specialist, agenda_identity, patient_identity, specialist_identity,
 )
@@ -263,7 +263,7 @@ async def cancelar_cita(
         retirar_meet = False
         if fila["estado"] == "pendiente":
             if (fila["solicitud_vence"] is None or ahora >= fila["solicitud_vence"]
-                    or fila["modalidad"] not in ("presencial", "virtual")):
+                    or fila["modalidad"] not in ("presencial", "virtual", "por_definir")):
                 raise HTTPException(409, "La solicitud no está vigente o requiere revisión.")
             if fila["operacion_meet"] or fila["evento_meet"] or fila["enlace_virtual"]:
                 raise HTTPException(409, "La solicitud requiere revisión antes de cancelarse.")
@@ -354,6 +354,7 @@ async def consultar_retiro_meet(
 @router.post("/citas/{id_cita}/aceptar")
 async def aceptar_solicitud(
     id_cita: int,
+    datos: CitaAceptacion | None = None,
     identity: Specialist = Depends(specialist_identity),
     db: AsyncSession = Depends(get_db),
     auth_db: AsyncSession = Depends(get_auth_db),
@@ -380,6 +381,20 @@ async def aceptar_solicitud(
         ahora = reloj()
         if ahora >= fila["solicitud_vence"] or ahora >= fila["fecha_inicio"]:
             raise HTTPException(409, "La solicitud ha vencido o la cita ya comenzó.")
+        modalidad = datos.modalidad if datos is not None else fila["modalidad"]
+        if modalidad not in ("presencial", "virtual"):
+            raise HTTPException(422, "Selecciona la modalidad de la cita antes de aceptar.")
+        if datos is not None:
+            ubicacion = direccion = None
+            if modalidad == "presencial":
+                consultorio = (await db.execute(text("SELECT ubicacion,direccion FROM public.consultorio_especialista WHERE id_especialista=:id"),
+                    {"id":identity.specialist_id})).mappings().one_or_none()
+                if not consultorio or not consultorio["ubicacion"] or not consultorio["direccion"]:
+                    raise HTTPException(409, "Configura tu consultorio antes de aceptar una cita presencial.")
+                ubicacion, direccion = consultorio["ubicacion"], consultorio["direccion"]
+            await db.execute(text("UPDATE public.cita SET modalidad=:modalidad,ubicacion=:ubicacion,direccion=:direccion WHERE id_cita=:id"),
+                {"modalidad":modalidad,"ubicacion":ubicacion,"direccion":direccion,"id":id_cita})
+        fila = dict(fila, modalidad=modalidad)
         if fila["precio_centavos"] > 0:
             estado, operacion, preparando = "pendiente_pago", None, None
             vence_pago = ahora + VIGENCIA_PAGO
