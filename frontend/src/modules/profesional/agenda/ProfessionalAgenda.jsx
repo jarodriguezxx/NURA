@@ -162,7 +162,7 @@ function AppointmentDetails({ cita, token, zone, onClose, onRefresh, onReschedul
       <p>{appointmentDateLabel(cita, zone)} · {appointmentHour(cita.inicio_utc, zone)} – {appointmentHour(cita.fin_utc, zone)}</p>
       <p>{cita.modalidad === 'virtual' ? 'En línea' : cita.modalidad === 'presencial' ? 'Presencial' : 'Modalidad por confirmar'}</p>
       <span className={estadoPill(cita.estado)}>{cita.meet_preparacion_fallida ? 'No se pudo preparar Meet' : statusLabel(cita.estado)}</span>
-      <RescheduleRejectionNotice proposal={rejectedChange} original={cita} zone={ZONA_ETIQUETA} />
+      <RescheduleRejectionNotice proposal={rejectedChange} original={cita} zone={zone} />
       <p className="border-t border-[#ECE4E7] pt-3">{paymentLabels[cita.estado_pago] || 'Pago sin información'}{cita.precio_centavos > 0 && ` · ${money(cita.precio_centavos)}`}</p>
       {cita.modalidad === 'presencial' && <p>{[cita.ubicacion, cita.direccion].filter(Boolean).join(' · ')}</p>}
       {cita.conferencia_lista && Date.parse(cita.fin_utc) > Date.now() && <OpenMeet cita={cita} token={token} className={primary} />}
@@ -180,7 +180,7 @@ function AppointmentDetails({ cita, token, zone, onClose, onRefresh, onReschedul
       {notice && <p role="status">{notice}</p>}
       {actionError && <p role="alert" className="text-[#A02C41]">{actionError}</p>}
       {canReschedule && (rescheduling
-        ? <SlotForm appointment={cita} token={token} zone={ZONA_ETIQUETA} allowManual onSubmit={async proposal => {
+        ? <SlotForm appointment={cita} token={token} zone={zone} allowManual onSubmit={async proposal => {
           const result = await onReschedule(cita, proposal)
           if (result) { setRescheduling(false); setNotice('Propuesta enviada. La cita original sigue vigente mientras se confirma el cambio.') }
           return result
@@ -233,7 +233,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
   const activitySessions = useActivitySessions(token, range.start, range.end)
   useAgendaRefresh(onRefresh)
   const [slotCalendar, setSlotCalendar] = useState(null)
-  const slotRange = `${range.start}:${range.end}:${ZONA_ETIQUETA}`
+  const slotRange = `${range.start}:${range.end}:${zone}`
   const slotLoading = Boolean(zone) && slotCalendar?.range !== slotRange
   const slotError = !zone ? 'No se pudo identificar la zona horaria.' : slotLoading ? '' : slotCalendar?.error
   const [franjas, setFranjas] = useState([])
@@ -838,7 +838,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
                   </button>
                   {counterproposalId !== cita.id_cita && <button type="button" className={secondary} disabled={Boolean(actionBusy)} onClick={() => setCounterproposalId(cita.id_cita)}>Rechazar con propuesta</button>}
                 </div>
-                {counterproposalId === cita.id_cita && <div className="mt-4"><CounterproposalForm appointment={cita} token={token} zone={ZONA_ETIQUETA}
+                {counterproposalId === cita.id_cita && <div className="mt-4"><CounterproposalForm appointment={cita} token={token} zone={zone}
                   onSubmit={values => sendCounterproposal(cita, values)} onClose={() => setCounterproposalId(null)} /></div>}
               </div>}
             </article>
@@ -905,7 +905,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
           const original = citas.find(cita => cita.id_cita === item.id_cita_original)
           return <article key={item.id_reagenda} className="mt-3 border-t border-[#ECE4E7] pt-2">
             <p className="font-semibold">{original?.nombre_paciente || `Cita ${item.id_cita_original}`}</p>
-            <RescheduleRejectionNotice proposal={item} original={original} zone={ZONA_ETIQUETA} />
+            <RescheduleRejectionNotice proposal={item} original={original} zone={zone} />
             {original && <button type="button" className={secondary} onClick={() => setDetailsId(original.id_cita)}>Ver cita original</button>}
           </article>
         })}
@@ -1011,7 +1011,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
                   <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold text-[#40373C]">{cita?.nombre_paciente || `Cita ${item.id_cita}`}</span>
                     <span className={estadoPill(item.estado_reagenda || (item.id_reagenda ? 'pendiente' : 'pendiente'))}>{item.estado_reagenda ? statusLabel(item.estado_reagenda) : item.id_reagenda ? 'Esperando respuesta' : 'Reagenda pendiente'}</span></div>
                   {pending && (changeProposalId === item.id_cita
-                    ? <SlotForm appointment={{ id_cita: item.id_cita }} token={token} zone={ZONA_ETIQUETA} title="Proponer horario para esta cita"
+                    ? <SlotForm appointment={{ id_cita: item.id_cita }} token={token} zone={zone} title="Proponer horario para esta cita"
                       onSubmit={start => submitChangeProposal(item.id_cita, start)} onClose={() => setChangeProposalId(null)} />
                     : <button type="button" className="mt-3 text-sm font-semibold text-[#581E4B] underline" onClick={() => setChangeProposalId(item.id_cita)}>Proponer reagenda</button>)}
                 </li>
@@ -1172,7 +1172,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
       <AvailabilitySaveNotice result={saveResult} />
     </section>}
 
-    {details && <AppointmentDetails key={details.id_cita} cita={details} token={token} zone={ZONA_ETIQUETA}
+    {details && <AppointmentDetails key={details.id_cita} cita={details} token={token} zone={zone}
       onClose={() => setDetailsId(null)} onRefresh={() => onRefresh(true)} onReschedule={askReschedule} actionError={actionError} onOpenRecord={onOpenRecord} rejectedChange={rejectedChanges.find(item => item.id_cita_original === details.id_cita)}
       canReschedule={canRequestReschedule(details, 'especialista') && !reagendas.some(item =>
         item.id_cita_original === details.id_cita && ['pendiente', 'preparando'].includes(item.estado))} />}
