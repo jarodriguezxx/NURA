@@ -63,3 +63,6 @@ El propietario confirmó conservar las 13 pacientes existentes con Ivonne Gonzal
 Se habilita PACIENTES_POR_NUTRIOLOGA=1 únicamente en Production. Las cuentas y contraseñas de demo no se crean en Neon. Para pacientes nuevos, el administrador debe hacer la asignación; Agenda muestra un aviso si falta una responsable activa. No hay transferencias automáticas.
 
 Antes de volver a modo legado debe quedar una sola nutrióloga activa; de lo contrario reaparece el bloqueo anterior. El respaldo no se restaura sobre datos nuevos indiscriminadamente. Una reversión de código conserva la tabla de asignación para no perder el trabajo administrativo.
+
+
+Publicación comprobada: commit c5f0524, despliegue dpl_EHNRDe1iGWZ8UEsYgrLb1cDxEb9g en estado READY y dominio principal actualizado. Verificación HTTP real: listado profesional 13/0, acceso a expediente/notas/consultas ajenos 404, diario vacío para la profesional sin asignación, administrador con 13 asignaciones correctas, catálogo de paciente limitado a su responsable, anónimo 401 y paciente sin privilegios 403. No se realizaron escrituras de prueba ni se publicaron las cuentas de demo.
