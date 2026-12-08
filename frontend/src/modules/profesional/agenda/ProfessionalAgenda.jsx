@@ -829,6 +829,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
               </div>
               {expanded && <div id={`details-${key}`} className="mt-4 border-t border-[#ECE4E7] pt-4">
                 <p className="text-xs text-[#766C72]">Responde antes de {displayDeadline(cita.solicitud_vence)}.</p>
+                {counterproposalId !== cita.id_cita && <>
                 <label className="mt-3 block text-sm font-semibold text-[#581E4B]" htmlFor={`modalidad-solicitud-${cita.id_cita}`}>Modalidad al aceptar</label>
                 <select id={`modalidad-solicitud-${cita.id_cita}`} className="mt-2 rounded-xl border p-3 text-sm"
                   value={requestedModality(cita)}
@@ -840,8 +841,9 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
                   <button type="button" className={primary} disabled={Boolean(actionBusy) || !requestedModality(cita)} onClick={() => acceptRequest(cita)}>
                     {actionBusy === `aceptar-${cita.id_cita}` ? 'Aceptando…' : 'Aceptar y avisar a la paciente'}
                   </button>
-                  {counterproposalId !== cita.id_cita && <button type="button" className={secondary} disabled={Boolean(actionBusy)} onClick={() => setCounterproposalId(cita.id_cita)}>Rechazar con propuesta</button>}
+                  <button type="button" className={secondary} disabled={Boolean(actionBusy)} onClick={() => setCounterproposalId(cita.id_cita)}>Rechazar con propuesta</button>
                 </div>
+                </>}
                 {counterproposalId === cita.id_cita && <div className="mt-4"><CounterproposalForm appointment={cita} token={token} zone={zone}
                   onSubmit={values => sendCounterproposal(cita, values)} onClose={() => setCounterproposalId(null)} /></div>}
               </div>}

@@ -6,7 +6,7 @@ async function screen(browser,width,role,cita,bookings,acceptances) {
  const context=await browser.newContext({viewport:{width,height:900},timezoneId:zone})
  const page=await context.newPage();page.setDefaultTimeout(15000)
  await page.clock.install({time:new Date('2030-01-01T18:00:00Z')})
- const errors=[];page.on('pageerror',e=>errors.push(e.message))
+ const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('Error de interfaz:',e.message)})
  const slot={id_franja:1,inicio_utc:day+'T17:00:00Z',fin_utc:day+'T18:00:00Z',inicio_local:day+'T10:00:00-07:00',fin_local:day+'T11:00:00-07:00',duracion_minutos:60,modalidades:['presencial','virtual']}
  await page.route('**/*',async route=>{
   const req=route.request(),u=new URL(req.url())
@@ -63,6 +63,14 @@ async function screen(browser,width,role,cita,bookings,acceptances) {
    await professional.page.getByRole('button',{name:'Administrar',exact:true}).first().click()
    const select=professional.page.getByLabel('Modalidad al aceptar',{exact:true})
    assert.equal(await select.inputValue(),mode)
+   await professional.page.getByRole('button',{name:'Rechazar con propuesta',exact:true}).click()
+   const proposal=professional.page.locator('form.agenda-inline-form')
+   await proposal.getByLabel('Modalidad propuesta').waitFor()
+   assert.equal(await professional.page.getByLabel('Modalidad al aceptar',{exact:true}).count(),0)
+   assert.equal(await professional.page.getByRole('button',{name:'Aceptar y avisar a la paciente',exact:true}).count(),0)
+   await proposal.getByRole('button',{name:'Cerrar',exact:true}).click()
+   assert.equal(await select.inputValue(),mode)
+   assert.equal(await professional.page.getByLabel('Modalidad propuesta').count(),0)
    const other=mode==='presencial'?'virtual':'presencial'
    await select.selectOption(other)
    await professional.page.getByRole('button',{name:'Aceptar y avisar a la paciente',exact:true}).click()
