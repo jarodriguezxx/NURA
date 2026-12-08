@@ -1,7 +1,5 @@
 export const ZONA_HORARIA = 'America/Mazatlan'
 
-export const ZONA_ETIQUETA = 'UTC Pacífico (Mazatlán)'
-
 export function formateaFechaHoraZona(value) {
   if (!value) return ''
   const fecha = new Date(value)
@@ -16,5 +14,5 @@ export function formateaFechaHoraZona(value) {
     hourCycle: 'h23',
   }).formatToParts(fecha)
   const get = (type) => partes.find((part) => part.type === type)?.value ?? ''
-  return `${get('day')}/${get('month')}/${get('year')} a las ${get('hour')}:${get('minute')} · ${ZONA_ETIQUETA}`
+  return `${get('day')}/${get('month')}/${get('year')} a las ${get('hour')}:${get('minute')}`
 }

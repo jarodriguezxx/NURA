@@ -1,4 +1,4 @@
-import { ZONA_ETIQUETA, ZONA_HORARIA } from './zonaHoraria.js'
+import { ZONA_HORARIA } from './zonaHoraria.js'
 
 const formato = new Intl.DateTimeFormat('es-MX', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: ZONA_HORARIA,
@@ -25,5 +25,5 @@ export function avisoReservaPago(nombre, reserva) {
   const inicio = fechaHoraPago(reserva.pago_desde)
   const estado = `${nombre} tiene un lugar reservado y su pago está pendiente.`
   if (!limite) return `${estado} Consulta el plazo en Pendientes de pago.`
-  return `${estado}${inicio ? ` Inicio de pagos: ${inicio} (${ZONA_ETIQUETA}).` : ''} Debe enviar su comprobante antes del ${limite} (${ZONA_ETIQUETA}).`
+  return `${estado}${inicio ? ` Inicio de pagos: ${inicio}.` : ''} Debe enviar su comprobante antes del ${limite}.`
 }

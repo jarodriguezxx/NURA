@@ -5,7 +5,7 @@ import {
   IconArrowRight, IconBell, IconBrain, IconCalendarEvent, IconChevronLeft,
   IconChevronRight, IconClock, IconLeaf, IconVideo, IconMapPin, IconX, IconRefresh,
 } from '@tabler/icons-react'
-import { ZONA_ETIQUETA, ZONA_HORARIA } from '../../../components/zonaHoraria.js'
+import { ZONA_HORARIA } from '../../../components/zonaHoraria.js'
 import {
   appointmentDate, appointmentEnd, appointmentTime, bookingDateError, calendarDays,
   canCancelAppointment, canRequestReschedule, citasParaCalendario, dateKey, displayDeadline,
@@ -290,7 +290,7 @@ function BookingForm({ specialists, initialDate, initialSpecialist, token, zone,
   }
 
   return <form className="agenda-form" onSubmit={submit} noValidate>
-    <p className="agenda-muted">Selecciona una especialista, fecha y bloque disponible. Horario en {ZONA_ETIQUETA}.</p>
+    <p className="agenda-muted">Selecciona una especialista, fecha y bloque disponible.</p>
     <label htmlFor="agenda-specialist">Especialista</label>
     <select id="agenda-specialist" value={form.specialist} onChange={event => update('specialist', Number(event.target.value))} required
       onInvalid={e => e.target.setCustomValidity('Selecciona una especialista.')} onInput={e => e.target.setCustomValidity('')}>

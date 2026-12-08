@@ -1,4 +1,5 @@
 # Memoria: frontend
+- 7 dic: retirada la leyenda visible UTC Pacífico (Mazatlán) de citas, calendarios y pagos. Se conservan zonas IANA y conversiones; horario manual conserva etiqueta Hora propuesta. Cambio de presentación, sin datos ni reglas de agenda.
 - 7 dic: solicitudes profesionales muestran aceptar O contrapropuesta, nunca ambos formularios. Abrir Rechazar con propuesta oculta modalidad/botón de aceptar; Cerrar restaura la elección conservada. Prueba de modalidad ampliada a ambos caminos en móvil/escritorio.
 - 7 dic: modalidad vuelve a elegirla la paciente entre opciones del horario; CitaCreate exige presencial/virtual. Profesional recibe elección preseleccionada y puede ajustarla al aceptar. Legado por_definir sigue atendible; pago/consultorio/Meet conservados. 25 Python, PG temporal, 14 Node, Edge 390/1440 cuatro recorridos y lint/build PASS. Sin migración ni cambios a citas reales. Ver docs/modalidad-elegida-paciente/.
 - 7 dic: pacientes por responsable PUBLICADO c5f0524, dpl_EHNRDe1iGWZ8UEsYgrLb1cDxEb9g READY. 034 Neon respaldada/ensayada; 13 pacientes con responsable original y segunda nutrióloga sin asignaciones, según decisión explícita. Producción PACIENTES_POR_NUTRIOLOGA=1. HTTP real: 13/0, diario ajeno vacío, expediente/notas/consultas ajenos 404, catálogo restringido, anónimo 401 y paciente 403; sin escrituras de prueba ni cuentas demo.
@@ -47,9 +48,3 @@
 - Cambiar franja abre modal nativo con Escape/Cancelar y retorno de foco. Tarifa/dirección enfocan y confirman edición; tras fallo inicial se reintenta antes de editar.
 - Build mantiene aviso de chunk >500 kB. Calendarios comparten `CalendarioSeccion.jsx`, modelos paciente/profesional y zona IANA; meses con flex-wrap para 320px. Ver docs/calendario-profesional/.
 - Estados como tiras completas salvo Solicitudes y cambios del paciente (compactos por decisión del 26 nov); reagenda manual de citas confirmadas validada por servidor. No asumir datos ni migraciones de otras instalaciones.
-## Decisiones y errores a evitar
-- Preferencia del usuario (26 nov): publicar los ajustes pequeños solicitados en develop/Vercel en cuanto estén corregidos y comprobados, sin pedir otra confirmación; revisar conflictos y verificar el dominio público.
-- Mantener el lenguaje visual de NURA y la zona IANA local en las horas. Los vencimientos, permisos y conflictos son autoridad de la API; tras error de red no reintentar escrituras automáticamente.
-- No presentar una cita pendiente como confirmada ni un retiro de Meet como finalizado si requiere verificación.
-- No editar cambios paralelos del backend al trabajar en la agenda.
-- En `TallerDetalle.jsx` la bandera `cerrado` (taller Cerrado) oculta controles de escritura; el backend también lo rechaza con 409. No volver a mostrar el borrado de fichas en cerrado. `FichaRow` recibe props sueltas (`titulo`, `tipo`, `nombre`): envolver la ficha en un objeto causaba `Cannot read properties of undefined (reading 'titulo')`; mantener `renderFicha(ficha, posicion)`.

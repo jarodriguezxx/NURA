@@ -3,7 +3,6 @@ import { getCounterproposalSlots, getReagendaSlots } from '../../../services/age
 import { dateKey, localDateTimeToUtc, todayKey } from '../../paciente/agenda/agendaModel.js'
 import TimePicker from '../../paciente/agenda/TimePicker.jsx'
 import '../../paciente/agenda/agenda.css'
-import { ZONA_ETIQUETA } from '../../../components/zonaHoraria.js'
 
 const msg = (event, text) => event.target.setCustomValidity(text)
 const clearMsg = event => event.target.setCustomValidity('')
@@ -55,7 +54,7 @@ export function SlotForm({ appointment, token, zone, source = 'reagenda', allowM
       onInvalid={e => msg(e, 'Selecciona una fecha propuesta.')} onInput={clearMsg}
       onChange={event => { clearMsg(event); setDate(event.target.value) }} /></label>
     {type === 'manual'
-      ? <label className="agenda-flow-label">{ZONA_ETIQUETA}<input type="time" required value={manualTime}
+      ? <label className="agenda-flow-label">Hora propuesta<input type="time" required value={manualTime}
           onInvalid={e => msg(e, 'Selecciona una hora propuesta.')} onInput={clearMsg}
           onChange={event => { clearMsg(event); setManualTime(event.target.value) }} /></label>
       : <>

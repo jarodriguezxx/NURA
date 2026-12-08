@@ -443,7 +443,7 @@ function VistaPreviaFormulario({ datos, sesiones, precioCentavos }) {
         {datos.cupo_maximo && <li>{datos.cupo_maximo} lugares en total</li>}
         <li>{precioActividad(precioCentavos)}</li>
         {datos.costo === 'pago' && datos.fecha_pago_inicio && datos.fecha_pago_fin && <li>
-          Pagos: {new Date(datos.fecha_pago_inicio + 'T12:00:00Z').toLocaleDateString('es-MX', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' })} a las 00:00 al {new Date(datos.fecha_pago_fin + 'T12:00:00Z').toLocaleDateString('es-MX', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' })} a las 23:59 (UTC Pacífico (Mazatlán))
+          Pagos: {new Date(datos.fecha_pago_inicio + 'T12:00:00Z').toLocaleDateString('es-MX', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' })} a las 00:00 al {new Date(datos.fecha_pago_fin + 'T12:00:00Z').toLocaleDateString('es-MX', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' })} a las 23:59
         </li>}
       </ul>
       <CalendarioActividad sesiones={fechas} hora={null} sede={null} />

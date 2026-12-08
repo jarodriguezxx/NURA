@@ -110,18 +110,12 @@ export function localDateTimeToUtc(date, time) {
   return matches ? parsed.toISOString() : ''
 }
 
-function zoneLabelFromZone(zone) {
-  if (!zone) return 'UTC Pacífico (Mazatlán)'
-  if (zone === 'America/Mazatlan') return 'UTC Pacífico (Mazatlán)'
-  return zone
-}
-
-export function displayDeadline(value, zoneLabel = 'UTC Pacífico (Mazatlán)') {
+export function displayDeadline(value) {
   if (!value) return ''
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
   const txt = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
-  return `${txt} · ${zoneLabel}`
+  return txt
 }
 
 // Solo el ultimo cambio de cada cita, aunque la lista llegue sin ordenar.
@@ -148,7 +142,7 @@ export function rescheduleRejectionMessage(item, original, zone) {
       const label = new Intl.DateTimeFormat('es-MX', {
         dateStyle: 'long', timeStyle: 'short', ...(zone ? { timeZone: zone } : {}),
       }).format(date)
-      description = `La cita original sigue confirmada para el ${label} (${zoneLabelFromZone(zone)}).`
+      description = `La cita original sigue confirmada para el ${label}.`
     }
   } else if (state === 'cancelada' || state === 'completada') {
     description = `La propuesta fue rechazada. La cita original ahora figura como ${statusLabel(state).toLowerCase()}.`

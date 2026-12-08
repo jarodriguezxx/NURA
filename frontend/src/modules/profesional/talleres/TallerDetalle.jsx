@@ -35,7 +35,6 @@ import PagosActividad from './PagosActividad.jsx'
 import CalendarioActividad from '../../../components/CalendarioActividad.jsx'
 import { precioActividad } from '../../../components/precioActividad.js'
 import { avisoReservaPago, fechaHoraPago, fechaPagoDia } from '../../../components/plazoPagoActividad.js'
-import { ZONA_ETIQUETA } from '../../../components/zonaHoraria.js'
 import VistaPreviaCurso from '../../../components/VistaPreviaCurso.jsx'
 import VistaParticipanteCurso from '../../../components/VistaParticipanteCurso.jsx'
 import { chipConteo, chipDuracion, chipModalidad, chipPalabra } from '../../../components/chips.js'
@@ -475,7 +474,7 @@ export default function TallerDetalle({ token, tallerId, onVolver }) {
                 <div className="text-[#766C72]">
                   <p>{precioActividad(reserva.precio_reservado_centavos)}</p>
                   {reserva.estado_pago === 'Requiere otro comprobante' && <p>Se pidió otro comprobante</p>}
-                  <p>Enviar comprobante antes del <time dateTime={reserva.reserva_pago_hasta}>{fechaHoraPago(reserva.reserva_pago_hasta) || 'plazo indicado en la reserva'}</time> ({ZONA_ETIQUETA})</p>
+                  <p>Enviar comprobante antes del <time dateTime={reserva.reserva_pago_hasta}>{fechaHoraPago(reserva.reserva_pago_hasta) || 'plazo indicado en la reserva'}</time></p>
                 </div>
               </li>
             ))}

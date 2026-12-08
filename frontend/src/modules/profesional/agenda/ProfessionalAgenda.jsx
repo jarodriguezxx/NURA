@@ -15,7 +15,6 @@ import {
   statusLabel, todayKey, latestRejectedReschedules, rescheduleRejectionMessage,
 } from '../../paciente/agenda/agendaModel.js'
 import AgendaActivitySessions, { useActivitySessions, useAgendaRefresh } from '../../../components/AgendaActivitySessions.jsx'
-import { ZONA_ETIQUETA } from '../../../components/zonaHoraria.js'
 import { zoneDayKey } from '../../paciente/inicio/inicioModel.js'
 import DetalleDiaMovil, { usePanelDia } from '../../../components/DetalleDiaMovil.jsx'
 import CalendarioRejilla, { CalendarioLeyenda, dotDisponibilidad, dotSesion } from '../../../components/CalendarioRejilla.jsx'
@@ -822,7 +821,7 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
                 <div className="min-w-0">
                   <span className={pillLavanda}>Solicitud</span>
                   <h4 className="mt-2 font-semibold text-[#40373C]">{cita.nombre_paciente || `Paciente de cita ${cita.id_cita}`}</h4>
-                  <p className="mt-1 text-xs text-[#766C72]">{cita.inicio_local.slice(0, 10)} · {cita.inicio_local.slice(11, 16)} ({ZONA_ETIQUETA}) · {cita.modalidad === 'virtual' ? 'En línea' : cita.modalidad === 'presencial' ? 'Presencial' : 'Modalidad por confirmar'}</p>
+                  <p className="mt-1 text-xs text-[#766C72]">{cita.inicio_local.slice(0, 10)} · {cita.inicio_local.slice(11, 16)} · {cita.modalidad === 'virtual' ? 'En línea' : cita.modalidad === 'presencial' ? 'Presencial' : 'Modalidad por confirmar'}</p>
                 </div>
                 <button type="button" className="min-h-10 shrink-0 rounded-xl px-3 text-sm font-semibold text-[#581E4B] underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7A426E]"
                   aria-expanded={expanded} aria-controls={`details-${key}`} onClick={() => { setManagedTask(expanded ? '' : key); setActionError('') }}>{expanded ? 'Cerrar' : 'Administrar'}</button>
