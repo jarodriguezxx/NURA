@@ -1,4 +1,4 @@
-"""Persistent patient records for the sole active nutritionist."""
+"""Persistent patient records with optional per-nutritionist access."""
 import os
 from datetime import date, datetime, time, timezone
 from decimal import Decimal
@@ -11,6 +11,7 @@ from app.modules.autenticacion.database import connection as auth_connection
 from app.modules.autenticacion.service import _telefono_opcional
 from app.modules.diario.routes import database
 from app.modules.diario.sharing import professional, no_store, shared_summary_entries
+from .access import require_patient, assigned_users, enabled
 from app.modules.paciente.summary import MAX_NOTES, NOTE_CHARS, generate_summary, redact_note, summary_enabled, summary_provider
 
 router = APIRouter(prefix='/pacientes', tags=['Pacientes y expedientes'], dependencies=[Depends(no_store)])
@@ -28,7 +29,8 @@ def account(user_id):
     return row
 
 
-def patient_record(user_id):
+def patient_record(user_id, specialist):
+    require_patient(user_id, specialist)
     user = account(user_id)
     with patients_db() as conn:
         conn.execute('SELECT pg_advisory_xact_lock(71482,%s)', (user_id,))
@@ -57,6 +59,8 @@ def appointments(patient_ids, specialist):
             return conn.execute('SELECT id_cita,id_paciente,fecha_inicio,fecha_fin,estado,modalidad FROM public.cita WHERE id_paciente=ANY(%s) AND id_especialista=%s ORDER BY fecha_inicio DESC,id_cita DESC', (patient_ids,profile_id)).fetchall()
         if 'fecha_cita' not in columns:
             raise HTTPException(503, 'La agenda no tiene un esquema de citas compatible.')
+        if enabled():
+            raise HTTPException(503, 'La agenda anterior no permite separar citas por nutrióloga.')
         rows = conn.execute("SELECT id_cita,id_paciente,fecha_cita AS fecha_inicio, NULL::timestamptz AS fecha_fin, 'registrada' AS estado, NULL::text AS modalidad FROM public.cita WHERE id_paciente=ANY(%s) ORDER BY fecha_cita DESC,id_cita DESC", (patient_ids,)).fetchall()
         # The legacy boolean does not distinguish the new appointment states.
         consultations = conn.execute('SELECT id_cita,fecha_consulta FROM public.consulta WHERE id_paciente=ANY(%s) ORDER BY fecha_consulta', (patient_ids,)).fetchall()
@@ -79,8 +83,11 @@ def schedule_summary(rows):
 @router.get('')
 def listing(q: str = Query('',max_length=254), orden: Literal['proxima','ultima','nombre']='proxima',
             limit: int = Query(50,ge=1,le=100), offset: int = Query(0,ge=0), specialist=Depends(professional)):
+    permitted = assigned_users(specialist)
+    scope = '' if permitted is None else ' AND id_usuario=ANY(%s)'
+    params = (q.strip(), q.strip()) if permitted is None else (q.strip(), q.strip(), permitted)
     with auth_connection() as conn:
-        users = conn.execute("SELECT id_usuario,nombre,correo FROM public.usuario WHERE lower(trim(tipo))='paciente' AND (strpos(lower(nombre),lower(%s))>0 OR strpos(lower(correo),lower(%s))>0) ORDER BY lower(nombre),id_usuario", (q.strip(),q.strip())).fetchall()
+        users = conn.execute("SELECT id_usuario,nombre,correo FROM public.usuario WHERE lower(trim(tipo))='paciente' AND (strpos(lower(nombre),lower(%s))>0 OR strpos(lower(correo),lower(%s))>0)"+scope+' ORDER BY lower(nombre),id_usuario', params).fetchall()
     with patients_db() as conn:
         owners = {row['id_usuario']:row for row in conn.execute('SELECT id_usuario,id_paciente,id_expediente FROM public.paciente WHERE id_usuario=ANY(%s)', ([user['id_usuario'] for user in users],)).fetchall()}
     warning = ''
@@ -108,7 +115,7 @@ def listing(q: str = Query('',max_length=254), orden: Literal['proxima','ultima'
 
 @router.get('/{user_id}')
 def detail(user_id: int, specialist=Depends(professional)):
-    patient = patient_record(user_id)
+    patient = patient_record(user_id, specialist)
     with patients_db() as conn:
         record = conn.execute(
             '''SELECT id_expediente, motivo_consulta, antecedentes, objetivo, alergias, habitos,
@@ -143,7 +150,7 @@ class GeneralDetails(BaseModel):
 
 @router.post('/{user_id}/datos-generales')
 def save_general_details(user_id: int, data: GeneralDetails, specialist=Depends(professional)):
-    patient = patient_record(user_id)
+    patient = patient_record(user_id, specialist)
     changes = data.model_dump(exclude_unset=True)
     columns = {'nombre': 'nombre_expediente', 'telefono': 'telefono_expediente',
                'fecha_nacimiento': 'fecha_nacimiento'}
@@ -156,7 +163,7 @@ def save_general_details(user_id: int, data: GeneralDetails, specialist=Depends(
         with patients_db() as conn:
             conn.execute(sql.SQL('UPDATE public.paciente SET {} WHERE id_paciente = %s').format(assignments),
                          (*changes.values(), patient['id_paciente']))
-    return patient_record(user_id)
+    return patient_record(user_id, specialist)
 
 
 PositiveMeasurement = Annotated[Decimal, Field(gt=0, max_digits=5, decimal_places=2)]
@@ -221,7 +228,7 @@ def add_measurement(conn, record_id, measurement):
 
 @router.post('/{user_id}/expediente')
 def create(user_id: int, data: RecordInput, response: Response, specialist=Depends(professional)):
-    patient = patient_record(user_id)
+    patient = patient_record(user_id, specialist)
     with patients_db() as conn:
         owner = conn.execute('SELECT id_expediente FROM public.paciente WHERE id_paciente=%s FOR UPDATE', (patient['id_paciente'],)).fetchone()
         if owner['id_expediente'] is None:
@@ -238,7 +245,7 @@ def create(user_id: int, data: RecordInput, response: Response, specialist=Depen
 
 @router.post('/{user_id}/expediente/editar')
 def update(user_id: int, data: RecordEdit, specialist=Depends(professional)):
-    patient = patient_record(user_id)
+    patient = patient_record(user_id, specialist)
     if patient['id_expediente'] is None:
         raise HTTPException(404, 'La paciente todavía no tiene expediente.')
     with patients_db() as conn:
@@ -259,7 +266,7 @@ def update(user_id: int, data: RecordEdit, specialist=Depends(professional)):
 
 @router.get('/{user_id}/consultas')
 def consultations(user_id: int, specialist=Depends(professional)):
-    patient = patient_record(user_id)
+    patient = patient_record(user_id, specialist)
     return {'citas':appointments([patient['id_paciente']],specialist)}
 
 
@@ -279,7 +286,7 @@ class NoteInput(BaseModel):
 def notes(user_id: int, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0),
           id_cita: int | None = Query(None, gt=0), independientes: bool = False,
           specialist=Depends(professional)):
-    patient = patient_record(user_id)
+    patient = patient_record(user_id, specialist)
     scope = sql.SQL(' FROM public.expediente_nota WHERE id_expediente=%s AND eliminada_en IS NULL')
     params = (patient['id_expediente'],)
     if id_cita is not None:
@@ -332,11 +339,12 @@ def summary_follow_ups(record_id, period, limit):
         ).fetchall()
 
 
-@router.post('/{user_id}/resumen-ia', dependencies=[Depends(professional)])
-def draft_summary(user_id: int, period: SummaryPeriod):
+@router.post('/{user_id}/resumen-ia')
+def draft_summary(user_id: int, period: SummaryPeriod, specialist=Depends(professional)):
+    require_patient(user_id, specialist)
     if not summary_enabled():
         raise HTTPException(503, 'El resumen con IA no está disponible por el momento. Solicita revisar su configuración.')
-    patient = patient_record(user_id)
+    patient = patient_record(user_id, specialist)
     if patient['id_expediente'] is None:
         raise HTTPException(404, 'Crea el expediente antes de generar un resumen.')
     limit = MAX_NOTES // len(period.fuentes)
@@ -366,7 +374,7 @@ def draft_summary(user_id: int, period: SummaryPeriod):
 
 @router.post('/{user_id}/notas',status_code=201)
 def add_note(user_id: int, data: NoteInput, specialist=Depends(professional)):
-    patient = patient_record(user_id)
+    patient = patient_record(user_id, specialist)
     if patient['id_expediente'] is None:
         raise HTTPException(409, 'Crea el expediente antes de agregar notas.')
     if data.id_cita is not None and not any(row['id_cita']==data.id_cita for row in appointments([patient['id_paciente']],specialist)):
@@ -391,7 +399,7 @@ def add_note(user_id: int, data: NoteInput, specialist=Depends(professional)):
 
 @router.delete('/{user_id}/notas/{note_id}')
 def delete_note(user_id: int, note_id: int, specialist=Depends(professional)):
-    patient = patient_record(user_id)
+    patient = patient_record(user_id, specialist)
     with patients_db() as conn:
         row = conn.execute("""UPDATE public.expediente_nota
             SET eliminada_en=coalesce(eliminada_en,statement_timestamp())

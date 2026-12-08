@@ -317,7 +317,7 @@ function BookingForm({ specialists, initialDate, initialSpecialist, token, zone,
   </form>
 }
 
-export default function PatientAgenda({ appointments, specialists, token, zone, loading, error, onRefresh, onBook, dialog, onDialog }) {
+export default function PatientAgenda({ appointments, specialists, assignmentRequired = false, token, zone, loading, error, onRefresh, onBook, dialog, onDialog }) {
   const today = zone ? todayKey(zone) : dateKey(new Date())
   const dayPanel = usePanelDia()
   const [month, setMonth] = useState(() => { const date = parseDate(today); return new Date(date.getFullYear(), date.getMonth(), 1) })
@@ -540,6 +540,7 @@ export default function PatientAgenda({ appointments, specialists, token, zone, 
   }
 
   return <div className="patient-agenda">
+    {!loading && !error && assignmentRequired && <p role="status" className="agenda-card agenda-muted">Solicita al administrador que revise tu asignación de nutrióloga para poder agendar una cita.</p>}
     {!loading && !error && <>
     <section className="agenda-card agenda-workflows" aria-label="Solicitudes y cambios">
       <div className="agenda-workflows-heading">

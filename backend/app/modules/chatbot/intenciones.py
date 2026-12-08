@@ -15,6 +15,7 @@ from app.modules.actividades.routes import UPCOMING
 from app.modules.talleres.database import connection
 from app.modules.talleres.service import OCUPA_CUPO
 from app.modules.diario.sharing import nutritionist
+from app.modules.paciente.access import enabled as scoped_patients, active_nutritionist, assigned_users
 
 from .citas import listar_citas, pacientes_con_citas
 from .facebook import ultima_publicacion
@@ -145,7 +146,7 @@ def listar_especialistas(cuenta, texto, contexto=None):
     """
     with connection() as conn:
         filas = conn.execute(
-            """SELECT u.nombre, u.correo, u.tipo
+            """SELECT u.id_usuario, u.nombre, u.correo, u.tipo
                FROM public.especialistas e
                JOIN public.usuario u ON u.id_usuario = e.id_usuario
                WHERE e.estado
@@ -188,7 +189,14 @@ def listar_especialistas(cuenta, texto, contexto=None):
 
     es_paciente = normalizar(str(cuenta["tipo"]).strip()) == "paciente"
     if es_paciente and RE_MI_ESPECIALISTA.search(texto):
-        if especialidad == "nutriologa" and activas_en_especialidad == 1:
+        if scoped_patients() and especialidad == "nutriologa":
+            with connection() as conn:
+                owner = conn.execute('SELECT id_nutriologa_usuario FROM public.paciente_nutriologa WHERE id_paciente_usuario=%s', (cuenta['id_usuario'],)).fetchone()
+            filas = [fila for fila in filas if owner and fila['id_usuario'] == owner['id_nutriologa_usuario']]
+            if not filas:
+                return Resultado('Todavía no tienes una nutrióloga activa asignada. Solicita la asignación al administrador.', False)
+            encabezado = 'Tu nutrióloga es:'
+        elif especialidad == "nutriologa" and activas_en_especialidad == 1:
             # Decisión de producto confirmada por el equipo: todas las pacientes comparten a la
             # única nutrióloga activa. Si algún día hay más de una, esta rama deja de aplicar
             # y se vuelve al aviso de abajo.
@@ -208,8 +216,13 @@ def resumen_pacientes(cuenta, texto, contexto=None):
     No implica una asignación clínica nueva; solo cuenta/nombres de las cuentas consultables.
     Nunca incluye expedientes, notas, teléfono ni correo de pacientes.
     """
-    if normalizar(str(cuenta['tipo']).strip()) != 'nutriologa' or nutritionist()['id'] != cuenta['id_usuario']:
+    if normalizar(str(cuenta['tipo']).strip()) != 'nutriologa' or (not scoped_patients() and nutritionist()['id'] != cuenta['id_usuario']):
         return Resultado('La consulta de pacientes está disponible únicamente para la nutrióloga autorizada.', False)
+    if scoped_patients():
+        active_nutritionist(cuenta['id_usuario'])
+    permitted = assigned_users(cuenta['id_usuario'])
+    scope = '' if permitted is None else ' AND id_usuario=ANY(%s)'
+    params = () if permitted is None else (permitted,)
     quiere_numero = bool(PALABRAS_NUMERO & set(re.findall(r"[a-z]+", texto)))
     with connection() as conn:
         activa = conn.execute(
@@ -218,12 +231,12 @@ def resumen_pacientes(cuenta, texto, contexto=None):
         if activa is None:
             return Resultado("Tu cuenta de especialista no está activa en NURA.", False)
         total = conn.execute(
-            "SELECT count(*) AS n FROM public.usuario WHERE lower(trim(tipo)) = 'paciente'"
+            "SELECT count(*) AS n FROM public.usuario WHERE lower(trim(tipo)) = 'paciente'" + scope, params
         ).fetchone()["n"]
         nombres = [] if quiere_numero or total == 0 else [
             fila["nombre"] for fila in conn.execute(
-                "SELECT nombre FROM public.usuario WHERE lower(trim(tipo)) = 'paciente' ORDER BY nombre LIMIT %s",
-                (MAX_PACIENTES,),
+                "SELECT nombre FROM public.usuario WHERE lower(trim(tipo)) = 'paciente'" + scope + " ORDER BY nombre LIMIT %s",
+                (*params, MAX_PACIENTES),
             ).fetchall()
         ]
 
@@ -233,12 +246,12 @@ def resumen_pacientes(cuenta, texto, contexto=None):
     plural = "paciente registrada" if total == 1 else "pacientes registradas"
     if quiere_numero:
         return Resultado(
-            f"Hay {negrita(total)} {plural} en {negrita('NURA')}, y por ahora todas se consideran a tu cargo.",
+            f"Tienes {negrita(total)} {plural} asignadas." if scoped_patients() else f"Hay {negrita(total)} {plural} en {negrita('NURA')}, y por ahora todas se consideran a tu cargo.",
             True,
             botones=ir_a_pacientes,
         )
 
-    respuesta = f"Pacientes en seguimiento ({negrita(total)}); por ahora se consideran todas las registradas en NURA:\n"
+    respuesta = f"Tus pacientes asignadas ({negrita(total)}):\n" if scoped_patients() else f"Pacientes en seguimiento ({negrita(total)}); por ahora se consideran todas las registradas en NURA:\n"
     respuesta += "\n".join(f"• {negrita(nombre)}" for nombre in nombres)
     if total > len(nombres):
         respuesta += f"\n…y {total - len(nombres)} más; consúltalas con el botón de abajo."

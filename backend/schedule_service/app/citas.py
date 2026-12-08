@@ -1,4 +1,5 @@
 """Reserva, consulta y cancelación parcial de citas propias."""
+import os
 from datetime import timedelta
 from uuid import uuid4
 
@@ -121,6 +122,13 @@ async def crear_cita(
     reloj=Depends(reloj_solicitud),
 ):
     """Reserva un bloque publicado; la exclusión de PostgreSQL decide las carreras."""
+    if os.getenv('PACIENTES_POR_NUTRIOLOGA', '0') == '1':
+        try:
+            allowed = await auth_db.execute(text('SELECT 1 FROM public.paciente_nutriologa a JOIN public.especialistas e ON e.id_usuario=a.id_nutriologa_usuario WHERE a.id_paciente_usuario=:patient AND e.id_especialista=:specialist AND e.estado'), {'patient': identity.user_id, 'specialist': datos.id_especialista})
+            if allowed.scalar_one_or_none() is None:
+                raise HTTPException(403, 'Solo puedes solicitar citas con tu nutrióloga asignada.')
+        except SQLAlchemyError:
+            raise HTTPException(503, 'No se pudo verificar la asignación de la paciente.') from None
     zona = zona_solicitada(datos.zona_horaria)
     inicio = datos.inicio_utc
     if not puede_solicitar_cita(inicio, reloj()):

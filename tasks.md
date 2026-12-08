@@ -209,3 +209,9 @@ el avance del Inicio; las inscripciones completas siguen en «Actividades vigent
 - [x] Ampliar pruebas Node y de navegador del Inicio paciente; verificar lint y
   build.
 - [x] Actualizar README y memoria; mantener el cambio sin commit.
+
+
+## Pacientes por nutrióloga (7 dic 2026)
+- Modo optativo PACIENTES_POR_NUTRIOLOGA=1, apagado por defecto. Asignación inicial por administrador, una responsable por paciente, sin transferencias automáticas.
+- Filtrar en servidor pacientes, expediente, diario, notas, IA y asistente. Agenda: solicitudes nuevas solo a la profesional asignada.
+- Migración 034 solo en bases locales aisladas; probar dos nutriólogas activas, sin asignación, acceso cruzado, roles incorrectos y modo legado. Publicación autorizada posteriormente: respaldo y migración 034 en Neon; 13 pacientes existentes con Ivonne y Verónica sin pacientes, según confirmación del propietario. No copiar cuentas de demo a producción.

@@ -309,6 +309,7 @@ export default function Dashboard({ profile, onLogout, token }) {
 
   const [appointments, setAppointments] = useState([])
   const [specialists, setSpecialists] = useState([])
+  const [assignmentRequired, setAssignmentRequired] = useState(false)
   const [chatMessages, setChatMessages] = useState([])
   const [agendaLoading, setAgendaLoading] = useState(true)
   const [agendaError, setAgendaError] = useState('')
@@ -364,6 +365,7 @@ export default function Dashboard({ profile, onLogout, token }) {
       if (requestId !== agendaRequestId.current) return
 
       setSpecialists(catalog.especialistas)
+      setAssignmentRequired(Boolean(catalog.asignacion_requerida))
       setAppointments(data.citas)
       return data.citas
     } catch (failure) {
@@ -564,6 +566,7 @@ export default function Dashboard({ profile, onLogout, token }) {
 
       {section === 'Agenda' && (
         <PatientAgenda
+          assignmentRequired={assignmentRequired}
           appointments={appointments}
           specialists={specialists}
           token={token}

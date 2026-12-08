@@ -16,6 +16,7 @@ from app.modules.autenticacion.routes import router as auth_router
 from app.modules.diario.routes import router as diary_router
 from app.modules.diario.sharing import router as diary_sharing_router
 from app.modules.paciente.routes import router as patients_router
+from app.modules.paciente.assignments import router as assignments_router
 
 from app.modules.talleres.routes import router as talleres_router
 from app.modules.comunidad.routes import router as community_router
@@ -41,6 +42,7 @@ app.include_router(cloud_jobs_router)
 app.include_router(diary_sharing_router)
 app.include_router(diary_router)
 app.include_router(patients_router)
+app.include_router(assignments_router)
 
 app.include_router(talleres_router)
 app.include_router(community_router)

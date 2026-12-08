@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { IconShieldCheck, IconUser, IconUsersGroup } from '@tabler/icons-react'
 import ReviewModeration from './ReviewModeration.jsx'
+import PatientAssignments from './PatientAssignments.jsx'
 import DashboardLayout from '../../../components/DashboardLayout.jsx'
 import FacebookFeed from '../../../components/comunidad/FacebookFeed.jsx'
 import { createAdminSpecialist, fetchAdminSpecialists, resetAdminSpecialistPassword, setAdminSpecialistEstado, unlinkAdminSpecialistGoogle, updateAdminSpecialist } from '../../../services/perfil.js'
@@ -9,6 +10,7 @@ import { readDashboardSection, writeDashboardSection } from '../../../services/d
 
 const sections = [
   { name: 'Especialistas', icon: IconUser },
+  { name: 'Pacientes', icon: IconUsersGroup },
   { name: 'Reseñas', icon: IconShieldCheck },
   { name: 'Comunidad', icon: IconUsersGroup },
 ]
@@ -209,6 +211,7 @@ export default function AdminDashboard({ profile, token, onLogout }) {
     >
       {section === 'Comunidad' && <FacebookFeed token={token} canManage />}
       {section === 'Reseñas' && <ReviewModeration token={token} />}
+      {section === 'Pacientes' && <PatientAssignments token={token} />}
       {section === 'Especialistas' && (
         <>
           <section className={cardClass}>
