@@ -139,14 +139,14 @@ def listar_actividades(cuenta, texto, contexto=None):
 
 
 def listar_especialistas(cuenta, texto, contexto=None):
-    """Especialistas activas: solo nombre, especialidad y correo de la cuenta.
+    """Especialistas activas: solo nombre y especialidad(nunca el correo).
 
     Nunca se devuelven teléfono, cédula ni descripción. «Disponible» se interpreta como
     «activa» (especialistas.estado); la disponibilidad de horarios pertenece a la agenda.
     """
     with connection() as conn:
         filas = conn.execute(
-            """SELECT u.id_usuario, u.nombre, u.correo, u.tipo
+            """SELECT u.id_usuario, u.nombre, u.tipo
                FROM public.especialistas e
                JOIN public.usuario u ON u.id_usuario = e.id_usuario
                WHERE e.estado
@@ -206,7 +206,7 @@ def listar_especialistas(cuenta, texto, contexto=None):
             # La asignación de psicóloga todavía no está definida: se dice con claridad.
             encabezado = "Todavía no puedo saber cuál es tu especialista asignada.\n" + encabezado
 
-    lineas = [f"• {negrita(fila['nombre'])} — {ESPECIALIDADES[fila['clave']][0]} · {fila['correo']}" for fila in filas]
+    lineas = [f"• {negrita(fila['nombre'])} — {ESPECIALIDADES[fila['clave']][0]}" for fila in filas]
     return Resultado(encabezado + "\n" + "\n".join(lineas), True)
 
 
@@ -291,7 +291,7 @@ INTENCIONES = {
     },
     "listar_especialistas": {
         "roles": TODOS_LOS_ROLES, "ejecutar": listar_especialistas,
-        "descripcion": "Las nutriólogas y psicólogas de NURA: quiénes son, su correo y cuál es la nutrióloga de la persona.",
+        "descripcion": "Las nutriólogas y psicólogas de NURA: quiénes son y cuál es la nutrióloga de la persona.",
     },
 }
 
