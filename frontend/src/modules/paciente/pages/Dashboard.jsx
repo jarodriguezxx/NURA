@@ -530,7 +530,7 @@ export default function Dashboard({ profile, onLogout, token }) {
                 onClick={abrirAsistente}
                 className="nura-btn shrink-0 self-start bg-lila-500 text-white shadow-[0_10px_24px_-10px_rgba(106,74,163,.7)] hover:bg-lila-700 md:self-center"
               >
-                Hablar con Nuri <IconArrowRight size={16} aria-hidden="true" />
+                Hablar con Nura <IconArrowRight size={16} aria-hidden="true" />
               </button>
             </div>
           </section>
