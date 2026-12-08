@@ -215,3 +215,7 @@ el avance del Inicio; las inscripciones completas siguen en «Actividades vigent
 - Modo optativo PACIENTES_POR_NUTRIOLOGA=1, apagado por defecto. Asignación inicial por administrador, una responsable por paciente, sin transferencias automáticas.
 - Filtrar en servidor pacientes, expediente, diario, notas, IA y asistente. Agenda: solicitudes nuevas solo a la profesional asignada.
 - Migración 034 solo en bases locales aisladas; probar dos nutriólogas activas, sin asignación, acceso cruzado, roles incorrectos y modo legado. Publicación autorizada posteriormente: respaldo y migración 034 en Neon; 13 pacientes existentes con Ivonne y Verónica sin pacientes, según confirmación del propietario. No copiar cuentas de demo a producción.
+
+
+## Modalidad elegida por la paciente (7 dic 2026)
+- Sustituye la decisión anterior: paciente debe elegir presencial/en línea entre opciones disponibles y API exige ese valor. Nutrióloga ve la elección preseleccionada y puede ajustarla al aceptar; se conserva pago, permisos, consultorio y Meet. Solicitudes legadas por_definir requieren elección profesional. Sin migración ni cambios a citas existentes. Probar ambos sentidos, rechazo de omisión y pantallas móvil/escritorio antes de publicar.

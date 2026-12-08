@@ -582,8 +582,12 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
     } finally { setActionBusy('') }
   }
 
+  function requestedModality(cita) {
+    return modalidadesSolicitud[cita.id_cita] ?? (['presencial', 'virtual'].includes(cita.modalidad) ? cita.modalidad : '')
+  }
+
   function acceptRequest(cita) {
-    return runAction(`aceptar-${cita.id_cita}`, () => acceptAppointment(token, cita.id_cita, modalidadesSolicitud[cita.id_cita]), result => result.estado === 'preparando'
+    return runAction(`aceptar-${cita.id_cita}`, () => acceptAppointment(token, cita.id_cita, requestedModality(cita)), result => result.estado === 'preparando'
       ? 'Solicitud aceptada. Estamos preparando el Meet; la cita aún no está confirmada.'
       : result.estado === 'pendiente_pago' ? `Solicitud aceptada. La paciente tiene 48 horas para pagar ${money(result.precio_centavos)}.`
       : 'Solicitud aceptada y cita confirmada.')
@@ -818,22 +822,22 @@ export default function ProfessionalAgenda({ citas, token, zone, rol = '', loadi
                 <div className="min-w-0">
                   <span className={pillLavanda}>Solicitud</span>
                   <h4 className="mt-2 font-semibold text-[#40373C]">{cita.nombre_paciente || `Paciente de cita ${cita.id_cita}`}</h4>
-                  <p className="mt-1 text-xs text-[#766C72]">{cita.inicio_local.slice(0, 10)} · {cita.inicio_local.slice(11, 16)} ({zone}) · {cita.modalidad === 'virtual' ? 'En línea' : cita.modalidad === 'presencial' ? 'Presencial' : 'Modalidad por confirmar'}</p>
-                  <p className="mt-1 text-xs text-[#766C72]">{cita.inicio_local.slice(0, 10)} · {cita.inicio_local.slice(11, 16)} ({ZONA_ETIQUETA}) · {cita.modalidad === 'virtual' ? 'En línea' : 'Presencial'}</p>
+                  <p className="mt-1 text-xs text-[#766C72]">{cita.inicio_local.slice(0, 10)} · {cita.inicio_local.slice(11, 16)} ({ZONA_ETIQUETA}) · {cita.modalidad === 'virtual' ? 'En línea' : cita.modalidad === 'presencial' ? 'Presencial' : 'Modalidad por confirmar'}</p>
                 </div>
                 <button type="button" className="min-h-10 shrink-0 rounded-xl px-3 text-sm font-semibold text-[#581E4B] underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7A426E]"
                   aria-expanded={expanded} aria-controls={`details-${key}`} onClick={() => { setManagedTask(expanded ? '' : key); setActionError('') }}>{expanded ? 'Cerrar' : 'Administrar'}</button>
               </div>
               {expanded && <div id={`details-${key}`} className="mt-4 border-t border-[#ECE4E7] pt-4">
                 <p className="text-xs text-[#766C72]">Responde antes de {displayDeadline(cita.solicitud_vence)}.</p>
-                <label className="mt-3 block text-sm font-semibold text-[#581E4B]" htmlFor={`modalidad-solicitud-${cita.id_cita}`}>Modalidad de la cita</label>
+                <label className="mt-3 block text-sm font-semibold text-[#581E4B]" htmlFor={`modalidad-solicitud-${cita.id_cita}`}>Modalidad al aceptar</label>
                 <select id={`modalidad-solicitud-${cita.id_cita}`} className="mt-2 rounded-xl border p-3 text-sm"
-                  value={modalidadesSolicitud[cita.id_cita] || ''}
+                  value={requestedModality(cita)}
                   onChange={evento => setModalidadesSolicitud(previas => ({ ...previas, [cita.id_cita]: evento.target.value }))}>
                   <option value="">Selecciona la modalidad</option><option value="presencial">Presencial</option><option value="virtual">En línea</option>
                 </select>
+                <p className="mt-2 text-xs text-[#766C72]">{cita.modalidad === 'presencial' ? 'La paciente solicitó atención presencial.' : cita.modalidad === 'virtual' ? 'La paciente solicitó atención en línea.' : 'Esta solicitud anterior no tiene modalidad elegida.'} Puedes ajustarla antes de aceptar; la paciente verá la modalidad aceptada.</p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" className={primary} disabled={Boolean(actionBusy) || !modalidadesSolicitud[cita.id_cita]} onClick={() => acceptRequest(cita)}>
+                  <button type="button" className={primary} disabled={Boolean(actionBusy) || !requestedModality(cita)} onClick={() => acceptRequest(cita)}>
                     {actionBusy === `aceptar-${cita.id_cita}` ? 'Aceptando…' : 'Aceptar y avisar a la paciente'}
                   </button>
                   {counterproposalId !== cita.id_cita && <button type="button" className={secondary} disabled={Boolean(actionBusy)} onClick={() => setCounterproposalId(cita.id_cita)}>Rechazar con propuesta</button>}

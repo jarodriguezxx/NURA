@@ -13,7 +13,7 @@ class CitaCreate(BaseModel):
     id_especialista: int = Field(gt=0, le=2147483647)
     # Instante exacto de un bloque publicado por GET /api/agenda/horarios.
     inicio_utc: datetime
-    modalidad: Literal["presencial", "virtual", "por_definir"] = "por_definir"
+    modalidad: Literal["presencial", "virtual"]
     zona_horaria: str = Field(max_length=100)
 
     @field_validator("inicio_utc")

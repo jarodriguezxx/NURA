@@ -71,6 +71,24 @@ class AceptacionTests(unittest.TestCase):
     def aceptar(self):
         return self.client.post("/api/agenda/citas/101/aceptar")
 
+    def test_cambia_solicitud_presencial_a_virtual(self):
+        self.fila['modalidad'] = 'presencial'
+        response = self.client.post('/api/agenda/citas/101/aceptar', json={'modalidad': 'virtual'})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()['estado'], 'preparando')
+        change = next(params for query, params in self.db.calls if 'SET modalidad=' in query)
+        self.assertEqual(change['modalidad'], 'virtual')
+        self.assertIsNone(change['direccion'])
+
+    def test_cambia_solicitud_virtual_a_presencial(self):
+        self.fila['modalidad'] = 'virtual'
+        response = self.client.post('/api/agenda/citas/101/aceptar', json={'modalidad': 'presencial'})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()['estado'], 'confirmada')
+        change = next(params for query, params in self.db.calls if 'SET modalidad=' in query)
+        self.assertEqual(change['modalidad'], 'presencial')
+        self.assertEqual(change['direccion'], 'Direccion prueba')
+
     def test_solicitud_sin_modalidad_exige_eleccion_profesional(self):
         self.fila['modalidad']='por_definir'
         self.assertEqual(self.aceptar().status_code,422)

@@ -1,4 +1,8 @@
-# Activacion
+# Registro histórico
+
+Este flujo fue sustituido el 7 de diciembre de 2026: la paciente vuelve a elegir la modalidad y la profesional puede ajustarla al aceptar. Ver ../modalidad-elegida-paciente/operacion.md.
+
+# Activacion original
 
 Estado: codigo local verificado; no publicado.
 

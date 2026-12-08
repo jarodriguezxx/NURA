@@ -268,11 +268,16 @@ function BookingForm({ specialists, initialDate, initialSpecialist, token, zone,
   async function submit(event) {
     event.preventDefault()
     if (saving || uncertain || !chosen) return
+    if (!chosen.modalidades?.includes(form.modality)) {
+      setSaveError('Selecciona una modalidad disponible para la cita.')
+      document.getElementById('agenda-modality')?.focus()
+      return
+    }
     setSaving(true)
     setError('')
     try {
       const booked = await onBook({ id_especialista: Number(form.specialist), inicio_utc: chosen.inicio_utc,
-        zona_horaria: zone })
+        modalidad: form.modality, zona_horaria: zone })
       onClose(booked)
     } catch (failure) {
       setSaveError(failure.message)
@@ -306,14 +311,23 @@ function BookingForm({ specialists, initialDate, initialSpecialist, token, zone,
         setForm(previous => ({ ...previous, start, modality: slot?.modalidades.length === 1 ? slot.modalidades[0] : '' }))
       }} slots={slots} />}
     </fieldset>
-    {chosen && <p className="agenda-field-hint">La nutrióloga te informará si la cita será presencial o en línea al aceptar tu solicitud.</p>}
+    {chosen && <>
+      <label htmlFor="agenda-modality">Modalidad de la cita</label>
+      <select id="agenda-modality" required value={form.modality}
+        onChange={event => { setForm(previous => ({ ...previous, modality: event.target.value })); setSaveError('') }}>
+        <option value="">Selecciona la modalidad</option>
+        {chosen.modalidades?.includes('presencial') && <option value="presencial">Presencial</option>}
+        {chosen.modalidades?.includes('virtual') && <option value="virtual">En línea</option>}
+      </select>
+      <p className="agenda-field-hint">Elige cómo prefieres la consulta. La nutrióloga revisará tu solicitud y podrá ajustar la modalidad al aceptarla.</p>
+    </>}
     {specialist && <p className="agenda-field-hint">{tariffReady
       ? specialist.precio_centavos === 0 ? 'Consulta gratuita' : `Importe · ${new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(specialist.precio_centavos / 100)}`
       : 'La especialista aún no configura su tarifa; no se puede reservar.'}</p>}
     {error && <p className="agenda-form-error" role="alert">{error}</p>}
     {saveError && <p className="agenda-form-error" role="alert">{saveError}</p>}
     {uncertain && <p className="agenda-muted">Comprueba tu lista de citas antes de volver a intentar la reserva.</p>}
-    <button className="agenda-primary agenda-full" type="submit" disabled={saving || loading || uncertain || !chosen || !tariffReady}>{saving ? 'Reservando…' : 'Reservar cita'}</button>
+    <button className="agenda-primary agenda-full" type="submit" disabled={saving || loading || uncertain || !chosen || !chosen.modalidades?.includes(form.modality) || !tariffReady}>{saving ? 'Reservando…' : 'Reservar cita'}</button>
   </form>
 }
 
