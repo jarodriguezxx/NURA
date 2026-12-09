@@ -1,4 +1,4 @@
-"""Intención «última publicación»: la publicación más reciente de la página de Facebook de NURA.
+"""Intención «última publicación»: la publicación más reciente de la página de Facebook de Flor de higo.
 
 No habla con Facebook por su cuenta: usa `list_facebook_posts`, la misma función que alimenta la
 pestaña Comunidad, así que comparte su configuración, su validación de enlaces (solo https de
@@ -38,7 +38,7 @@ def ultima_publicacion(cuenta, texto, contexto=None):
         return Resultado("No pude consultar Facebook en este momento. Inténtalo de nuevo más tarde.", False)
 
     if not publicaciones:
-        return Resultado(f"Todavía no hay publicaciones en la página de {negrita('NURA')}.", False)
+        return Resultado(f"Todavía no hay publicaciones en la página de {negrita('Flor de higo')}.", False)
 
     # «Última» = la más reciente por fecha; las fijadas pueden ser más antiguas aunque salgan primero.
     sin_fecha = datetime.min.replace(tzinfo=timezone.utc)
@@ -57,5 +57,5 @@ def ultima_publicacion(cuenta, texto, contexto=None):
     tarjetas = (tarjeta("Última publicación en Facebook", None, detalle=detalle,
                         etiquetas=["Fijada" if getattr(publicacion, "pinned", False) else None],
                         enlace=enlace, etiqueta_enlace="Ver en Facebook"),)
-    return Resultado(f"Esta es la última publicación de la página de {negrita('NURA')}:", True, tarjetas,
+    return Resultado(f"Esta es la última publicación de la página de {negrita('Flor de higo')}:", True, tarjetas,
                      (boton("comunidad", "Ir a Comunidad"),))

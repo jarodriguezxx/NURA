@@ -1,4 +1,4 @@
-"""Asistente conversacional de NURA."""
+"""Asistente conversacional de Flor de higo."""
 import logging
 
 # uvicorn solo muestra los registros de nivel WARNING o superior de los módulos propios. El chat

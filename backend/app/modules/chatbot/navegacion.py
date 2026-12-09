@@ -45,9 +45,9 @@ def _grupo(cuenta):
 def saludar(cuenta, texto, contexto=None):
     tipo = tipo_de_cortesia(texto) or "saludo"  # si la IA la eligió y las palabras no, se trata como saludo
     if tipo == "gracias":
-        return Resultado(f"¡Con gusto! Si tienes otra duda sobre {negrita('NURA')}, aquí estoy.", True)
+        return Resultado(f"¡Con gusto! Si tienes otra duda sobre {negrita('Flor de higo')}, aquí estoy.", True)
     if tipo == "despedida":
-        return Resultado(f"¡Hasta pronto! Aquí estaré cuando necesites algo de {negrita('NURA')}.", True)
+        return Resultado(f"¡Hasta pronto! Aquí estaré cuando necesites algo de {negrita('Flor de higo')}.", True)
 
     palabras = _palabras(texto)
     if "tardes" in palabras:
@@ -66,7 +66,7 @@ def saludar(cuenta, texto, contexto=None):
     nombre_negrita = f", {negrita(nombre)}" if nombre else ""
     return Resultado(
         f"¡{saludo}{nombre_negrita}! Es un gusto saludarte.\n"
-        f"Estoy aquí para resolver tus dudas sobre {negrita('NURA')}: {temas}.", True)
+        f"Estoy aquí para resolver tus dudas sobre {negrita('Flor de higo')}: {temas}.", True)
 
 
 # ------------------------------------------------------------------ navegación

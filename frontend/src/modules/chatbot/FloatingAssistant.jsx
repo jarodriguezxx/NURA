@@ -176,8 +176,8 @@ export default function FloatingAssistant({ profile, token, messages, onMessages
       {!abierto && !movil && (
         <button ref={botonRef} type="button" onClick={alHacerClick} onKeyDown={alPresionarTecla}
           onPointerDown={alPresionar} onPointerMove={alMover} onPointerUp={terminarGesto} onPointerCancel={terminarGesto}
-          aria-label="Abrir el Asistente NURA" aria-describedby="asistente-ayuda-mover"
-          title="Asistente NURA · arrástrame para moverme"
+          aria-label="Abrir el Asistente Flor de higo" aria-describedby="asistente-ayuda-mover"
+          title="Asistente Flor de higo · arrástrame para moverme"
           style={{ left: posicion.x, top: posicion.y, width: BURBUJA, height: BURBUJA, touchAction: 'none' }}
           className={'fixed z-50 grid select-none place-items-center rounded-full bg-gradient-to-br from-[#b497ea] to-[#6a4aa3] text-white shadow-xl shadow-[#6a4aa3]/30 outline-none '
             + 'focus-visible:ring-4 focus-visible:ring-lila-300 motion-safe:transition-transform '
@@ -190,7 +190,7 @@ export default function FloatingAssistant({ profile, token, messages, onMessages
       </span>}
 
       {abierto && (
-        <div role="dialog" aria-label="Asistente NURA"
+        <div role="dialog" aria-label="Asistente Flor de higo"
           onKeyDown={evento => { if (evento.key === 'Escape') minimizar() }}
           style={{ left: panel.left, top: panel.top, width: panel.width, height: panel.height, transformOrigin: panel.origen }}
           className={'nura-card fixed z-50 overflow-hidden !bg-white !p-0 shadow-2xl motion-safe:transition-[transform,opacity] motion-safe:duration-200 dark:!bg-[#241d33] '

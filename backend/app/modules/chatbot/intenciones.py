@@ -1,4 +1,4 @@
-"""Intenciones del asistente NURA.
+"""Intenciones del asistente Flor de higo.
 
 Cada intención es una función con SQL fijo y parametrizado (o sin base de datos, como los saludos
 y la navegación). La pregunta del usuario NUNCA se convierte en SQL: solo sirve para elegir una de
@@ -107,7 +107,7 @@ def listar_actividades(cuenta, texto, contexto=None):
         ).fetchall()
 
     if not filas:
-        return Resultado(f"Por ahora no hay {plural} disponibles en {negrita('NURA')}.", False)
+        return Resultado(f"Por ahora no hay {plural} disponibles en {negrita('Flor de higo')}.", False)
 
     tarjetas = []
     for fila in filas[:MAX_RESULTADOS]:
@@ -127,11 +127,11 @@ def listar_actividades(cuenta, texto, contexto=None):
         tarjetas.append(tarjeta(fila["nombre"], "actividades", detalle=f"{fila['tipo_programa']} · {cuando}",
                                 etiquetas=[modalidad, _lugares(fila["lugares_disponibles"]), _precio(fila["precio_centavos"])]))
 
-    texto_respuesta = f"Estos son los {plural} disponibles en {negrita('NURA')}. Toca uno para verlo:"
+    texto_respuesta = f"Estos son los {plural} disponibles en {negrita('Flor de higo')}. Toca uno para verlo:"
     if plural == "actividades":
-        texto_respuesta = f"Estas son las actividades disponibles en {negrita('NURA')}. Toca una para verla:"
+        texto_respuesta = f"Estas son las actividades disponibles en {negrita('Flor de higo')}. Toca una para verla:"
     elif plural == "conferencias":
-        texto_respuesta = f"Estas son las conferencias disponibles en {negrita('NURA')}. Toca una para verla:"
+        texto_respuesta = f"Estas son las conferencias disponibles en {negrita('Flor de higo')}. Toca una para verla:"
     if len(filas) > MAX_RESULTADOS:
         texto_respuesta += "\nHay más publicadas; el botón de abajo te lleva a todas."
     articulo = "todas las" if plural in ("actividades", "conferencias") else "todos los"
@@ -179,13 +179,13 @@ def listar_especialistas(cuenta, texto, contexto=None):
 
     plural = ESPECIALIDADES[especialidad][1].lower() if especialidad else "especialistas"
     if not filas:
-        return Resultado(f"Por ahora no hay {plural} activas registradas en {negrita('NURA')}.", False)
+        return Resultado(f"Por ahora no hay {plural} activas registradas en {negrita('Flor de higo')}.", False)
 
     if por_nombre:
         filas = por_nombre
-        encabezado = f"Esto es lo que encontré en {negrita('NURA')}:"
+        encabezado = f"Esto es lo que encontré en {negrita('Flor de higo')}:"
     else:
-        encabezado = f"{plural.capitalize()} activas en {negrita('NURA')}:"
+        encabezado = f"{plural.capitalize()} activas en {negrita('Flor de higo')}:"
 
     es_paciente = normalizar(str(cuenta["tipo"]).strip()) == "paciente"
     if es_paciente and RE_MI_ESPECIALISTA.search(texto):
@@ -229,7 +229,7 @@ def resumen_pacientes(cuenta, texto, contexto=None):
             "SELECT 1 FROM public.especialistas WHERE id_usuario = %s AND estado", (cuenta["id_usuario"],)
         ).fetchone()
         if activa is None:
-            return Resultado("Tu cuenta de especialista no está activa en NURA.", False)
+            return Resultado("Tu cuenta de especialista no está activa en Flor de higo.", False)
         total = conn.execute(
             "SELECT count(*) AS n FROM public.usuario WHERE lower(trim(tipo)) = 'paciente'" + scope, params
         ).fetchone()["n"]
@@ -241,17 +241,17 @@ def resumen_pacientes(cuenta, texto, contexto=None):
         ]
 
     if total == 0:
-        return Resultado(f"Todavía no hay pacientes registradas en {negrita('NURA')}.", False)
+        return Resultado(f"Todavía no hay pacientes registradas en {negrita('Flor de higo')}.", False)
     ir_a_pacientes = (boton("pacientes", "Ir a Pacientes"),)
     plural = "paciente registrada" if total == 1 else "pacientes registradas"
     if quiere_numero:
         return Resultado(
-            f"Tienes {negrita(total)} {plural} asignadas." if scoped_patients() else f"Hay {negrita(total)} {plural} en {negrita('NURA')}, y por ahora todas se consideran a tu cargo.",
+            f"Tienes {negrita(total)} {plural} asignadas." if scoped_patients() else f"Hay {negrita(total)} {plural} en {negrita('Flor de higo')}, y por ahora todas se consideran a tu cargo.",
             True,
             botones=ir_a_pacientes,
         )
 
-    respuesta = f"Tus pacientes asignadas ({negrita(total)}):\n" if scoped_patients() else f"Pacientes en seguimiento ({negrita(total)}); por ahora se consideran todas las registradas en NURA:\n"
+    respuesta = f"Tus pacientes asignadas ({negrita(total)}):\n" if scoped_patients() else f"Pacientes en seguimiento ({negrita(total)}); por ahora se consideran todas las registradas en Flor de higo:\n"
     respuesta += "\n".join(f"• {negrita(nombre)}" for nombre in nombres)
     if total > len(nombres):
         respuesta += f"\n…y {total - len(nombres)} más; consúltalas con el botón de abajo."
@@ -271,7 +271,7 @@ INTENCIONES = {
     },
     "ultima_publicacion": {
         "roles": TODOS_LOS_ROLES, "ejecutar": ultima_publicacion,
-        "descripcion": "La última publicación de la página de Facebook de NURA (Comunidad), con enlace para verla.",
+        "descripcion": "La última publicación de la página de Facebook de Flor de higo (Comunidad), con enlace para verla.",
     },
     "resumen_pacientes": {
         "roles": {"nutriologa"}, "ejecutar": resumen_pacientes,
@@ -291,7 +291,7 @@ INTENCIONES = {
     },
     "listar_especialistas": {
         "roles": TODOS_LOS_ROLES, "ejecutar": listar_especialistas,
-        "descripcion": "Las nutriólogas y psicólogas de NURA: quiénes son y cuál es la nutrióloga de la persona.",
+        "descripcion": "Las nutriólogas y psicólogas de Flor de higo: quiénes son y cuál es la nutrióloga de la persona.",
     },
 }
 

@@ -1,4 +1,4 @@
-"""Asistente NURA: POST /api/v1/chat.
+"""Asistente Flor de higo: POST /api/v1/chat.
 
 Flujo: token -> usuario y rol desde la base (nunca desde React) -> intención -> permiso
 del rol -> consulta fija y parametrizada -> respuesta construida con los datos recuperados.
@@ -19,8 +19,8 @@ from .intenciones import INTENCIONES, ROLES_CHAT, detectar_intencion, normalizar
 logger = logging.getLogger("nura.chatbot")
 router = APIRouter(prefix="/api/v1/chat", tags=["Asistente"])
 
-# Lo que no se reconoce (o no tiene que ver con NURA) recibe siempre esta respuesta.
-MENSAJE_NO_ENTENDI = ("No tengo una respuesta para eso. Solo puedo ayudarte con temas de **NURA**: ")
+# Lo que no se reconoce (o no tiene que ver con Flor de higo) recibe siempre esta respuesta.
+MENSAJE_NO_ENTENDI = ("No tengo una respuesta para eso. Solo puedo ayudarte con temas de **Flor de higo**: ")
 
 
 class ChatRequest(BaseModel):
@@ -62,7 +62,7 @@ def preguntar(datos: ChatRequest, response: Response, credentials=Depends(securi
 
     # El modo demo no tiene base de datos: no hay de dónde sacar información real.
     if os.getenv("AUTH_MODE", "postgres").strip().lower() == "demo":
-        return ChatResponse(respuesta="El asistente consulta la base de datos de NURA y el modo demo no la usa.")
+        return ChatResponse(respuesta="El asistente consulta la base de datos de Flor de higo y el modo demo no la usa.")
 
     cuenta = _cuenta(credentials)  # usuario y rol salen de la base, con el token validado
     rol = normalizar(str(cuenta["tipo"]).strip())
